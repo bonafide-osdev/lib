@@ -136,11 +136,9 @@ void * grab_physical(pointer start, pointer length)
 	return (void *) result;
 }
 
-bool grab_ioports(pointer start, pointer length)
+void grab_ioports(pointer start, pointer length)
 {
-	bool result;
-	__asm__ volatile("int $0x3D\n" : "=a"(result) : "a"(start), "c"(length) : "memory");
-	return result;
+	__asm__ volatile("int $0x3D\n" : : "a"(start), "c"(length) : "memory");
 }
 
 void release_ioports(pointer start, pointer length)
