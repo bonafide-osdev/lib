@@ -49,7 +49,7 @@ typedef struct console_vc_create_s // code = CODE_console_vc_create
 #define NO_CONSOLE ((u32)-1)
 
 // new vconsoles (the good and advanced ver) functions
-console *console_create(size_2d c_size , u8 c_name_c , const char *c_name);
+console *console_create(size_2d c_size, const char *c_name);
 // sets the console print and printf use (NULL: make a new one)
 bool set_default_console(console *d_console);
 

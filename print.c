@@ -18,11 +18,13 @@ thread_num get_console(void) {
 // Which console print and printf write to: none yet
 console default_console = { NO_CONSOLE };
 
-console *console_create(size_2d c_size , u8 c_name_c , const char *c_name){
+console *console_create(size_2d c_size, const char *c_name){
 	console_vc_create_t c_create;
 	console *n_console = malloc(sizeof(console));
 	c_create.console_size.x = c_size.x;
 	c_create.console_size.y = c_size.y;
+	size_t c_name_c = strlen(c_name);
+
 	if (c_name_c > sizeof(c_create.name) - 1)
 		c_name_c = sizeof(c_create.name) - 1;
 	c_create.name_length = c_name_c;
@@ -39,7 +41,7 @@ bool set_default_console(console *d_console){
 		default_console.id = d_console->id;
 	}else{
 		size_2d c_size = { 80 , 25 };
-		console *n_console = console_create(c_size,0,"");
+		console *n_console = console_create(c_size,"");
 		if(n_console->id == NO_CONSOLE){
 			free(n_console);
 			return false;
