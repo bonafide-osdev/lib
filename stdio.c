@@ -17,17 +17,39 @@
 
 #include "stdio.h"
 
-FILE __desc[FOPEN_MAX];
+struct _FILE
+{
+	fpos_t filepos;
+	u8 *buffer;
+	u32 buffersize;
+	u32 err;
+	u8 eof;
+};
+
+FILE *__desc;
 int __ndesc = 3;
+
+void __stdio_startup(void)
+{
+	__desc = (FILE*)malloc(sizeof(FILE) * FOPEN_MAX);
+}
+
+void __stdio_shutdown(void)
+{
+	free(__desc);
+}
 
 int remove(const char *filename)
 {
+	(void)filename;
 	errno = EUNSUPP;
 	return 1;
 }
 
-int rename(const char *old, const char *new)
+int rename(const char *old, const char *newname)
 {
+	(void)newname;
+	(void)old;
 	errno = EUNSUPP;
 	return 1;
 }
@@ -40,7 +62,6 @@ FILE *tmpfile(void)
 
 char *tmpnam(char *s)
 {
-	FILE *p;
 	thread_num threadid;
 	static char buffer[L_tmpnam];
 	char temp[L_tmpnam];
@@ -69,6 +90,7 @@ char *tmpnam(char *s)
 
 int fclose(FILE *stream)
 {
+	(void)stream;
 	errno = EUNSUPP;
 	return EOF;
 }
@@ -82,18 +104,27 @@ int fflush(FILE *stream)
 
 FILE *fopen(const char *filename, const char *mode)
 {
+	(void)mode;
+	(void)filename;
 	errno = EUNSUPP;
 	return NULL;
 }
 
 FILE *freopen(const char *filename, const char *mode, FILE *stream)
 {
+	(void)stream;
+	(void)filename;
+	(void)mode;
 	errno = EUNSUPP;
 	return NULL;
 }
 
 int setvbuf(FILE *stream, char *buf, int mode, size_t size)
 {
+	(void)size;
+	(void)stream;
+	(void)buf;
+	(void)mode;
 	errno = EUNSUPP;
 	return 1;
 }
@@ -130,6 +161,8 @@ int fprintf(FILE *stream, const char *format, ...)
 
 int fscanf(FILE *stream, const char *format, ...)
 {
+	(void)stream;
+	(void)format;
 	errno = EUNSUPP;
 	return EOF;
 }
@@ -141,7 +174,7 @@ int snprintf(char *s, size_t n, const char *format, ...)
 	va_list ap;
 	va_start(ap, format);
 	vsprintf(temp, format, ap);
-	for (i = 0; i < n && i < strlen(temp); i++)
+	for (i = 0; (size_t)i < n && i < (int)strlen(temp); i++)
 	{
 		s[i] = temp[i];
 	}
@@ -163,6 +196,8 @@ int sprintf(char *s, const char *format, ...)
 
 int sscanf(char *s, const char *format, ...)
 {
+	(void)s;
+	(void)format;
 	errno = EUNSUPP;
 	return EOF;
 }
@@ -184,6 +219,9 @@ int vfprintf(FILE *stream, const char *format, va_list arg)
 
 int vfscanf(FILE *stream, const char *format, va_list arg)
 {
+	(void)arg;
+	(void)stream;
+	(void)format;
 	errno = EUNSUPP;
 	return EOF;
 }
@@ -194,7 +232,7 @@ int vprintf(const char *format, va_list arg)
 	int result = 0;
 	char *temp = (char*)malloc(1024 * 1024);
 	value = vsprintf(temp, format, arg);
-	result = printf(temp);
+	result = printf("%s", temp);
 	if (result == -1)
 	{
 		value = -1;
@@ -205,6 +243,8 @@ int vprintf(const char *format, va_list arg)
 
 int vscanf(const char *format, va_list arg)
 {
+	(void)arg;
+	(void)format;
 	errno = EUNSUPP;
 	return EOF;
 }
@@ -214,7 +254,7 @@ int vsnprintf(char *s, size_t n, const char *format, va_list arg)
 	char *temp = (char*)malloc(1024 * 1024);
 	int i;
 	vsprintf(temp, format, arg);
-	for (i = 0; i < n && i < strlen(temp); i++)
+	for (i = 0; (size_t)i < n && i < (int)strlen(temp); i++)
 	{
 		s[i] = temp[i];
 	}
@@ -223,13 +263,13 @@ int vsnprintf(char *s, size_t n, const char *format, va_list arg)
 	return i;
 }
 
-int __stdio_get_converter(const char *s, int *flags, int *width, int *precision, int *length, char *converter)
+static int __stdio_get_converter(const char *s, int *flags, int *width, int *precision, int *length, char *converter)
 {
 	int i;
 	int j;
 	char temp[16];
 
-	for (i = 0; i < strlen(s); i++)
+	for (i = 0; i < (int)strlen(s); i++)
 	{
 		if (s[i] == '-')
 		{
@@ -258,15 +298,16 @@ int __stdio_get_converter(const char *s, int *flags, int *width, int *precision,
 	}
 
 	j = i;
-	for (; i < strlen(s); i++)
+	for (; i < (int)strlen(s); i++)
 	{
-		if (!isdigit(s[i]))
+		if (!isdigit(s[i]) || i - j >= (int)sizeof(temp) - 1)
 		{
 			break;
 		}
 		temp[i - j] = s[i];
 	}
 	temp[i - j] = '\0';
+	(void)temp; // the width isn't read from it yet
 
 	if (s[i] == '*')
 	{
@@ -281,7 +322,7 @@ int __stdio_get_converter(const char *s, int *flags, int *width, int *precision,
 	{
 		i++;
 		j = i;
-		for (; i < strlen(s); i++)
+		for (; i < (int)strlen(s); i++)
 		{
 			if (!isdigit(s[i]))
 			{
@@ -301,7 +342,7 @@ int __stdio_get_converter(const char *s, int *flags, int *width, int *precision,
 		}
 	}
 
-	for (; i < strlen(s); i++)
+	for (; i < (int)strlen(s); i++)
 	{
 		if (s[i] == 'h')
 		{
@@ -355,7 +396,7 @@ int __stdio_get_converter(const char *s, int *flags, int *width, int *precision,
 	return i;
 }
 
-char __stdio_get_ascii(char c)
+static char __stdio_get_ascii(char c)
 {
 	char v = '0' + c;
 	if (v > '9')
@@ -365,7 +406,7 @@ char __stdio_get_ascii(char c)
 	return v;
 }
 
-void __stdio_i2xa(int val, char *hex)
+static void __attribute__((unused)) __stdio_i2xa(int val, char *hex)
 {
 	int idx = 0;
 	int idx2 = 0;
@@ -379,7 +420,7 @@ void __stdio_i2xa(int val, char *hex)
 	hex[idx + 1] = '\0';
 }
 
-int __stdio_printn(char *s, int i, unsigned int n, int radix)
+static int __stdio_printn(char *s, int i, unsigned int n, int radix)
 {
 	unsigned int div;
 	div = (unsigned int)n / radix;
@@ -392,7 +433,7 @@ int __stdio_printn(char *s, int i, unsigned int n, int radix)
 	return i;
 }
 
-void __stdio_convert_length(int length, int *iArg, double *fArg)
+static void __stdio_convert_length(int length, int *iArg, double *fArg)
 {
 	if (length & __STDIO_LENGTH_CHAR)
 	{
@@ -429,7 +470,7 @@ void __stdio_convert_length(int length, int *iArg, double *fArg)
 	}
 }
 
-int __stdio_make_int(int flags, char *sign, unsigned int iArg, char *temp, int radix, char respectsign)
+static int __stdio_make_int(int flags, char *sign, unsigned int iArg, char *temp, int radix, char respectsign)
 {
 	int l;
 	if (iArg > (UINT_MAX / 2) && respectsign)
@@ -459,18 +500,18 @@ int __stdio_make_int(int flags, char *sign, unsigned int iArg, char *temp, int r
 	return l;
 }
 
-void __stdio_get_intpart(char sign, const char *temp, char *temp2)
+static void __stdio_get_intpart(char sign, const char *temp, char *temp2)
 {
 	int l;
 	int m;
 	l = sign;
-	for (m = l; m < strlen(temp) + 1; m++)
+	for (m = l; m < (int)strlen(temp) + 1; m++)
 	{
 		temp2[m - l] = temp[m];
 	}
 }
 
-void __stdio_do_precision(int precision, char sign, char *temp, const char *temp2)
+static void __stdio_do_precision(int precision, char sign, char *temp, const char *temp2)
 {
 	int m;
 	int l = sign;
@@ -481,13 +522,13 @@ void __stdio_do_precision(int precision, char sign, char *temp, const char *temp
 	if (precision)
 	{
 		m = precision;
-		while (m > strlen(temp2))
+		while (m > (int)strlen(temp2))
 		{
 			temp[l] = '0';
 			m--;
 			l++;
 		}
-		for (m = 0; m < strlen(temp2); m++)
+		for (m = 0; m < (int)strlen(temp2); m++)
 		{
 			temp[l] = temp2[m];
 			l++;
@@ -495,12 +536,12 @@ void __stdio_do_precision(int precision, char sign, char *temp, const char *temp
 	}
 }
 
-int __stdio_do_width(int flags, int width, int j, char *s, const char *temp)
+static int __stdio_do_width(int flags, int width, int j, char *s, const char *temp)
 {
 	int m;
 	if (flags & __STDIO_FLAG_LEFT_JUSTIFY)
 	{
-		for (m = 0; m < strlen(temp); m++)
+		for (m = 0; m < (int)strlen(temp); m++)
 		{
 			s[j] = temp[m];
 			j++;
@@ -538,7 +579,7 @@ int __stdio_do_width(int flags, int width, int j, char *s, const char *temp)
 				m--;
 			}
 		}
-		for (m = 0; m < strlen(temp); m++)
+		for (m = 0; m < (int)strlen(temp); m++)
 		{
 			s[j] = temp[m];
 			j++;
@@ -552,10 +593,7 @@ int vsprintf(char *s, const char *format, va_list arg)
 {
 	int i = 0;
 	int j = 0;
-	int k = 0;
 	int l = 0;
-	int m = 0;
-	char c;
 
 	int flags;
 	int width;
@@ -566,14 +604,13 @@ int vsprintf(char *s, const char *format, va_list arg)
 
 	char temp[1024];
 	char temp2[1024];
-	char cArg;
 	char *sArg;
 	int iArg;
 	unsigned int uArg;
 	double fArg;
 	void *pArg;
 
-	for (i = 0; i < strlen(format); i++)
+	for (i = 0; i < (int)strlen(format); i++)
 	{
 		if (format[i] != '%')
 		{
@@ -588,7 +625,6 @@ int vsprintf(char *s, const char *format, va_list arg)
 			length = 0;
 			converter[0] = '\0';
 			i += __stdio_get_converter(&format[i + 1], &flags, &width, &precision, &length, converter) + 1;
-			//printf("%i %i %i %i %s\n", flags, width, precision, length, converter);
 
 			switch (converter[0])
 			{
@@ -625,7 +661,7 @@ int vsprintf(char *s, const char *format, va_list arg)
 				{
 					uArg = va_arg(arg, unsigned int);
 					l = 0;
-					__stdio_convert_length(length, &uArg, &fArg);
+					__stdio_convert_length(length, (int *)&uArg, &fArg);
 					l = __stdio_make_int(flags, &sign, uArg, temp, 10, false);
 
 					__stdio_get_intpart(sign, temp, temp2);
@@ -639,13 +675,13 @@ int vsprintf(char *s, const char *format, va_list arg)
 				{
 					uArg = va_arg(arg, unsigned int);
 					l = 0;
-					__stdio_convert_length(length, &uArg, &fArg);
+					__stdio_convert_length(length, (int *)&uArg, &fArg);
 					l = __stdio_make_int(flags, &sign, uArg, temp, 16, false);
 
 					__stdio_get_intpart(sign, temp, temp2);
 					__stdio_do_precision(precision, sign, temp, temp2);
 
-					for (l = 0; l < strlen(temp); l++)
+					for (l = 0; l < (int)strlen(temp); l++)
 					{
 						if (temp[l] >= 'A' && temp[l] <= 'F')
 						{
@@ -661,7 +697,7 @@ int vsprintf(char *s, const char *format, va_list arg)
 				{
 					uArg = va_arg(arg, unsigned int);
 					l = 0;
-					__stdio_convert_length(length, &uArg, &fArg);
+					__stdio_convert_length(length, (int *)&uArg, &fArg);
 					l = __stdio_make_int(flags, &sign, uArg, temp, 16, false);
 
 					__stdio_get_intpart(sign, temp, temp2);
@@ -753,4 +789,5 @@ int vsprintf(char *s, const char *format, va_list arg)
 		}
 	}
 	s[j] = '\0';
+	return j;
 }
