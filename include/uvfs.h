@@ -26,6 +26,7 @@ typedef struct {
 typedef struct
 {
 	thread_num device_handler;
+	u32 did;
 	u32 readcode;
 	u32 writecode;
 } drivereg_request;
