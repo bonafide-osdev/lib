@@ -339,13 +339,13 @@ int fscanf(FILE *stream, const char *format, ...)
 	errno = EUNSUPP;
 	return EOF;
 }
-int printf(const char *format, ...)
+int printf(const char *format __attribute__((unused)), ...)
 {
 	int result = 0;
-	va_list ap;
-	va_start(ap, format);
+	//va_list ap;
+	//va_start(ap, format);
 	//result = vfprintf(stdout, format, ap);
-	va_end(ap);
+	//va_end(ap);
 	return result;
 }
 
