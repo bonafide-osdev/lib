@@ -26,3 +26,24 @@ user_mp_t *get_mp(const char *mp_name,thread_num req){
 	receive_ipc_from(get_auth(),&code,u_mp,(sizeof(user_mp_t)+1024),NULL,0);
 	return u_mp;
 }
+
+auth_token_t *get_auth_token(int purpose)
+{
+	(void)purpose;
+	/* stub function */
+	return NULL;
+}
+
+int use_auth_token(auth_token_t *token)
+{
+	(void)token;
+	/* stub function */
+	return -1;
+}
+
+int invalidate_auth_token(auth_token_t *token)
+{
+	(void)token;
+	/* stub function */
+	return -1;
+}

@@ -7,6 +7,8 @@
 
 #define AUTH_base (0x800)
 #define AUTH_MP_get (AUTH_base + 0x10)
+#define AUTH_TOKEN_create (AUTH_base + 0x11)
+#define AUTH_TOKEN_use (AUTH_base + 0x12)
 
 typedef struct auth_mp_request_s {
 	thread_num process;
@@ -41,5 +43,22 @@ static inline thread_num get_mp_driver(const char *mp_name, thread_num req){
 	free(MP);
 	return driver;
 }
+
+
+/****************************************************/
+/* token stuff */
+typedef struct auth_token_s {
+	u32 tid;	/* Token ID */
+	u32 rand;	/* Our random "key" */
+	u32 uhash;	/* Hash of the username (oneway) */
+	u32 purpose;
+} auth_token_t;
+
+auth_token_t *get_auth_token(int purpose);
+int use_auth_token(auth_token_t *token);
+int invalidate_auth_token(auth_token_t *token);
+
+/* Purposes */
+#define AUTH_TOKEN_GET_PRIVS 1	/* switch to another user's privilige temporarily */
 
 #endif	/*	_AUTH_H	*/
