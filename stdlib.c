@@ -1,5 +1,9 @@
 #include "stdlib.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define __STDLIB_STRTOLD_STATE_INITIAL	0
 #define __STDLIB_STRTOLD_STATE_SUBJECT	1
 
@@ -678,3 +682,7 @@ size_t mbstowcs(wchar_t *pwcs, const char *s, size_t n)
 	}
 	return k;
 }
+
+#ifdef __cplusplus
+};
+#endif
