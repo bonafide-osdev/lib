@@ -15,7 +15,7 @@ void exit_thread_sys(void)
 size_t thread_count(void)
 {
 	size_t result;
-	__asm__ volatile("int $0x3f" : "=eax"(result) : : "memory");
+	__asm__ volatile("int $0x3f" : "=a"(result) : : "memory");
 	return result;
 }
 
