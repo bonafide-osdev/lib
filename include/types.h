@@ -27,11 +27,10 @@ typedef _Bool bool;
 #define true ((bool) 1)
 #define false ((bool) 0)
 
-// Compilers disagree on size_t (djgpp's and i686-elf's is unsigned long),
-// and it has to be theirs for C++'s operator new
+// GCC defines these automatically :D
 typedef __SIZE_TYPE__ size_t;
+typedef __PTRDIFF_TYPE__ ptrdiff_t;
 
-typedef signed ptrdiff_t;
 typedef unsigned long off_t;
 
 typedef unsigned pid_t;
