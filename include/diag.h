@@ -26,7 +26,7 @@ extern "C" {
 #ifdef DEBUG
 #define debug printf
 #define assert_strify(x) #x
-#define assert(cond) ((cond) ? (void)0 : error("Assertion failed at file " __FILE__ " line %d: %s", __LINE__, #cond))
+#define assert(cond) do{if(!(cond)){ error("Assertion failed at file " __FILE__ " line %d: %s", __LINE__, #cond);}} while(0)
 #else
 #define debug(...) do {} while(0)
 #define assert(cond) ((void)0)
