@@ -1,5 +1,5 @@
 // Debug functions and error functions
-
+#include "console.h"
 #ifndef user_diag_h
 #define user_diag_h
 
