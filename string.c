@@ -124,6 +124,10 @@ int vsprintf(char *result,const char *frmt,va_list args){
 				i2 = l2str((unsigned char *)&result[o],v,16);
 				o += i2;
 				i += 2;
+			}else if(frmt[i+1] == 'c'){
+				result[o] = va_arg(args, int);
+				o++;
+				i += 2;
 			}else if(frmt[i+1] == 's'){
 				i2 = 0;
 				c = va_arg(args,char *);
