@@ -234,3 +234,7 @@ void enter_kdb(const char * message)
 void reset_cpu(void) {
 	while(1) __asm__ volatile("int $0x43" : : : "memory");
 }
+
+void print_mem_info(void) {
+	__asm__ volatile("int $0x44" : : : "memory");
+}

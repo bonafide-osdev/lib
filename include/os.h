@@ -142,6 +142,9 @@ void enter_kdb(const char * message);
 // Reset the CPU
 void reset_cpu(void) __attribute__((noreturn));
 
+// Print some memory information
+void print_mem_info(void);
+
 #ifdef __cplusplus
 };
 #endif
