@@ -1,5 +1,6 @@
 #include "os.h"
 #include "types.h"
+#include "string.h" // for strlen() in enter_kdb()
 
 void i_give_up(void)
 {
@@ -190,4 +191,17 @@ void release_ioports(pointer start, pointer length)
 {
 	__asm__ volatile("int $0x3E\n" :: "a"(start), "c"(length) : "memory");
 	return;
+}
+
+void enter_kdb(const char * message) 
+{
+	size_t length = strlen(message) + 1;
+
+	// Make sure every page of the message is mapped in: the kernel checks
+	for (pointer p = (pointer)message & ~4095; p < (pointer)(message + length); p += 4096) {
+		volatile char *c = (volatile char *)(p < (pointer)message ? (pointer)message : p);
+		*c = *c;
+	}
+
+	__asm__ volatile("int $0x40\n" :: "a"(message), "c"(length) : "memory");
 }

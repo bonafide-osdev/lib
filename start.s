@@ -6,7 +6,9 @@ extern end_of_bss
 
 segment .magic
 
-dd 0xAABB1234
+dd 'BFOS'
+dd 'APPL'
+dd 0 - 'BFOS' - 'APPL'
 dd end_of_data
 dd end_of_bss
 dd start_point

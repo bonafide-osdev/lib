@@ -11,13 +11,27 @@
 	}
 } 
 */
-char * memcpy(void *dest, const void *src, size_t size)
+void * memcpy(void *dest, const void *src, size_t size)
 {
     size_t i;
     
     for (i = 0; i < size; i++)
         ((u8 *)dest)[i] = ((u8 *)src)[i];
         
+    return dest;
+}
+
+void * memmove(void *dest, const void *src, size_t size)
+{
+    size_t i;
+
+    if ((u8 *)dest <= (const u8 *)src)
+        return memcpy(dest, src, size);
+
+    // Overlapping with dest after src: copy backwards
+    for (i = size; i > 0; i--)
+        ((u8 *)dest)[i - 1] = ((const u8 *)src)[i - 1];
+
     return dest;
 }
 
@@ -66,7 +80,7 @@ int strcmp(const char *s, const char *t)
 	return (0);
 }
 
-char *memset(void *dest, int val, size_t size) {
+void *memset(void *dest, int val, size_t size) {
     size_t i;
 
     for (i = 0; i < size; i++)
@@ -75,7 +89,7 @@ char *memset(void *dest, int val, size_t size) {
     return dest;
 }
 
-char *memsetw(void *dest, int val, size_t size) {
+void *memsetw(void *dest, int val, size_t size) {
     size_t i;
 
     for (i = 0; i < size; i++)

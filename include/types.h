@@ -32,6 +32,7 @@ typedef _Bool bool;
 typedef __SIZE_TYPE__ size_t;
 
 typedef signed ptrdiff_t;
+typedef unsigned long off_t;
 
 typedef unsigned pid_t;
 typedef unsigned tid_t;

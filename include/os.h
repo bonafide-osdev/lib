@@ -127,6 +127,10 @@ void grab_ioports(pointer start, pointer length);
 //Return IO ports
 void release_ioports(pointer start, pointer length);
 
+// Start the kernel debugger.
+// This syscall will be removed eventually.
+void enter_kdb(const char * message);
+
 #ifdef __cplusplus
 };
 #endif
