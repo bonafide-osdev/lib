@@ -10,12 +10,14 @@
 #define CODE_vfs_add_fs		0xFE
 #define CODE_vfs_detect_fs	0xFF
 
+#define CODE_vfs_reg_reply	1
+
 thread_num get_vfs(void);
 
 // What a disk driver asks the VFS to look for a file system with
 typedef struct {
 	thread_num device_handler;
-	
+	u32 did;
 	u32 readcode, writecode;
 } detectfs_request;
 
