@@ -27,7 +27,19 @@ user_mp_t *get_mp(const char *mp_name,thread_num req){
 	return u_mp;
 }
 
-
-thread_num get_mp_driver(user_mp_t *MP){
+// (an invalid thread when there is no such mount point)
+thread_num get_mp_driver_from_MP(user_mp_t *MP){
+	if (MP == NULL || !MP->valid) {
+		thread_num none = { INVALID_PID, INVALID_TID };
+		return none;
+	}
+	MP->dname[sizeof(MP->dname) - 1] = '\0';
 	return find_ipc_name(MP->dname);
+}
+
+thread_num get_mp_driver(const char *mp_name, thread_num req){
+	user_mp_t *MP = get_mp(mp_name,req);
+	thread_num driver = get_mp_driver_from_MP(MP);
+	free(MP);
+	return driver;
 }

@@ -22,6 +22,7 @@ typedef struct user_mp_s {
 
 thread_num get_auth(void);
 user_mp_t *get_mp(const char *mp_name,thread_num req); // returns the associated MP for the process/mountname
-thread_num get_mp_driver(user_mp_t *MP); // returns a usable thread_num for the MP
+thread_num get_mp_driver_from_MP(user_mp_t *MP); // returns a usable thread_num for the MP
+thread_num get_mp_driver(const char *mp_name, thread_num req); // returns just the thread_num for the driver
 
 #endif	/*	_AUTH_H	*/
