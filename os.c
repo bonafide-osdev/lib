@@ -169,6 +169,19 @@ thread_num find_ipc_name(const char * name) {
 	return result;
 }
 
+void get_thread_name(thread_num thread, char * name, size_t size) {
+	syscall_ipc_name un;
+	
+	if (size == 0) return;
+
+	__asm__ volatile("int $0x41" : 
+		"=a"(un.regs.n1), "=b"(un.regs.n2), "=c"(un.regs.n3), "=d"(un.regs.n4) :
+		"a"(thread.pid), "c"(thread.tid) : "memory");
+	
+	if (size <= 16) un.name[size - 1] = 0;
+	strcpy(name, un.name);
+}	
+
 void wait_for_irq(int irq)
 {
 	__asm__ volatile("int $0x35\n" : : "a"(irq) : "memory");

@@ -100,6 +100,11 @@ void set_ipc_name(const char * name);
 // Find another process by name
 thread_num find_ipc_name(const char * name);
 
+// Get the name of another process
+// size is the length of the parameter name, including the null pointer
+// which will go at the end
+void get_thread_name(thread_num thread, char * name, size_t size);
+
 //
 // Miscellaneous stuff
 //
