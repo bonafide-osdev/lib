@@ -20,12 +20,22 @@ size_t thread_count(void)
 	return result;
 }
 
-thread_num create_process(void * image, size_t size, size_t bss_size, pointer start) {
-	pointer i;
+// Touch every page of [start, start + size), so that it is mapped in before
+// the kernel checks it: the first byte, then the start of each later page
+// (a buffer that crosses a page boundary has a page past start + 4096 * n)
+static void touch_pages(const void * start, size_t size) {
+	pointer first = (pointer)start;
 	
+	if (size == 0) return;
+	for (pointer p = first & ~(pointer)4095; p < first + size; p += 4096) {
+		volatile char *c = (volatile char *)(p < first ? first : p);
+		*c = *c;
+	}
+}
+
+thread_num create_process(void * image, size_t size, size_t bss_size, pointer start) {
 	// Touch all the RAM!
-	for (i = (pointer)image; i < (pointer)image + size; i += 4096)
-		((volatile char *)i)[0] = ((volatile char *)i)[0];
+	touch_pages(image, size);
 	
 	thread_num result;
 
@@ -77,11 +87,8 @@ void send_ipc(thread_num to, u32 code, void * data, size_t size,
 	if (shared_size == 0) shared_data = (void *)0;
 		
 	// Make sure everything's mapped in
-	for (pointer i = (pointer)data; i < (pointer)data + size; i += 4096)
-		((volatile char *)i)[0] = ((volatile char *)i)[0];
-
-	for (pointer i = (pointer)shared_data; i < (pointer)shared_data + shared_size; i += 4096)
-		((volatile char *)i)[0] = ((volatile char *)i)[0];
+	touch_pages(data, size);
+	touch_pages(shared_data, shared_size);
 	
 	// Every other register carries an argument, so the shared area goes in
 	// %ebx and %ebp, loaded from memory %ebx points at: an operand gcc put
@@ -97,8 +104,8 @@ static void receive_ipc_basic(thread_num * from, u32 * code, void * data,
 	if (size == 0) data = (void *)0;
 	if (shared_size == 0) shared_data = (void *)0;
 
-	for (pointer i = (pointer)data; i < (pointer)data + size; i += 4096)
-		((volatile char *)i)[0] = ((volatile char *)i)[0];
+	touch_pages(data, size);
+	touch_pages(shared_data, shared_size);
 	
 	// The shared area goes in %ebx and %ebp as in send_ipc
 	pointer shared[2] = { (pointer)shared_data, shared_size };
@@ -223,10 +230,7 @@ void enter_kdb(const char * message)
 	size_t length = strlen(message) + 1;
 
 	// Make sure every page of the message is mapped in: the kernel checks
-	for (pointer p = (pointer)message & ~4095; p < (pointer)(message + length); p += 4096) {
-		volatile char *c = (volatile char *)(p < (pointer)message ? (pointer)message : p);
-		*c = *c;
-	}
+	touch_pages(message, length);
 
 	__asm__ volatile("int $0x40\n" :: "a"(message), "c"(length) : "memory");
 }
