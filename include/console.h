@@ -28,6 +28,7 @@ typedef struct console_s {
 #define CODE_console_get (CODE_base + 21)
 #define CODE_keypress (CODE_base + 22)
 #define CODE_phys_print (CODE_base + 23)
+#define CODE_move_cursor (CODE_base + 24)
 
 #define CODE_console_vc_create (CODE_base + 30)
 #define CODE_console_vc_destroy (CODE_base + 31)
@@ -113,6 +114,11 @@ typedef struct console_cursor_update_s { // tells console the new cursor locatio
 	u16 did; // what device
 	size_2d loc; // new location
 } console_cursor_update_t;
+
+typedef struct console_cursor_move_s { // tells console where to place the cursor
+	console to; // what console
+	size_2d loc; // new location
+} console_cursor_move_t;
 
 // new vconsoles (the good and advanced ver) functions
 console *console_create(size_2d c_size, const char *c_name);
