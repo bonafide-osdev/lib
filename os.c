@@ -83,7 +83,12 @@ void send_ipc(thread_num to, u32 code, void * data, size_t size,
 	for (pointer i = (pointer)shared_data; i < (pointer)shared_data + shared_size; i += 4096)
 		((volatile char *)i)[0] = ((volatile char *)i)[0];
 	
-	__asm__ volatile("xchgl %0, %%ebp\nint $0x31\nxchgl %0, %%ebp" : : "X"(shared_size), "a"(to.pid), "c"(to.tid), "d"(code), "S"(data), "D"(size), "b"(shared_data) : "memory");
+	// Every other register carries an argument, so the shared area goes in
+	// %ebx and %ebp, loaded from memory %ebx points at: an operand gcc put
+	// relative to %esp would be wrong once %ebp is pushed
+	pointer shared[2] = { (pointer)shared_data, shared_size };
+	pointer *sp = shared;
+	__asm__ volatile("pushl %%ebp\nmovl 4(%%ebx), %%ebp\nmovl (%%ebx), %%ebx\nint $0x31\npopl %%ebp" : "+b"(sp) : "a"(to.pid), "c"(to.tid), "d"(code), "S"(data), "D"(size) : "memory");
 }
 
 static void receive_ipc_basic(thread_num * from, u32 * code, void * data,
@@ -95,7 +100,10 @@ static void receive_ipc_basic(thread_num * from, u32 * code, void * data,
 	for (pointer i = (pointer)data; i < (pointer)data + size; i += 4096)
 		((volatile char *)i)[0] = ((volatile char *)i)[0];
 	
-	__asm__ volatile("xchgl %6, %%ebp\nint $0x32\nxchgl %6, %%ebp" : "=a"(from->pid), "=c"(from->tid), "=d"(*code) : "a"(from->pid), "c"(from->tid), "d"(*code), "X"(shared_size), "S"(data), "D"(size), "b"(shared_data) : "memory");
+	// The shared area goes in %ebx and %ebp as in send_ipc
+	pointer shared[2] = { (pointer)shared_data, shared_size };
+	pointer *sp = shared;
+	__asm__ volatile("pushl %%ebp\nmovl 4(%%ebx), %%ebp\nmovl (%%ebx), %%ebx\nint $0x32\npopl %%ebp" : "=a"(from->pid), "=c"(from->tid), "=d"(*code), "+b"(sp) : "a"(from->pid), "c"(from->tid), "d"(*code), "S"(data), "D"(size) : "memory");
 }
 
 void receive_ipc(thread_num * from, u32 * code, void * data, size_t size,
