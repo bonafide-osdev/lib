@@ -75,6 +75,12 @@ void print(console *con, const char *string){
 }
 
 int printf(const char *format, ...){
+	if(default_console.id == NO_CONSOLE){
+		if(!set_default_console(NULL)){
+			return -1; // no console
+		}
+	}
+
 	// I hope that's OK :-S (print cuts it to fit a message)
 	char *buf = malloc(4096);
 	va_list args;
