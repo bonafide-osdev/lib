@@ -104,6 +104,7 @@ bool is_dma_finished(dma_area a) {
 
 void wait_for_dma(dma_area a) {
 	while (!is_dma_finished(a)) i_give_up();
+	stop_dma(a);
 }
 
 void destroy_dma_area(dma_area a) {
