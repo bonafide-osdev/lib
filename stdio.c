@@ -324,19 +324,11 @@ void setbuf(FILE *stream, char *buf)
 
 int fprintf(FILE *stream, const char *format, ...)
 {
-	int result = 0;
 	int value = 0;
-	char *temp = (char*)malloc(1024 * 1024);	// a 1 meg buffer
 	va_list ap;
 	va_start(ap, format);
-	value = vsprintf(temp, format, ap);
-	result = fputs(temp, stream);
-	if (result == EOF)
-	{
-		value = -1;
-	}
+	value = vfprintf(stream, format, ap);
 	va_end(ap);
-	free(temp);
 	return value;
 }
 
@@ -346,6 +338,26 @@ int fscanf(FILE *stream, const char *format, ...)
 	(void)format;
 	errno = EUNSUPP;
 	return EOF;
+}
+
+int printf(const char *format, ...)
+{
+	int result = 0;
+	va_list ap;
+	va_start(ap, format);
+	result = vfprintf(stdout, format, ap);
+	va_end(ap);
+	return result;
+}
+
+int scanf(const char *format, ...)
+{
+	int result = 0;
+	va_list ap;
+	va_start(ap, format);
+	result = vfscanf(stdin, format, ap);
+	va_end(ap);
+	return result;
 }
 
 int snprintf(char *s, size_t n, const char *format, ...)

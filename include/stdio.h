@@ -48,6 +48,8 @@ int setvbuf(FILE *stream, char *buf, int mode, size_t size);
 void setbuf(FILE *stream, char *buf);
 int fprintf(FILE *stream, const char *format, ...);
 int fscanf(FILE *stream, const char *format, ...);
+int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
+int scanf(const char *format, ...);
 int snprintf(char *s, size_t n, const char *format, ...);
 int sprintf(char *s, const char *format, ...);
 int sscanf(const char *s, const char *format, ...);
@@ -120,8 +122,8 @@ void __stdio_shutdown(void);
 				 * and pppppppppp is the PID of the currently running
 				 * process (zero padded to 10 digits) */
 
-#define printf(format, ...)	fprintf(stdout, format, ##__VA_ARGS__)
-#define scanf(format, ...)	fscanf(stdin, format, ##__VA_ARGS__)
+//#define printf(format, ...)	fprintf(stdout, format, ##__VA_ARGS__)
+//#define scanf(format, ...)	fscanf(stdin, format, ##__VA_ARGS__)
 
 #ifdef __cplusplus
 };
