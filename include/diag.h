@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 // The functions to use from here are:
-//  print(console,x, ...) - works like printf (but with less format codes at the moment)
+//  print(console,x) - sends the string x to a console
 //  printf(x,...) should work nicely (except for missing format codes)
 //  debug(x, ...) - prints if debug mode is on
 //  warning(x, ...) - just like print at the moment
@@ -33,7 +33,7 @@ extern "C" {
 #endif
 	
 int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
-void print(console *con, const char * string, ...) __attribute__((format(printf, 2, 3)));
+void print(console *con, const char * string);
 thread_num get_console(void) __attribute__((pure));
 
 int getchar(void); // seemed like an OK place to put this for now

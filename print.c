@@ -51,7 +51,7 @@ bool set_default_console(console *d_console){
 }
 
 // Send a string to the console, cut to fit one message
-static void send_print(console *con, const char *string) {
+void print(console *con, const char *string){
 	console_print_t *msg = malloc(sizeof(console_print_t));
 	size_t data_length = strlen(string);
 
@@ -62,33 +62,24 @@ static void send_print(console *con, const char *string) {
 	memcpy(msg->data, string, data_length);
 	msg->data[data_length] = '\0';
 
+	// Send the string off to the console process
+	// Make sure we don't print in the middle of another process
+	// while it's between two print calls
+	//grab_startup_lock();
 	send_ipc(get_console(), CODE_console_print, msg, sizeof(console_print_t), NULL, 0);
+	//release_startup_lock();
 
 	free(msg);
 }
 
-static void vprint_to(console *con, const char *string, va_list args) {
-	// I hope that's OK :-S
-	char * format = (char *)malloc(4096);
-
-	vsprintf(format, string, args);
-	send_print(con, format);
-
-	free(format);
-}
-
-void print(console *con, char const *string, ...){
-	va_list args;
-	va_start(args, string);
-	vprint_to(con, string, args);
-	va_end(args);
-}
-
 int printf(const char *format, ...){
+	// I hope that's OK :-S (print cuts it to fit a message)
+	char *buf = malloc(4096);
 	va_list args;
 	va_start(args, format);
-	vprint_to(&default_console, format, args);
+	vsprintf(buf, format, args);
 	va_end(args);
+	print(&default_console, buf);
+	free(buf);
 	return 0;
 }
-
