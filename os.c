@@ -20,17 +20,17 @@ size_t thread_count(void)
 	return result;
 }
 
-pid_t create_process(void * start, size_t size, size_t bss_size) {
+thread_num create_process(void * image, size_t size, size_t bss_size, pointer start) {
 	pointer i;
 	
 	// Touch all the RAM!
-	for (i = (pointer)start; i < (pointer)start + size; i += 4096)
+	for (i = (pointer)image; i < (pointer)image + size; i += 4096)
 		((volatile char *)i)[0] = ((volatile char *)i)[0];
 	
-	pid_t result;
+	thread_num result;
 
-	__asm__ volatile("int $0x36" : "=a"(result) :
-		"a"(start), "c"(size), "d"(bss_size) : "memory");
+	__asm__ volatile("int $0x36" : "=a"(result.pid), "=c"(result.tid) :
+		"a"(image), "c"(size), "d"(bss_size), "b"(start) : "memory");
 
 	return result;
 }
