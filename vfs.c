@@ -1,6 +1,6 @@
 #include "os.h"
 #include "locks.h"
-#include "vfs.h"
+#include "uvfs.h"
 
 static thread_num vfs = { INVALID_PID, INVALID_TID };
 static lock vfs_lock = initial_lock;
