@@ -104,6 +104,11 @@ int ungetc(int c, FILE *stream);
 #define _IOLBF	2
 #define _IONBF	3
 
+#define __FMODE_R	0x01
+#define __FMODE_W	0x02
+#define __FMODE_B	0x04
+#define __FMODE_A	0x08
+
 #define BUFSIZ	1024
 
 #define EOF	((int)-1)

@@ -23,8 +23,10 @@ struct _FILE
 	u8 *buffer;
 	u32 bufferptr;
 	u32 buffersize;
+	u32 bufferlen;
 	u8 buffermode;
 	u8 ownbuffer;	// whether setvbuf allocated buffer (so fclose frees it)
+	u8 mode;
 	u32 err;
 	u8 eof;
 	u8 push_back;
@@ -32,6 +34,39 @@ struct _FILE
 
 FILE *__desc;
 int __ndesc = 3;
+
+static u8 __stdio_get_fmode(const char *mode)
+{
+	u8 ret = 0;
+	size_t i;
+
+	for (i = 0; mode[i] != '\0'; i++)
+	{
+		if (mode[i] == 'r')
+		{
+			ret |= __FMODE_R;
+		}
+		else if (mode[i] == 'w')
+		{
+			ret |= __FMODE_W;
+		}
+		else if (mode[i] == 'b')
+		{
+			ret |= __FMODE_B;
+		}
+		else if (mode[i] == '+')
+		{
+			ret |= __FMODE_R;
+			ret |= __FMODE_W;
+		}
+		else if (mode[i] == 'a')
+		{
+			ret |= __FMODE_A;
+		}
+	}
+
+	return ret;
+}
 
 void __stdio_startup(void)
 {
@@ -65,8 +100,9 @@ int rename(const char *old, const char *newname)
 
 FILE *tmpfile(void)
 {
-	errno = EUNSUPP;
-	return NULL;
+	FILE *stream;
+	stream = fopen(tmpnam(NULL), "wb+");
+	return stream;
 }
 
 char *tmpnam(char *s)
@@ -112,15 +148,22 @@ int fclose(FILE *stream)
 	stream->buffersize = 0;
 	stream->buffermode = 0;
 	stream->bufferptr = 0;
+	stream->bufferlen = 0;
 	stream->pos = 0;
 	return 0;
 }
 
 int fflush(FILE *stream)
 {
-	stream->err = 1;
-	errno = EUNSUPP;
-	return EOF;
+	if (stream && stream->buffer)
+	{
+		if (fwrite(stream->buffer, 1, stream->bufferlen, stream) < stream->bufferlen)
+		{
+			stream->err = 1;
+			return EOF;
+		}
+	}
+	return 0;
 }
 
 FILE *fopen(const char *filename, const char *mode)
@@ -137,18 +180,28 @@ FILE *fopen(const char *filename, const char *mode)
 	setvbuf(stream, NULL, _IOFBF, BUFSIZ);
 	stream->bufferptr = 0;
 	stream->buffersize = BUFSIZ;
+	stream->bufferlen = 0;
 	stream->err = 0;
 	stream->eof = 0;
-	return stream;
+	stream->mode = __stdio_get_fmode(mode);
+	// TODO: do work of creating file if necessary, positioning pos according to mode, etc
+	errno = EUNSUPP;
+	return NULL;
+	//return stream;
 }
 
 FILE *freopen(const char *filename, const char *mode, FILE *stream)
 {
-	(void)stream;
-	(void)filename;
-	(void)mode;
-	errno = EUNSUPP;
-	return NULL;
+	if (!filename)
+	{
+		stream->mode = __stdio_get_fmode(mode);
+	}
+	else
+	{
+		fclose(stream);
+		stream = fopen(filename, mode);
+	}
+	return stream;
 }
 
 int setvbuf(FILE *stream, char *buf, int mode, size_t size)
