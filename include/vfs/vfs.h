@@ -10,6 +10,7 @@ extern int vfs_mkdir(const char *path);
 extern int vfs_delete(const char *path);
 extern int vfs_rename(const char *path1, const char *path2);
 extern int vfs_list(const char *path, char *listing, int maxlength);
+extern int vfs_create(const char *path);
 
 extern int vfs_read(const char *path, void *data, int offset, int length);
 extern int vfs_write(const char *path, const void *data, int offset, int length);
