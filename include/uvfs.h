@@ -8,11 +8,14 @@
 #define CODE_vfs_write		2
 #define CODE_vfs_add_drive	0x80
 #define CODE_vfs_remove_drive	0x81
-#define CODE_vfs_removed	0x82
-#define CODE_vfs_add_fs		0xFE
-#define CODE_vfs_detect_fs	0xFF
+#define CODE_vfs_removed		0x82
+#define CODE_vfs_add_fs			0xFE
+#define CODE_vfs_detect_fs		0xFF
 
-#define CODE_vfs_reg_reply	1
+
+
+#define CODE_vfs_reg_reply		0x01
+
 
 thread_num get_vfs(void);
 
@@ -22,10 +25,15 @@ typedef struct {
 	u32 did;
 } detectfs_request;
 
+
+
 typedef struct
 {
 	thread_num device_handler;
 	u32 did;
 } drivereg_request;
+
+
+
 
 #endif
