@@ -42,9 +42,9 @@ typedef int(*_searchfunc)(const void *, const void *);
 
 #define MB_CUR_MAX	(size_t)MB_LEN_MAX
 
-#define HUGE_VAL	(1.0p2047)
-#define HUGE_VALF	(1.0p255f)
-#define HUGE_VALL	(1.0p32767L)
+#define HUGE_VAL	(__builtin_huge_val())
+#define HUGE_VALF	(__builtin_huge_valf())
+#define HUGE_VALL	(__builtin_huge_vall())
 
 double atof(const char *nptr);
 int atoi(const char *nptr);
