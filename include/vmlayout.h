@@ -36,4 +36,9 @@
 #define kernel_start 0
 #define kernel_end 0x400000
 
+// DMA starts at physical 64KB
+// If you change these, recompile the kernel and DMA driver
+#define PHYS_DMA_AREA 0x10000
+#define DMA_SIZE 0x10000
+
 #endif
