@@ -25,7 +25,7 @@ extern "C" {
 void entry(void);
 
 // Switch tasks
-void i_give_up(void);
+void yield(void);
 
 // Exit the current thread. Once there are no threads left the process will exit.
 // If you use create_thread instead of create_thread_sys, use exit_thread instead

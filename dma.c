@@ -103,7 +103,7 @@ bool is_dma_finished(dma_area a) {
 }
 
 void wait_for_dma(dma_area a) {
-	while (!is_dma_finished(a)) i_give_up();
+	while (!is_dma_finished(a)) yield();
 	stop_dma(a);
 }
 
@@ -114,6 +114,6 @@ void destroy_dma_area(dma_area a) {
 	
 	do {
 		code = simple_dma_operation(a, DMA_CLIENT_RELEASE_REGION, "destroy");
-		if (code == DMA_SERVER_WAIT) i_give_up();
+		if (code == DMA_SERVER_WAIT) yield();
 	} while (code == DMA_SERVER_WAIT);
 }

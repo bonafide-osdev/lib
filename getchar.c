@@ -11,7 +11,7 @@ static thread_num __attribute__((unused)) console_ipc = { INVALID_PID, INVALID_T
 	// Look for console process
 	while (console_ipc.pid == INVALID_PID) {
 		console_ipc = find_ipc_name("console");
-		i_give_up();
+		yield();
 	}
 	
 	send_ipc(console_ipc, 0, NULL, 0, NULL, 0);

@@ -137,7 +137,7 @@ static int __stdio_read_key(void)
 		__stdio_keyb = find_ipc_name("keyb");
 		if (__stdio_keyb.pid == INVALID_PID)
 		{
-			i_give_up();
+			yield();
 		}
 	}
 	send_ipc(__stdio_keyb, 0, NULL, 0, NULL, 0);

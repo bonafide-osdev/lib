@@ -2,7 +2,7 @@
 #include "types.h"
 #include "string.h" // for strlen() in enter_kdb()
 
-void i_give_up(void)
+void yield(void)
 {
 	__asm__ volatile("int $0x30" : : : "memory");
 }

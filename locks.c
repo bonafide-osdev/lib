@@ -6,7 +6,7 @@
 void grab_lock(lock * l) {
 	// Atomic exchange; give up our time slice while someone else holds it
 	while (__sync_lock_test_and_set(l, 1))
-		i_give_up();
+		yield();
 }
 
 // Be careful. threads_helper.s has to reset a lock by setting its value to 0
@@ -55,7 +55,7 @@ thread_num find_ipc_threadsafe(const char * name, lock * l, thread_num * store) 
 	while(store->pid == INVALID_PID) {
 		*store = find_ipc_name(name);
 		
-		if(store->pid == INVALID_PID) i_give_up();
+		if(store->pid == INVALID_PID) yield();
 	}
 	
 	release_lock(l);
