@@ -23,7 +23,7 @@ extern "C" {
 // As long as it's not deleted from the SUBDIRS line in user/Makefile,
 // it should be fine.
 
-#ifdef DEBUG
+#ifndef NDEBUG
 #define debug printf
 #define assert_strify(x) #x
 #define assert(cond) do{if(!(cond)){ error("Assertion failed at file " __FILE__ " line %d: %s", __LINE__, #cond);}} while(0)
