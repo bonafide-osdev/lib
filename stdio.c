@@ -15,6 +15,8 @@
 #define __STDIO_LENGTH_PTRDIFF		0x40
 #define __STDIO_LENGTH_LONGDOUBLE	0x80
 
+#include "stdio.h"
+
 FILE __desc[FOPEN_MAX];
 int __ndesc = 3;
 
