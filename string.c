@@ -91,7 +91,7 @@ size_t strlen(const char *str){
 	return retval;
 }
 
-static int l2str(unsigned char *dest, unsigned long num,short base) {
+static int l2str(unsigned char *dest, unsigned long num,unsigned short base) {
 	unsigned char j=0, i,r;
 	unsigned long temp;
 	unsigned char tmp;
@@ -120,7 +120,11 @@ static int l2str(unsigned char *dest, unsigned long num,short base) {
 		}
 	}else{
 		r = 1;
-		dest[j] = 48 + (num%base);
+		if(num < 10){
+			dest[j++] = '0' + num; //Get the ascii code of the digit
+		}else{
+			dest[j++] = 'A' + (num-10); // Get the ascii code of the letter
+		}
 	}
 	return r;
 }
