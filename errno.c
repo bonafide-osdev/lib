@@ -7,7 +7,8 @@ const char *__errstr[ENUMERRS] = {
 	"Operation unsupported",
 	"Undefined",
 	"Bad file descriptor",
-	"Not enough memory"
+	"Not enough memory",
+	"File already exists"
 };
 
 int __errno = 0;
