@@ -13,6 +13,7 @@ SECTIONS
 	{
 		*(.text)
 		*(.text.*)
+		*(.gnu.linkonce.t.*)
 	}
 	start_of_data = . ;
 	.rodata :
@@ -30,6 +31,7 @@ SECTIONS
 		_DTOR_LIST__ = .; LONG((_DTOR_END__ - _DTOR_LIST__) / 4 - 2) *(.fini_array*) *(.dtors*) LONG(0) _DTOR_END__ = .;
 		*(.data)
 		*(.data.*)
+		*(.gnu.linkonce.d.*)
 	}
 	/* Before end_of_data: start.s clears everything after it */
 	.jcr : { KEEP (*(.jcr)) }
