@@ -17,11 +17,10 @@ typedef struct auth_mp_request_s {
 
 typedef struct user_mp_s {
 	u32 device; // device | partition
-	u32 path_length; // length of the path
 	u32 permissions; // CHANGE | WRITE | READ
 	bool valid; // is it valid (did the MP even exist ?) ?
 	char dname[16]; // IPC name of driver
-	char path[]; // rest of the path on the device/partition
+	char path[3072]; // rest of the path on the device/partition
 } user_mp_t;
 
 thread_num get_auth(void);
