@@ -3,13 +3,15 @@
 
 #include "types.h"
 
+#define MAX_PATH	4096
+
 #define CODE_vfs_read			0x01
 #define CODE_vfs_write			0x02
 #define CODE_vfs_create			0x03
 #define CODE_vfs_rename			0x04
 #define CODE_vfs_delete			0x08
 #define CODE_vfs_list			0x10
-#define CODE_vfs_create_dir		0x20
+#define CODE_vfs_mkdir			0x20
 
 #define CODE_vfs_add_drive		0x80
 #define CODE_vfs_remove_drive	0x81
