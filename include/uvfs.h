@@ -19,4 +19,10 @@ typedef struct {
 	u32 readcode, writecode;
 } detectfs_request;
 
+typedef struct
+{
+	u32 readcode;
+	u32 writecode;
+} drivereg_request;
+
 #endif
