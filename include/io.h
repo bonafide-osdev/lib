@@ -35,9 +35,37 @@ static inline u32 inportl(u16 port) {
 	return result;
 }
 
+static inline void outportbs(u16 port, const u8 *data)
+{
+	for (; *data != 0x00; data++)
+	{
+		outportb(port, *data);
+	}
+}
+
+static inline void outportws(u16 port, const u16 *data)
+{
+	for (; *data != 0x0000; data++)
+	{
+		outportw(port, *data);
+	}
+}
+
+static inline void outportls(u16 port, const u32 *data)
+{
+	for (; *data != 0x00000000; data++)
+	{
+		outportl(port, *data);
+	}
+}
+
 #define outb(p, d)	outportb(p, d)
 #define outw(p, d)	outportw(p, d)
 #define outl(p, d)	outportl(p, d)
+
+#define outbs(p, d)	outportbs(p, d)
+#define outws(p, d)	outportws(p, d)
+#define outls(p, d)	outportls(p, d)
 
 #define inb(p)		inportb(p)
 #define inw(p)		inportw(p)
