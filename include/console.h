@@ -44,7 +44,7 @@ typedef struct console_s {
 
 #define VC_dev_control_list (VC_base + 20) // list of virtual consoles
 #define VC_dev_control_change (VC_base + 21) // change of virtual console
-
+#define VC_dev_move_cur	(VC_base + 22) // moved the cursor
 
 typedef struct console_device_register_s // code = CODE_console_device_register
 {
@@ -108,6 +108,11 @@ typedef struct console_phys_print_s { // tells the physical console to update to
 	int length; // length of data
 	char data[]; // data to print
 } console_phys_print_t;
+
+typedef struct console_cursor_update_s { // tells console the new cursor location
+	u16 did; // what device
+	size_2d loc; // new location
+} console_cursor_update_t;
 
 // new vconsoles (the good and advanced ver) functions
 console *console_create(size_2d c_size, const char *c_name);
