@@ -1,0 +1,127 @@
+#include "os.h"
+#include "string.h"
+
+void i_give_up(void)
+{
+	__asm__ volatile("int $0x30" : : : "memory");
+}
+
+void exit_thread_sys(void)
+{
+	__asm__ volatile("int $0x3a" : : : "memory");
+	while(1);
+}
+
+pid_t create_process(void * start, size_t size, size_t bss_size) {
+	pointer i;
+	
+	// Touch all the RAM!
+	for (i = (pointer)start; i < (pointer)start + size; i += 4096)
+		((volatile char *)i)[0] = ((volatile char *)i)[0];
+	
+	pid_t result;
+
+	__asm__ volatile("int $0x36" : "=a"(result) :
+		"a"(start), "c"(size), "d"(bss_size) : "memory");
+
+	return result;
+}
+
+tid_t create_thread_sys(void * initial_eip, void * initial_esp) {
+	tid_t result;
+	
+	__asm__ volatile("int $0x37" : "=a"(result) :
+		"a"(initial_eip), "c"(initial_esp) : "memory");
+
+	return result;
+}
+
+thread_num who_am_i(void) {
+	thread_num result;
+	
+	__asm__ volatile("int $0x3B" : "=a"(result.pid), "=c"(result.tid) : : "memory");
+	
+	return result;
+}
+
+void * virt_alloc(size_t size)	{
+	void * result;
+	
+	__asm__ volatile("int $0x38" : "=a"(result) : "a"(size) : "memory");
+	
+	if (result == (void *)kern_null)
+		result = NULL;
+	
+	return result;
+}
+
+void virt_free(void * p, size_t size) {
+	__asm__ volatile("int $0x39" : : "a"(p), "c"(size) : "memory");
+}
+
+void send_ipc(thread_num to, u32 code, void * data, size_t size,
+	void * shared_data, size_t shared_size) {
+	if (size == 0) data = (void *)0;
+	if (shared_size == 0) shared_data = (void *)0;
+		
+	// Make sure everything's mapped in
+	for (pointer i = (pointer)data; i < (pointer)data + size; i += 4096)
+		((volatile char *)i)[0] = ((volatile char *)i)[0];
+
+	for (pointer i = (pointer)shared_data; i < (pointer)shared_data + shared_size; i += 4096)
+		((volatile char *)i)[0] = ((volatile char *)i)[0];
+	
+	__asm__ volatile("xchgl %0, %%ebp\nint $0x31\nxchgl %0, %%ebp" : : "X"(shared_size), "a"(to.pid), "c"(to.tid), "d"(code), "S"(data), "D"(size), "b"(shared_data) : "memory");
+}
+
+void receive_ipc(thread_num * from, u32 * code, void * data, size_t size,
+	void * shared_data, size_t shared_size) {
+	if (size == 0) data = (void *)0;
+	if (shared_size == 0) shared_data = (void *)0;
+		
+	thread_num my_from;
+	u32 my_code;
+	
+	if (!from) from = &my_from;
+	if (!code) code = &my_code;
+
+	for (pointer i = (pointer)data; i < (pointer)data + size; i += 4096)
+		((volatile char *)i)[0] = ((volatile char *)i)[0];
+	
+	__asm__ volatile("xchgl %3, %%ebp\nint $0x32\nxchgl %3, %%ebp" : "=a"(from->pid), "=c"(from->tid), "=d"(*code) : "X"(shared_size), "S"(data), "D"(size), "b"(shared_data) : "memory");
+}
+
+typedef union {
+	struct {
+		u32 n1, n2, n3, n4;
+	} regs;
+	char name[16];
+} syscall_ipc_name;
+
+void set_ipc_name(const char * name) {
+	syscall_ipc_name un;
+
+	int length = strlen(name) + 1;
+	for (int i = 0; i < 16 && i < length; i++) un.name[i] = name[i];
+		
+	__asm__ volatile("int $0x33" : :
+		"a"(un.regs.n1), "b"(un.regs.n2), "c"(un.regs.n3), "d"(un.regs.n4) : "memory");
+}
+
+thread_num find_ipc_name(const char * name) {
+	syscall_ipc_name un;
+	thread_num result;
+
+	int length = strlen(name) + 1;
+	for (int i = 0; i < 16 && i < length; i++) un.name[i] = name[i];
+		
+	__asm__ volatile("int $0x34" : "=a"(result.pid), "=c"(result.tid) :
+		"a"(un.regs.n1), "b"(un.regs.n2), "c"(un.regs.n3), "d"(un.regs.n4) : "memory");
+	
+	return result;
+}
+
+void wait_for_irq(int irq)
+{
+	__asm__ volatile("int $0x35\n" : : "a"(irq) : "memory");
+}

@@ -1,0 +1,8 @@
+LDOPTS+=$(STAGING)/lib/libuser.a
+ALL_OBJS+=$(STAGING)/lib/libuser.a
+CFLAGS+=-I$(STAGING)/include
+
+
+$(USER_BIN_FILE).bin: $(ALL_OBJS)
+	@echo Linking $(USER_BIN_FILE) process...
+	$(Q)$(LD) --oformat binary -o $(@) -T $(BUILD_HELPERS)/user-link.ld -Map $(@).map $(STAGING)/lib/start.o $(OBJECTS) $(LDOPTS)

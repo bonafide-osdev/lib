@@ -1,0 +1,36 @@
+C_CODE = os.c string.c strdup.c malloc.c locks.c threads.c print.c
+ASM_CODE = start.s threads_helper.s
+CLEAN = libuser.a
+
+all: $(OBJECTS) libuser.a
+
+CFLAGS += -Iinclude
+
+LIB_NAME = libuser
+
+INSTALL_LIBS = libuser.a start.o
+INSTALL_HEADERS = $(addprefix include/, diag.h  io.h  locks.h  malloc.h  os.h  stdarg.h  stddef.h  string.h  threads.h  types.h  vmlayout.h)
+
+# This one has special options for the moment
+# (it apparently needs loads of optimisations to
+# go at any speed)
+#
+# malloc.c is Doug Lea's public domain malloc, kept as it was imported: its
+# own DEBUG (internal consistency checks, which need assert.h) is not the
+# system's DEBUG, and the warnings below come from its deliberate
+# fall-through and K&R style rather than from bugs.
+MALLOC_CFLAGS = $(filter-out -DDEBUG,$(CFLAGS)) -DDEBUG=0 \
+	-Wno-implicit-fallthrough -Wno-unused-parameter -Wno-sign-compare
+
+malloc.o : malloc.c
+	@echo Compiling $(<)...
+	$(Q)$(GCC) -c $(<) -o $(@) $(MALLOC_CFLAGS) -O3
+
+install-dev-extras:
+	@mkdir -p $(DESTDIR)/build/
+	@cp Makefile.user $(DESTDIR)/build/
+	@cp user-link.ld $(DESTDIR)/build/
+
+install-dev: install-dev-extras
+
+include $(BUILD_HELPERS)/Makefile.common

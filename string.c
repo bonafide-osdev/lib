@@ -1,0 +1,157 @@
+#include "string.h"
+#include "stdarg.h"
+
+/*void bcopy(char *src,char *dest,size_t len){
+	if(dest < src){
+		while(len--) *dest++ = *src++;
+	}else{
+		char *lasts = src + (len-1);
+		char *lastd = dest + (len-1);
+		while (len--) *(char *)lastd-- = *(char *)lasts--;
+	}
+} 
+*/
+char * memcpy(void *dest, const void *src, size_t size)
+{
+    size_t i;
+    
+    for (i = 0; i < size; i++)
+        ((u8 *)dest)[i] = ((u8 *)src)[i];
+        
+    return dest;
+}
+
+char * strcpy(char *str1, const char *str2) {
+	int i;
+	
+	for(i = 0;str2[i]!='\0';i++){
+		str1[i] = str2[i];
+	}
+	str1[i] = 0;
+	return str1;
+}
+/*
+int memcmp(const void *s, const void *t, size_t count)
+{
+    if (count != 0)
+    {
+        const unsigned char *p1 = s, *p2 = t;
+        do
+        {
+            if (*p1++ != *p2++)
+                return (*--p1 - *--p2);
+        } while (--count != 0);
+    }
+    return (0);
+}
+*/
+int strcmp(const char *s, const char *t)
+{
+	int i;
+	i = 0;
+	while(s[i] == t[i] && t[i] != '\0' && s[i] != '\0') { i++; }
+	if(s[i] != '\0' || t[i] != '\0'){
+		return s[i] - t[i];
+	}
+	return (0);
+}
+
+char *memset(void *dest, int val, size_t size) {
+    size_t i;
+
+    for (i = 0; i < size; i++)
+        ((u8 *)dest)[i] = val;
+
+    return dest;
+}
+
+size_t strlen(const char *str){
+	size_t retval;
+
+	for(retval = 0; *str != '\0';str++)retval++;
+	return retval;
+}
+
+static int l2str(unsigned char *dest, unsigned long num,short base) {
+	unsigned char j=0, i,r;
+	unsigned long temp;
+	unsigned char tmp;
+
+	if(base > 16){
+		base = 16;
+	}
+	if(num >= (unsigned long)base){
+		do {
+			temp = (num%base);
+			if(temp < 10){
+				dest[j++] = '0' + temp; //Get the ascii code of the digit
+			}else{
+				dest[j++] = 'A' + (temp-10); // Get the ascii code of the letter
+			}
+			num = num / base;
+		} while(num);
+		r = j;
+		dest[j--]='\0'; //Null terminate the string
+
+		// But now dest is reversed so reverse it
+		for(i=0; i<=j; --j,i++) {
+			tmp = dest[i];
+			dest[i] = dest[j];
+			dest[j] = tmp;
+		}
+	}else{
+		r = 2;
+		dest[j++] = '0';
+		dest[j] = 48 + (num%base);
+	}
+	return r;
+}
+
+int vsprintf(char *result,const char *frmt,va_list args){
+	int i=0,o=0,i2=0,v;
+	char *c;
+	while(frmt[i] != '\0'){
+		if(frmt[i] != '%'){
+			result[o] = frmt[i];
+			i++;o++;
+		}else{
+			if(frmt[i+1] == 'i' || frmt[i+1] == 'd'){
+				v = va_arg(args,int);
+				i2 = l2str((unsigned char *)&result[o],v,10);
+				o += i2;
+				i += 2;
+			}else if(frmt[i+1] == 'x'){
+				v = va_arg(args,int);
+				i2 = l2str((unsigned char *)&result[o],v,16);
+				o += i2;
+				i += 2;
+			}else if(frmt[i+1] == 's'){
+				i2 = 0;
+				c = va_arg(args,char *);
+				while(c[i2] != '\0'){
+					result[o] = c[i2];
+					o++; i2++;
+				}
+				i += 2;
+			}else{
+				result[o] = frmt[i];
+				i++;o++;
+			}
+		}
+	}
+	result[o] = '\0';
+	return 0;
+}
+
+int sprintf(char * result, const char * format, ...) {
+	va_list args;
+	va_start(args,format);
+	vsprintf(result, format, args);
+	va_end(args);
+	return 0;
+}
+
+char * strcat (char *restrict to, const char *restrict from) {
+	strcpy (to + strlen (to), from);
+	return to;
+}

@@ -1,0 +1,94 @@
+// These are the raw interfaces to the system calls.
+// You might want to find a higher-level function for
+// some of these (e.g. virt_alloc, virt_free, create_thread_sys)
+// Specifically:
+// - #include "malloc.h" to get malloc and free instead of virt_alloc and virt_free.
+//   malloc and free should be more efficient and easier to use.
+//   But you'll need to use virt_alloc and virt_free to allocate shared memory.
+// - #include "threads.h" to get create_thread and exit_thread, which are much
+//   nicer than create_thread_sys and exit_thread_sys.
+
+#ifndef user_os_h
+#define user_os_h
+
+#include "types.h"
+
+//
+// Process/thread control
+//
+
+// Every program defines this: start.s calls it to run the program
+void entry(void);
+
+// Switch tasks
+void i_give_up(void);
+
+// Exit the current thread. Once there are no threads left the process will exit.
+// If you use create_thread instead of create_thread_sys, use exit_thread instead
+// of this or just return from your thread function.
+void exit_thread_sys(void) __attribute__((noreturn));
+
+// Create a new process. You probably won't need to do this
+// as at the moment the kernel spawns any processes it
+// finds loaded as multiboot modules (just copy a Makefile
+// from e.g. idle and add your program to SUBDIRS in user/Makefile
+// and it'll be automatically loaded)
+pid_t create_process(void * start, size_t size, size_t bss_size);
+
+// Create a new thread in the current process
+// If it fails it returns INVALID_TID
+// You should probably use create_thread instead
+// (which allocates a stack for you)
+tid_t create_thread_sys(void * initial_eip, void * initial_esp);
+
+// Find your own thread number
+thread_num who_am_i(void);
+
+//
+// Virtual memory stuff
+//
+
+// Allocate a certain amount of memory. You should probably malloc() instead
+// unless you want to do shared memory
+// (this always allocates multiples of 1 page).
+void * virt_alloc(size_t size);
+
+// Free the memory you allocated
+void virt_free(void * p, size_t size);
+
+//
+// IPC
+//
+
+// Send an IPC
+// data is just *copied* to the receiver. shared_data is *mapped*
+// (so if the receiver writes to it, you'll see the changes, and vice versa)
+// but you must have allocated it through virt_alloc (well, at the moment
+// it just has to be page-aligned)
+void send_ipc(thread_num to, u32 code, void * data, size_t size,
+	void * shared_data, size_t shared_size);
+
+// Receive an IPC
+// The data that goes along with this is stored in (*data) up to a maximum of
+// size bytes. It will block until there is an IPC.
+void receive_ipc(thread_num * from, u32 * code, void * data, size_t size,
+	void * shared_data, size_t shared_size);
+
+// Set your name for IPC - maximum of 15 bytes currently
+void set_ipc_name(const char * name);
+
+// Find another process by name
+thread_num find_ipc_name(const char * name);
+
+//
+// Miscellaneous stuff
+//
+
+// Wait for an IRQ. The thread will be blocked until
+// the IRQ is fired. When you've handled the IRQ,
+// call this function again to be blocked again.
+// In other words call it in a loop:
+// while(1) { wait_for_irq(something); handle irq; }
+void wait_for_irq(int irq);
+
+#endif

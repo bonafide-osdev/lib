@@ -1,0 +1,39 @@
+#include "diag.h"
+#include "types.h"
+#include "string.h"
+#include "os.h"
+#include "stdarg.h"
+#include "malloc.h"
+#include "locks.h"
+
+// This will need to be locked
+static thread_num console = { INVALID_PID, INVALID_TID };
+static lock print_lock = initial_lock;
+
+void print(char const *string, ...){
+	// Format a string
+
+	// I hope that's OK :-S
+	char * format = (char *)malloc(4096);
+
+	va_list args;
+	va_start(args, string);
+	vsprintf(format, string, args);
+	va_end(args);
+
+	// Send the string off to the console process
+	grab_lock(&print_lock);
+	while (console.pid == INVALID_PID) {
+		console = find_ipc_name("console");
+		release_lock(&print_lock);
+
+		i_give_up();
+
+		grab_lock(&print_lock);
+	}
+	release_lock(&print_lock);
+
+	send_ipc(console, 0, format, 4096, NULL, 0);
+
+	free(format);
+}

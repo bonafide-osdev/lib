@@ -1,0 +1,36 @@
+extern entry
+extern exit_thread
+extern end_of_data
+extern end_of_bss
+
+
+segment .magic
+
+dd 0xAABB1234
+dd end_of_data
+dd end_of_bss
+dd start_point
+
+segment .text
+
+start_point:
+	; Reset the BSS
+	mov edi, end_of_data
+	mov ecx, end_of_bss
+	sub ecx, edi
+
+	mov eax, 0
+	shr ecx, 2
+	cld
+	rep stosd
+
+	mov esp, tos
+	and esp, 0xfffffff0
+	
+	call entry
+	call exit_thread
+
+; 4KB stack, at the moment
+segment .bss
+resd 1023
+tos resd 1

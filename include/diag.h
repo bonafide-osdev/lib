@@ -1,0 +1,34 @@
+// Debug functions and error functions
+
+#ifndef user_diag_h
+#define user_diag_h
+
+#include "os.h"
+
+// The functions to use from here are:
+//  print(x, ...) - works like printf (but with less format codes at the moment)
+//  debug(x, ...) - prints if debug mode is on
+//  warning(x, ...) - just like print at the moment
+//  error(x, ...) - prints the message and then exits the thread
+//  assert(b) - in debug mode, prints an error if b is false
+
+// These functions actually send an IPC to console.bin.
+// So that needs to be loaded by GRUB (it will wait for it to start).
+// As long as it's not deleted from the SUBDIRS line in user/Makefile,
+// it should be fine.
+
+#ifdef DEBUG
+#define debug print
+#define assert_strify(x) #x
+#define assert(cond) do { if (!(cond)) error("Assertion failed at file " __FILE__ " line %d: %s", __LINE__, #cond); } while(0)
+#else
+#define debug(...) do {} while(0)
+#define assert(cond) do {} while(0)
+#endif
+	
+void print(const char * string, ...) __attribute__((format(printf, 1, 2)));
+
+#define error(str, ...) do { print(str, ##__VA_ARGS__); exit_thread(); } while(0)
+#define warning print
+
+#endif
