@@ -61,7 +61,7 @@ typedef struct console_device_change_s // outbound force of vcon change
 
 typedef struct console_device_control_s // code = CODE_console_device_control
 {
-	enum { list , change } function;
+	enum { console_control_list, console_control_change } function;
 	u16 id; // device id
 	u32 value; // for list this is wether or not to match just the user, for change it has to be set to the vconsole id 
 } console_device_control_t;
