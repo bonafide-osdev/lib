@@ -1,10 +1,9 @@
 #ifndef _SETJMP_H
 #define _SETJMP_H
 
-struct _jmp_buf;
-typedef struct _jmp_buf jmp_buf;
+typedef int jmp_buf[10];
 
-#define set_jmp(env)
-void longjmp(jmp_buf env, int val);
+int setjmp( jmp_buf ) __attribute__((__returns_twice__));
+void longjmp( jmp_buf, int ) __attribute__((__noreturn__));
 
 #endif	/*	_SETJMP_H	*/
