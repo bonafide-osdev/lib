@@ -1,5 +1,6 @@
 __sig_handler __sig_handlers[32];
 bool __sig_inhandler = false;
+unsigned int __sig_recvsignals = 0;
 
 void __sig_dodefault(int err)
 {
@@ -21,6 +22,7 @@ void __sig_handler(int err)
 		return;
 	}
 	__sig_inhandler = true;
+	__sig_recvsignals++;
 	__sig_handlers[err]();
 	__sig_inhandler = false;
 }
