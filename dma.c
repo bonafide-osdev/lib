@@ -105,6 +105,8 @@ bool is_dma_finished(dma_area a) {
 void destroy_dma_area(dma_area a) {
 	u32 code;
 	
+	if (a.buffer != NULL) virt_free(a.buffer, a.size);
+	
 	do {
 		code = simple_dma_operation(a, DMA_CLIENT_RELEASE_REGION, "destroy");
 		if (code == DMA_SERVER_WAIT) i_give_up();
