@@ -52,6 +52,9 @@ tid_t create_thread_sys(void * initial_eip, void * initial_esp);
 // Find your own thread number
 thread_num who_am_i(void);
 
+// Sleep for n hundredths of a second
+void thread_sleep(u32 n);
+
 //
 // Virtual memory stuff
 //

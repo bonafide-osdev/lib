@@ -52,6 +52,10 @@ thread_num who_am_i(void) {
 	return result;
 }
 
+void thread_sleep(u32 n) {
+	__asm__ volatile("int $0x42" : : "a"(n) : "memory");
+}
+
 void * virt_alloc(size_t size)	{
 	void * result;
 	
