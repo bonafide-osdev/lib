@@ -20,15 +20,12 @@ thread_num get_vfs(void);
 typedef struct {
 	thread_num device_handler;
 	u32 did;
-	u32 readcode, writecode;
 } detectfs_request;
 
 typedef struct
 {
 	thread_num device_handler;
 	u32 did;
-	u32 readcode;
-	u32 writecode;
 } drivereg_request;
 
 #endif
