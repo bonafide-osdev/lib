@@ -339,7 +339,7 @@ int fscanf(FILE *stream, const char *format, ...)
 	errno = EUNSUPP;
 	return EOF;
 }
-
+/*
 int printf(const char *format, ...)
 {
 	int result = 0;
@@ -349,7 +349,7 @@ int printf(const char *format, ...)
 	va_end(ap);
 	return result;
 }
-
+*/
 int scanf(const char *format, ...)
 {
 	int result = 0;
@@ -445,15 +445,20 @@ int vscanf(const char *format, va_list arg)
 int vsnprintf(char *s, size_t n, const char *format, va_list arg)
 {
 	char *temp = (char*)malloc(1024 * 1024);
-	int i;
+	size_t len, i;
+	if (temp == NULL)
+		return -1;
 	vsprintf(temp, format, arg);
-	for (i = 0; (size_t)i < n && i < (int)strlen(temp); i++)
+	len = strlen(temp);
+	if (n > 0)
 	{
-		s[i] = temp[i];
+		// Copy what fits, always terminated
+		for (i = 0; i < len && i < n - 1; i++)
+			s[i] = temp[i];
+		s[i] = '\0';
 	}
-	s[n - 1] = '\0';
 	free(temp);
-	return i;
+	return (int)len;
 }
 
 static int __stdio_get_converter(const char *s, int *flags, int *width, int *precision, int *length, char *converter)

@@ -76,9 +76,8 @@ void print(console *con, const char *string){
 	free(msg);
 }
 
-/*int printf(const char *format, ...){
-	char *buf = malloc(1024);
-	if(default_console.id == -1){
+int printf(const char *format, ...){
+	if(default_console.id == NO_CONSOLE){
 		if(!set_default_console(NULL)){
 			return -1; // no console
 		}
@@ -88,9 +87,9 @@ void print(console *con, const char *string){
 	char *buf = malloc(4096);
 	va_list args;
 	va_start(args, format);
-	vsprintf(buf, format, args);
+	int result = vsnprintf(buf, 4096, format, args);
 	va_end(args);
 	print(&default_console, buf);
 	free(buf);
-	return 0;
-}*/
+	return result;
+}
