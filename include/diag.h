@@ -34,7 +34,8 @@ extern "C" {
 #endif
 	
 /* conficting with stdio.h */
-int dprintf(const char *format, ...) __attribute__((format(printf, 1, 2)));
+int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
+#define dprintf printf
 void print(console *con, const char *string);
 thread_num get_console(void) __attribute__((pure));
 

@@ -48,7 +48,10 @@ int setvbuf(FILE *stream, char *buf, int mode, size_t size);
 void setbuf(FILE *stream, char *buf);
 int fprintf(FILE *stream, const char *format, ...);
 int fscanf(FILE *stream, const char *format, ...);
-int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
+
+//int printf(const char *format, ...);
+#include "diag.h"
+
 int scanf(const char *format, ...);
 int snprintf(char *s, size_t n, const char *format, ...);
 int sprintf(char *s, const char *format, ...);

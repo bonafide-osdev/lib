@@ -339,7 +339,9 @@ int fscanf(FILE *stream, const char *format, ...)
 	errno = EUNSUPP;
 	return EOF;
 }
-int printf(const char *format __attribute__((unused)), ...)
+
+#if 0	// (svn r370: printf is diag.h's, which prints to the console)
+int printf(const char *format, ...)
 {
 	int result = 0;
 	//va_list ap;
@@ -348,6 +350,7 @@ int printf(const char *format __attribute__((unused)), ...)
 	//va_end(ap);
 	return result;
 }
+#endif
 
 int scanf(const char *format, ...)
 {
