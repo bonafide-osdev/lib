@@ -9,21 +9,10 @@
 
 // This will need to be locked
 static thread_num console_tn = { INVALID_PID, INVALID_TID };
-static lock print_lock = initial_lock;
+static lock l = initial_lock;
 
 thread_num get_console(void) {
-	grab_lock(&print_lock);
-	while (console_tn.pid == INVALID_PID) {
-		console_tn = find_ipc_name("console");
-		release_lock(&print_lock);
-
-		i_give_up();
-
-		grab_lock(&print_lock);
-	}
-	release_lock(&print_lock);
-
-	return console_tn;
+	return find_ipc_threadsafe("console", &l, &console_tn);
 }
 
 // The console no longer hands out ownership; these stay until nothing calls them

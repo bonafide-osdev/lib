@@ -48,3 +48,17 @@ void release_startup_lock(void) {
 	if (count == 0)
 		release_lock(startup_lock);
 } */
+
+thread_num find_ipc_threadsafe(const char * name, lock * l, thread_num * store) {
+	grab_lock(l);
+	
+	while(store->pid == INVALID_PID) {
+		*store = find_ipc_name(name);
+		
+		if(store->pid == INVALID_PID) i_give_up();
+	}
+	
+	release_lock(l);
+	
+	return *store;
+}

@@ -39,6 +39,7 @@
 // DMA starts at physical 64KB
 // If you change these, recompile the kernel and DMA driver
 #define PHYS_DMA_AREA 0x10000
-#define DMA_SIZE 0x10000
+// Reserve 128KB (enough for 2 DMA regions)
+#define DMA_SIZE 0x20000
 
 #endif

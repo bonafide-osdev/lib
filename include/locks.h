@@ -6,6 +6,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+	
+#include "types.h"
 
 // Declare it as lock foo = initial_lock
 typedef unsigned int lock;
@@ -22,6 +24,10 @@ void grab_startup_lock(void);
 
 // Release it
 void release_startup_lock(void);
+	
+// This will find a thread given by an IPC name and cache it in the
+// place you store. It will also use locks to make it thread-safe.
+thread_num find_ipc_threadsafe(const char * name, lock * l, thread_num * store);
 
 #ifdef __cplusplus
 };
