@@ -26,3 +26,8 @@ user_mp_t *get_mp(const char *mp_name,thread_num req){
 	receive_ipc_from(get_auth(),&code,u_mp,(sizeof(user_mp_t)+1024),NULL,0);
 	return u_mp;
 }
+
+
+thread_num get_mp_driver(user_mp_t *MP){
+	return find_ipc_name(MP->dname);
+}
