@@ -16,7 +16,9 @@
 #define KERNEL_PROCESS_START KERNEL_START
 #define KERNEL_PROCESS_END (KERNEL_PROCESS_START + 0x1000000)
 #define KERNEL_GLOBAL_START KERNEL_PROCESS_END
-#define KERNEL_GLOBAL_END PHYS_TABLES
+#define KERNEL_GLOBAL_END SHARED_PAGE
+
+#define SHARED_PAGE (PHYS_TABLES - 0x400000)
 
 #define PHYS_TABLES (PAGE_TABLES - 0x400000)
 #define PHYS_SIZE (PAGE_TABLES - PHYS_TABLES)
@@ -41,5 +43,8 @@
 #define PHYS_DMA_AREA 0x10000
 // Reserve 128KB (enough for 2 DMA regions)
 #define DMA_SIZE 0x20000
+
+// This is the location of the kernel-mode debugger (in physical memory)
+#define KDEBUG_START 0x400000
 
 #endif
