@@ -52,11 +52,13 @@ bool set_default_console(console *d_console){
 
 // Send a string to the console, cut to fit one message
 void print(console *con, const char *string){
-	console_print_t *msg = malloc(sizeof(console_print_t));
 	size_t data_length = strlen(string);
 
-	if (data_length > sizeof(msg->data) - 1)
-		data_length = sizeof(msg->data) - 1;
+	if (data_length > CONSOLE_MESSAGE_MAX - sizeof(console_print_t) - 1)
+		data_length = CONSOLE_MESSAGE_MAX - sizeof(console_print_t) - 1;
+
+	size_t size = sizeof(console_print_t) + data_length + 1;
+	console_print_t *msg = malloc(size);
 	msg->to.id = con->id;
 	msg->data_length = data_length;
 	memcpy(msg->data, string, data_length);
@@ -66,7 +68,7 @@ void print(console *con, const char *string){
 	// Make sure we don't print in the middle of another process
 	// while it's between two print calls
 	//grab_startup_lock();
-	send_ipc(get_console(), CODE_console_print, msg, sizeof(console_print_t), NULL, 0);
+	send_ipc(get_console(), CODE_console_print, msg, size, NULL, 0);
 	//release_startup_lock();
 
 	free(msg);

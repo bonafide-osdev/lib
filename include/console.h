@@ -32,8 +32,11 @@ typedef struct console_print_s // code = CODE_console_print
 {
 	console to; // what console this belongs too
 	u16 data_length; // how much data is there
-	char data[1024]; // oh baby too much data
+	char data[];
 } console_print_t;
+
+// The largest message the console takes
+#define CONSOLE_MESSAGE_MAX 4096
 
 typedef struct console_vc_create_s // code = CODE_console_vc_create
 {
