@@ -10,6 +10,22 @@
 static thread_num console = { INVALID_PID, INVALID_TID };
 static lock print_lock = initial_lock;
 
+thread_num get_console(void) {
+	grab_lock(&print_lock);
+	while (console.pid == INVALID_PID) {
+		console = find_ipc_name("console");
+		release_lock(&print_lock);
+
+		i_give_up();
+
+		grab_lock(&print_lock);
+	}
+	release_lock(&print_lock);
+
+	return console;
+}
+
+
 void print(char const *string, ...){
 	// Format a string
 
@@ -22,18 +38,7 @@ void print(char const *string, ...){
 	va_end(args);
 
 	// Send the string off to the console process
-	grab_lock(&print_lock);
-	while (console.pid == INVALID_PID) {
-		console = find_ipc_name("console");
-		release_lock(&print_lock);
-
-		i_give_up();
-
-		grab_lock(&print_lock);
-	}
-	release_lock(&print_lock);
-
-	send_ipc(console, 0, format, 4096, NULL, 0);
+	send_ipc(get_console(), 0, format, 4096, NULL, 0);
 
 	free(format);
 }

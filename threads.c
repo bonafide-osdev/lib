@@ -4,8 +4,16 @@
 #include "types.h"
 #include "malloc.h"
 #include "diag.h"
+#include "locks.h"
 
 extern void create_thread_helper(void);
+
+// We, er, know MAX_TASKS :-)
+// This is only temporary - we don't have
+// thread local storage or anything yet
+#define MAX_TASKS 100
+lock stacks_lock;
+void * thread_stacks[MAX_TASKS];
 
 tid_t create_thread(thread_func func, size_t stack_size,
 	const char * format, ...)
@@ -60,10 +68,18 @@ tid_t create_thread(thread_func func, size_t stack_size,
 	push((pointer)func, sizeof(pointer));
 	
 	// Now we can start the thread
+	// We need this lock now so if the thread suddenly exits, it won't
+	// do something horrible
+	grab_lock(&stacks_lock);
 	tid_t result = create_thread_sys(create_thread_helper, (void *) top_of_stack);
 	
 	if (result == INVALID_TID) {
 		free(stack);
+		release_lock(&stacks_lock);
 		return INVALID_TID;
-	} else return result;
+	} else {
+		thread_stacks[result >> 12] = stack;
+		release_lock(&stacks_lock);
+		return result;
+	}
 }

@@ -11,6 +11,7 @@
 //  warning(x, ...) - just like print at the moment
 //  error(x, ...) - prints the message and then exits the thread
 //  assert(b) - in debug mode, prints an error if b is false
+//  get_console() - return the thread_num of the console process
 
 // These functions actually send an IPC to console.bin.
 // So that needs to be loaded by GRUB (it will wait for it to start).
@@ -27,6 +28,7 @@
 #endif
 	
 void print(const char * string, ...) __attribute__((format(printf, 1, 2)));
+thread_num get_console(void);
 
 #define error(str, ...) do { print(str, ##__VA_ARGS__); exit_thread(); } while(0)
 #define warning print

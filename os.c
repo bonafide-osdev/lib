@@ -1,5 +1,6 @@
 #include "os.h"
 #include "string.h"
+#include "types.h"
 
 void i_give_up(void)
 {
@@ -124,4 +125,12 @@ thread_num find_ipc_name(const char * name) {
 void wait_for_irq(int irq)
 {
 	__asm__ volatile("int $0x35\n" : : "a"(irq) : "memory");
+}
+
+void * grab_physical(pointer start, pointer length)
+{
+	pointer result;
+	__asm__ volatile("int $0x3C\n" : "=a"(result) : "a"(start), "c"(length) : "memory");
+	if (result == kern_null) result = (pointer)NULL;
+	return (void *) result;
 }

@@ -26,6 +26,7 @@ void i_give_up(void);
 // Exit the current thread. Once there are no threads left the process will exit.
 // If you use create_thread instead of create_thread_sys, use exit_thread instead
 // of this or just return from your thread function.
+// You can also use exit_thread() to return from the main thread, if you like.
 void exit_thread_sys(void) __attribute__((noreturn));
 
 // Create a new process. You probably won't need to do this
@@ -90,5 +91,19 @@ thread_num find_ipc_name(const char * name);
 // In other words call it in a loop:
 // while(1) { wait_for_irq(something); handle irq; }
 void wait_for_irq(int irq);
+
+// Ask for some physical memory.
+// The memory returned is just like from virt_alloc
+// (i.e. virt_free it when you're finished).
+
+// You can't get memory that's allocated (e.g.
+// the RAM of other processes) and you can't get memory
+// that someone else has already asked for.
+
+// Note: at the moment, if you send this RAM as shared
+// memory, other processes will be able to ask for it, but 
+// this is a bug (reference counting doesn't work for
+// memory got through grab_physical yet)
+void * grab_physical(pointer start, pointer length);
 
 #endif

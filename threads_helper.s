@@ -1,6 +1,10 @@
-; This is the helper function for create_thread
+; This is the helper function for create_thread (and also exit_thread)
 
-extern exit_thread_sys
+extern stacks_lock
+extern thread_stacks
+extern grab_lock
+extern release_lock
+extern free
 
 segment .text
 
@@ -23,9 +27,38 @@ exit_thread:
 	; So we need to move onto another stack
 	; The other stack has to have a lock, so
 	; only one thread can exit at a time
-	; More to the point, we have to figure out where our
-	; stack is...
-	call exit_thread_sys
+	
+	; First of all, grab the stack lock
+	push stacks_lock
+	call grab_lock
+	add esp, 4
+
+	; Get our TID into ecx
+	int 0x3B
+	shr ecx, 12
+	
+	; Get our stack and reset it
+	mov eax, 0
+	xchg [thread_stacks + ecx * 4], eax
+
+	; Move onto the temporary stack
+	mov esp, exit_stack
+
+	; Free our existing stack
+	push ecx
+
+	push eax
+	call free
+	add esp, 4
+
+	pop ecx
+
+	; Release the lock. Now we won't have any stack at all!
+	; So we must release the lock directly
+	mov dword [stacks_lock], 0
+
+	; Now we can exit the thread
+	int 0x3A
 
 segment .bss
 resd 1023 ; 4KB of stack :-S - free() could use lots of memory

@@ -25,4 +25,6 @@ tid_t create_thread(thread_func func, size_t stack_size, const char * format, ..
 // which will start my_thread with 4KB stack as if it had been called:
 //    my_thread(1, "Hello, world!", 42);
 
+void exit_thread(void);
+
 #endif
