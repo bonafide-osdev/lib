@@ -21,16 +21,16 @@
 #ifdef DEBUG
 #define debug print
 #define assert_strify(x) #x
-#define assert(cond) do { if (!(cond)) error("Assertion failed at file " __FILE__ " line %d: %s", __LINE__, #cond); } while(0)
+#define assert(cond) ((cond) ? (void)0 : error("Assertion failed at file " __FILE__ " line %d: %s", __LINE__, #cond))
 #else
 #define debug(...) do {} while(0)
-#define assert(cond) do {} while(0)
+#define assert(cond) ((void)0)
 #endif
 	
 void print(const char * string, ...) __attribute__((format(printf, 1, 2)));
 thread_num get_console(void);
 
-#define error(str, ...) do { print(str, ##__VA_ARGS__); exit_thread_sys(); } while(0)
+#define error(str, ...) ({print(str, ##__VA_ARGS__); exit_thread_sys(); })
 #define warning print
 
 #endif
