@@ -139,6 +139,9 @@ void release_ioports(pointer start, pointer length);
 // This syscall will be removed eventually.
 void enter_kdb(const char * message);
 
+// Reset the CPU
+void reset_cpu(void) __attribute__((noreturn));
+
 #ifdef __cplusplus
 };
 #endif
