@@ -1,11 +1,14 @@
+// A copy of the kernel's include/vmlayout.h: keep the two the same
 // Virtual memory layout
 
 #ifndef kernel_vmlayout_h
 #define kernel_vmlayout_h
 
+// The first 4MB are used by the kernel
 #define LOW_START 0
 #define LOW_END 0x400000
 
+// The beginning of the user-mode process
 #define PROCESS_START 0x400000
 #define PROCESS_END KERNEL_START
 
