@@ -26,6 +26,8 @@ typedef struct console_s {
 
 #define CODE_console_print (CODE_base + 20)
 #define CODE_console_get (CODE_base + 21)
+#define CODE_keypress (CODE_base + 22)
+#define CODE_phys_print (CODE_base + 23)
 
 #define CODE_console_vc_create (CODE_base + 30)
 #define CODE_console_vc_destroy (CODE_base + 31)
@@ -54,9 +56,6 @@ typedef struct console_device_change_s // outbound force of vcon change
 	size_2d size; 	// vcon size
 	u32 id;		// vcon id
 	char *dis_buff;	// display buffer (shared mem)
-	char *key_buff;	// keypress buffer (shared mem)
-	u8 backlog; 	// how long key_buff is
-	u8 backlog_p; 	// where we are in the backlog
 	int devid;	// which device it connects to
 } console_device_change_t;
 
@@ -84,6 +83,11 @@ typedef struct console_print_s // code = CODE_console_print
 // The largest message the console takes
 #define CONSOLE_MESSAGE_MAX 4096
 
+typedef struct console_keypress_s { // code = CODE_keypress
+	int did; // device id
+	unsigned char key; // keycode
+} console_keypress_t;
+
 typedef struct console_vc_create_s // code = CODE_console_vc_create
 {
 	size_2d console_size;
@@ -95,6 +99,12 @@ struct vcon_list { // used to list virtual consoles
 	u32 id;
 	char uname[30]; // username
 };
+
+typedef struct console_phys_print_s { // tells the physical console to update too
+	u16 did; // device id
+	size_2d start; // start of the new data
+	size_2d end; // end of new data
+} console_phys_print_t;
 
 // new vconsoles (the good and advanced ver) functions
 console *console_create(size_2d c_size, const char *c_name);
