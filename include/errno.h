@@ -1,7 +1,7 @@
 #ifndef _ERRNO_H
 #define _ERRNO_H
 
-int __errno = 0;
+extern int __errno;
 
 #define errno	__errno
 
