@@ -16,6 +16,10 @@ all: $(MODULE_NAME).bin $(ALL_TARGETS)
 
 include $(BUILD_HELPERS)/Makefile.common
 
+# libgcc has the helpers gcc calls for what i686 can't do inline, such as
+# 64-bit division
+LIBGCC := $(shell $(GCC) -print-libgcc-file-name)
+
 $(MODULE_NAME).bin: $(ALL_OBJS)
 	@echo Linking $(MODULE_NAME) process...
-	$(Q)$(LD) --oformat binary -o $(@) -T $(BUILD_HELPERS)/user-link.ld -Map $(@).map $(START_FILE) $(OBJECTS) $(LDOPTS)
+	$(Q)$(LD) --oformat binary -o $(@) -T $(BUILD_HELPERS)/user-link.ld -Map $(@).map $(START_FILE) $(OBJECTS) $(LDOPTS) $(LIBGCC)

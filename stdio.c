@@ -807,35 +807,18 @@ int vsprintf(char *s, const char *format, va_list arg)
 					break;
 				}
 				case 'f':
-				{
-					break;
-				}
 				case 'F':
-				{
-					break;
-				}
 				case 'e':
-				{
-					break;
-				}
 				case 'E':
-				{
-					break;
-				}
 				case 'g':
-				{
-					break;
-				}
 				case 'G':
-				{
-					break;
-				}
 				case 'a':
-				{
-					break;
-				}
 				case 'A':
 				{
+					// not printed yet, but taken off the list so the
+					// arguments after it line up
+					fArg = va_arg(arg, double);
+					(void)fArg;
 					break;
 				}
 				case 'c':
@@ -864,12 +847,14 @@ int vsprintf(char *s, const char *format, va_list arg)
 				}
 				case 'p':
 				{
-					sArg = va_arg(arg, void*);
-					while (*((char*)sArg))
+					// the pointer's value, in hex
+					pArg = va_arg(arg, void*);
+					__stdio_make_int(0, &sign, (unsigned int)pArg, temp, 16, false);
+					s[j++] = '0';
+					s[j++] = 'x';
+					for (l = 0; temp[l]; l++)
 					{
-						s[j] = *((char*)sArg);
-						sArg++;
-						j++;
+						s[j++] = (temp[l] >= 'A' && temp[l] <= 'F') ? temp[l] + 'a' - 'A' : temp[l];
 					}
 					break;
 				}

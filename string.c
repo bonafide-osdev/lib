@@ -55,7 +55,7 @@ char * strncpy(char *str1, const char *str2, size_t count){
 	str1[i] = 0;
 	return str1;
 }
-/*
+
 int memcmp(const void *s, const void *t, size_t count)
 {
     if (count != 0)
@@ -69,7 +69,7 @@ int memcmp(const void *s, const void *t, size_t count)
     }
     return (0);
 }
-*/
+
 int strcmp(const char *s, const char *t)
 {
 	int i;
@@ -106,7 +106,7 @@ size_t strlen(const char *str){
 	return retval;
 }
 
-static int l2str(unsigned char *dest, unsigned long num,unsigned short base) {
+static int __attribute__((unused)) l2str(unsigned char *dest, unsigned long num,unsigned short base) {
 	unsigned char j=0, i,r;
 	unsigned long temp;
 	unsigned char tmp;
@@ -144,8 +144,8 @@ static int l2str(unsigned char *dest, unsigned long num,unsigned short base) {
 	return r;
 }
 
-int vsprintf(char *result,const char *frmt,va_list args){
-	int i=0,o=0,i2=0,v;
+/*int vsprintf(char *result,const char *frmt,va_list args){
+	int i=0,o=0,i2=0,arg_count=0,v;
 	char *c;
 	while(frmt[i] != '\0'){
 		if(frmt[i] != '%'){
@@ -197,7 +197,7 @@ int sprintf(char * result, const char * format, ...) {
 	res = vsprintf(result, format, args);
 	va_end(args);
 	return res;
-}
+}*/
 
 char * strcat (char *restrict to, const char *restrict from) {
 	strcpy (to + strlen (to), from);
