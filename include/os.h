@@ -89,6 +89,10 @@ void receive_ipc_from(thread_num from, u32 * code, void * data, size_t size,
 // Receive an IPC with a specific code
 void receive_ipc_code(thread_num * from, u32 code, void * data, size_t size,
         void * shared_data, size_t shared_size);
+		
+// Receive an IPC from a specific thread with a specific code
+void receive_ipc_from_code(thread_num from, u32 code, void * data, size_t size,
+		void * shared_data, size_t shared_size);
 
 // Set your name for IPC - maximum of 15 bytes currently
 void set_ipc_name(const char * name);

@@ -139,6 +139,10 @@ int vsprintf(char *result,const char *frmt,va_list args){
 		}else{
 			if(frmt[i+1] == 'i' || frmt[i+1] == 'd'){
 				v = va_arg(args,int);
+				if (v < 0) {
+					result[o++] = '-';
+					v = -v;
+				}
 				i2 = l2str((unsigned char *)&result[o],v,10);
 				o += i2;
 				i += 2;

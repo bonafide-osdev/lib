@@ -115,6 +115,7 @@ void receive_ipc_from(thread_num from, u32 * code, void * data, size_t size,
 
 	if (!code) code = &my_code;
 	*code = -1; // any code: the kernel takes *code as a filter
+	
 	receive_ipc_basic(&from, code, data, size, shared_data, shared_size);
 }
 
@@ -123,7 +124,16 @@ void receive_ipc_code(thread_num * from, u32 code, void * data, size_t size,
 
 	thread_num my_from = { INVALID_PID, INVALID_TID };
 	if (!from) from = &my_from;
+	from->pid = INVALID_PID;
+	from->tid = INVALID_TID;
+	
 	receive_ipc_basic(from, &code, data, size, shared_data, shared_size);
+}
+
+void receive_ipc_from_code(thread_num from, u32 code, void * data, size_t size,
+	void * shared_data, size_t shared_size) {
+
+	receive_ipc_basic(&from, &code, data, size, shared_data, shared_size);
 }
 
 typedef union {
