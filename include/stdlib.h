@@ -1,12 +1,29 @@
 #ifndef _STDLIB_H
 #define _STDLIB_H
 
+#include "types.h"
+#include "ctype.h"
+#include "string.h"
+
 struct _div_t;
 struct _ldiv_t;
 struct _lldiv_t;
 typedef struct _div_t div_t;
 typedef struct _ldiv_t ldiv_t;
 typedef struct _lldiv_t lldiv_t;
+
+typedef short wchar_t;
+
+#ifndef NAN
+#define NAN	(0.0 / 0.0)
+#endif
+
+#ifndef INFINITY
+#define INFINITY	(1.0 / 0.0)
+#ifndef INF
+#define INF INFINITY
+#endif
+#endif
 
 #ifndef NULL
 #define NULL	0
@@ -18,6 +35,10 @@ typedef struct _lldiv_t lldiv_t;
 #define RAND_MAX	0xFFFFFFFF
 
 #define MB_CUR_MAX	(size_t)MB_LEN_MAX
+
+#define HUGE_VAL	(1.0p2047)
+#define HUGE_VALF	(1.0p255f)
+#define HUGE_VALL	(1.0p32767L)
 
 double atof(const char *nptr);
 int atoi(const char *nptr);

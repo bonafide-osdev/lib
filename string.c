@@ -212,3 +212,23 @@ char *strerror(int errnum)
 	}
 	return (char *)"Unknown Error";
 }
+
+char *strlwr(char *s)
+{
+	size_t i;
+	for (i = 0; s[i] != '\0'; i++)
+	{
+		s[i] = tolower((unsigned char)s[i]);
+	}
+	return s;
+}
+
+char *strupr(char *s)
+{
+	size_t i;
+	for (i = 0; s[i] != '\0'; i++)
+	{
+		s[i] = toupper((unsigned char)s[i]);
+	}
+	return s;
+}

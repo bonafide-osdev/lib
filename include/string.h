@@ -2,6 +2,7 @@
 #define user_strings_h
 
 #include "types.h"
+#include "ctype.h"
 #include <stdarg.h>
 
 #ifdef __cplusplus
@@ -25,6 +26,9 @@ char * strcat (char * to, const char * from);
 
 int sprintf(char * result, const char *frmt,...);
 int vsprintf(char * result, const char *frmt, const va_list args);
+
+char *strlwr(char *s);
+char *strupr(char *s);
 
 char *strerror(int errnum);
 
