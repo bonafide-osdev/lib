@@ -1,4 +1,5 @@
 __sig_handler __sig_handlers[32];
+bool __sig_inhandler = false;
 
 void __sig_dodefault(int err)
 {
@@ -11,6 +12,17 @@ void __sig_err(int err)
 void __sig_ignore(int err)
 {
 	return;
+}
+
+void __sig_handler(int err)
+{
+	if (sig > 32)	// got a bad signal
+	{
+		return;
+	}
+	__sig_inhandler = true;
+	__sig_handlers[err]();
+	__sig_inhandler = false;
 }
 
 __sig_handler signal(int sig, __sig_handler func)
