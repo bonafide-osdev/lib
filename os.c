@@ -90,7 +90,7 @@ static void receive_ipc_basic(thread_num * from, u32 * code, void * data,
 	for (pointer i = (pointer)data; i < (pointer)data + size; i += 4096)
 		((volatile char *)i)[0] = ((volatile char *)i)[0];
 	
-	__asm__ volatile("xchgl %3, %%ebp\nint $0x32\nxchgl %3, %%ebp" : "=a"(from->pid), "=c"(from->tid), "=d"(*code) : "X"(shared_size), "S"(data), "D"(size), "b"(shared_data) : "memory");
+	__asm__ volatile("xchgl %6, %%ebp\nint $0x32\nxchgl %6, %%ebp" : "=a"(from->pid), "=c"(from->tid), "=d"(*code) : "a"(from->pid), "c"(from->tid), "d"(*code), "X"(shared_size), "S"(data), "D"(size), "b"(shared_data) : "memory");
 }
 
 void receive_ipc(thread_num * from, u32 * code, void * data, size_t size,
@@ -101,15 +101,12 @@ void receive_ipc(thread_num * from, u32 * code, void * data, size_t size,
 	
 	if (!from) from = &my_from;
 	if (!code) code = &my_code;
+	from->pid = INVALID_PID;
+	from->tid = INVALID_TID;
+	*code = -1;
 
 	receive_ipc_basic(from, code, data, size, shared_data, shared_size);
 }
-
-// Not declared in os.h yet
-void receive_ipc_from(thread_num from, u32 * code, void * data, size_t size,
-	void * shared_data, size_t shared_size);
-void receive_ipc_code(thread_num * from, u32 code, void * data, size_t size,
-	void * shared_data, size_t shared_size);
 
 void receive_ipc_from(thread_num from, u32 * code, void * data, size_t size,
 	void * shared_data, size_t shared_size) {

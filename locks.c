@@ -1,6 +1,7 @@
 #include "locks.h"
 #include "os.h"
 #include "diag.h"
+#include <string.h>
 
 void grab_lock(lock * l) {
 	// Atomic exchange; give up our time slice while someone else holds it
@@ -28,13 +29,11 @@ void grab_startup_lock(void) {
 
 		send_ipc(lock_process, 0, NULL, 0, NULL, 0);
 		// Now get an IPC from them
-		// (at least we hope it's them... I'm thinking how to do this
-		// properly)
 		startup_lock = virt_alloc(sizeof(lock));
 		if (!startup_lock)
 			error("No memory for startup_lock\n");
 
-		receive_ipc(NULL, NULL, NULL, 0, (void *)startup_lock, sizeof(lock));
+		receive_ipc_from(lock_process, NULL, NULL, 0, (void *)startup_lock, sizeof(lock));
 	}
 
 	if (count == 0)

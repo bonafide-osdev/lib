@@ -32,7 +32,7 @@ extern "C" {
 #endif
 	
 void print(const char * string, ...) __attribute__((format(printf, 1, 2)));
-thread_num get_console(void);
+thread_num get_console(void) __attribute__((pure));
 
 #define error(str, ...) ({print(str, ##__VA_ARGS__); exit_thread_sys(); })
 #define warning print
