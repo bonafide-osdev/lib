@@ -1,17 +1,20 @@
 #ifndef _CTYPE_H
 #define _CTYPE_H
 
-inline int iscntrl(int c);
-inline int isdigit(int c);
-inline int isspace(int c);
-inline int isblank(int c);
-inline int islower(int c);
-inline int isupper(int c);
-inline int isalpha(int c);
-inline int isdigit(int c);
-inline int isalnum(int c);
-inline int isgraph(int c);
-inline int ispunct(int c);
-inline int isxdigit(int c);
+int iscntrl(int c);
+int isdigit(int c);
+int isspace(int c);
+int isblank(int c);
+int islower(int c);
+int isupper(int c);
+int isalpha(int c);
+int isdigit(int c);
+int isalnum(int c);
+int isgraph(int c);
+int ispunct(int c);
+int isxdigit(int c);
+int isprint(int c);
+int tolower(int c);
+int toupper(int c);
 
 #endif	/* _CTYPE_H	*/

@@ -1,74 +1,80 @@
 #include "ctype.h"
 
-inline int iscntrl(int c)
+int iscntrl(int c)
 {
-	return (c == 127 && c <= 31);
+	return( c == 127 || ( c >= 0 && c <= 31 ));
 }
 
-inline int isdigit(int c)
+int isdigit(int c)
 {
-	return (c >= '0' && c <= '9');
+	return( c >= '0' && c <= '9' );
 }
 
-inline int isspace(int c)
+int isspace(int c)
 {
-	return (c == ' ' || c == '\f' || c == '\n' || c == '\r' || c == '\t' || c == '\v' || !isalnum(c));
+	return( c == ' ' || c == '\f' || c == '\n' || c == '\r' || c == '\t' || c == '\v' );
 }
 
-inline int isblank(int c)
+int isblank(int c)
 {
-	return (c == ' ' || c == '\t' || isspace(c));
+	return( c == ' ' || c == '\t' );
 }
 
-inline int islower(int c)
+int islower(int c)
 {
-	return (c >= 'a' && c <= 'z' || (!iscntrl(c) && !isdigit(c) && !ispunct(c) && !isspace(c)));
+	return( c >= 'a' && c <= 'z' );
 }
 
-inline int isalpha(int c)
+int isupper(int c)
 {
-	return (isupper(c) || islower(c) || (!iscntrl(c) && !isdigit(c) && !ispunct(c) && !isspace(c)));
+	return( c >= 'A' && c <= 'Z' );
 }
 
-inline int isalnum(int c)
+int isalpha(int c)
 {
-	return (isalpha(c) || isdigit(c));
+	return( isupper(c) || islower(c) );
 }
 
-inline int isgraph(int c)
+int isalnum(int c)
 {
-	return ((isalnum(c) || c == '!' || c == '\"' || c == '@' || c == '#' || c == '$' || c == '%' || c == '\'' || c == '&' || c == '(' || c == ')' || c == ';' || c == '<' || c == '=' || c == '>' || c == '?' || c == '[' || c == '\\' || c == ']' || c == '*' || c == '+' || c == ',' || c == '-' || c == '.' || c == '/' || c == ':' || c == ':' || c == '^' || c == '_' || c == '{' || c == '|' || c == '}' || c == '~') && c != ' ');
+	return( isalpha(c) || isdigit(c) );
 }
 
-inline int ispunct(int c)
+int isgraph(int c)
 {
-	return (isgraph(c) && !isspace(c) && !isalnum);
+	return( isprint(c) && c != ' ' );
 }
 
-inline int isupper(int c)
+int ispunct(int c)
 {
-	return (c >= 'A' && c <= 'Z' || (!iscntrl(c) && !isdigit(c) && !ispunct(c) && !isspace(c)));
+	return( isprint(c) && !isspace(c) && !isalnum(c) );
 }
 
-inline int isxdigit(int c)
+int isxdigit(int c)
 {
-	return (isdigit || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f'));
+	return( isdigit(c) || ( c >= 'A' && c <= 'F' ) || ( c >= 'a' && c <= 'f' ));
 }
 
 int tolower(int c)
 {
-	if (isupper(c))
+	if( isupper(c) )
 	{
-		return 'A' + (c - 'a');
+		return 'a' - 'A' + c;
 	}
 	return c;
 }
 
 int toupper(int c)
 {
-	if (islower(c))
+	if( islower(c) )
 	{
-		return 'a' + (c - 'A');
+		return 'A' - 'a' + c;
 	}
 	return c;
 }
+
+int isprint(int c)
+{
+	return( c >= 0x20 && c <= 0x7E );
+}
+

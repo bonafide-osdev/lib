@@ -1,4 +1,4 @@
-C_CODE = os.c string.c strdup.c malloc.c locks.c threads.c print.c
+C_CODE = os.c string.c strdup.c malloc.c locks.c threads.c print.c ctype.c
 ASM_CODE = start.s threads_helper.s
 CLEAN = libuser.a
 
