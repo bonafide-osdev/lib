@@ -11,6 +11,7 @@ extern "C" {
 
 // The functions to use from here are:
 //  print(x, ...) - works like printf (but with less format codes at the moment)
+//  printf(x,...) should work nicely (except for missing format codes)
 //  debug(x, ...) - prints if debug mode is on
 //  warning(x, ...) - just like print at the moment
 //  error(x, ...) - prints the message and then exits the thread
@@ -31,13 +32,14 @@ extern "C" {
 #define assert(cond) ((void)0)
 #endif
 	
+int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
 void print(const char * string, ...) __attribute__((format(printf, 1, 2)));
 thread_num get_console(void) __attribute__((pure));
 
 int getchar(void); // seemed like an OK place to put this for now
 
-#define error(str, ...) ({print(str, ##__VA_ARGS__); exit_thread_sys(); })
-#define warning print
+#define error(str, ...) ({printf(str, ##__VA_ARGS__); exit_thread_sys(); })
+#define warning printf
 
 #ifdef __cplusplus
 };

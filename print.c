@@ -15,6 +15,41 @@ thread_num get_console(void) {
 	return find_ipc_threadsafe("console", &l, &console_tn);
 }
 
+// Which console print and printf write to: none yet
+console default_console = { NO_CONSOLE };
+
+console *console_create(size_2d c_size , u8 c_name_c , const char *c_name){
+	console_vc_create_t c_create;
+	console *n_console = malloc(sizeof(console));
+	c_create.console_size.x = c_size.x;
+	c_create.console_size.y = c_size.y;
+	if (c_name_c > sizeof(c_create.name) - 1)
+		c_name_c = sizeof(c_create.name) - 1;
+	c_create.name_length = c_name_c;
+	memcpy(c_create.name, c_name, c_name_c);
+	c_create.name[c_name_c] = '\0';
+	send_ipc(get_console(),CODE_console_vc_create,&c_create,sizeof(console_vc_create_t),NULL,0);
+	receive_ipc_from(get_console(),NULL,n_console,sizeof(console),NULL,0);
+	return n_console;
+}
+
+// sets the default console
+bool set_default_console(console *d_console){
+	if(d_console != NULL){ // they have thier own console
+		default_console.id = d_console->id;
+	}else{
+		size_2d c_size = { 80 , 25 };
+		console *n_console = console_create(c_size,0,"");
+		if(n_console->id == NO_CONSOLE){
+			free(n_console);
+			return false;
+		}
+		default_console.id = n_console->id;
+		free(n_console);
+	}
+	return true;
+}
+
 // The console no longer hands out ownership; these stay until nothing calls them
 void grab_console(void){
 }
@@ -22,23 +57,44 @@ void grab_console(void){
 void release_console(void){
 }
 
-void print(char const *string, ...){
-	// Format a string
+// Send a string to the console, cut to fit one message
+static void send_print(console *con, const char *string) {
+	console_print_t *msg = malloc(sizeof(console_print_t));
+	size_t data_length = strlen(string);
 
+	if (data_length > sizeof(msg->data) - 1)
+		data_length = sizeof(msg->data) - 1;
+	msg->to.id = con->id;
+	msg->data_length = data_length;
+	memcpy(msg->data, string, data_length);
+	msg->data[data_length] = '\0';
+
+	send_ipc(get_console(), CODE_console_print, msg, sizeof(console_print_t), NULL, 0);
+
+	free(msg);
+}
+
+static void vprint_to(console *con, const char *string, va_list args) {
 	// I hope that's OK :-S
 	char * format = (char *)malloc(4096);
 
-	va_list args;
-	va_start(args, string);
 	vsprintf(format, string, args);
-	va_end(args);
-
-	// Send the string off to the console process
-	// Make sure we don't print in the middle of another process
-	// while it's between two print calls
-	//grab_startup_lock();
-	send_ipc(get_console(), CODE_console_print, format, 4096, NULL, 0);
-	//release_startup_lock();
+	send_print(con, format);
 
 	free(format);
+}
+
+void print(char const *string, ...){
+	va_list args;
+	va_start(args, string);
+	vprint_to(&default_console, string, args);
+	va_end(args);
+}
+
+int printf(const char *format, ...){
+	va_list args;
+	va_start(args, format);
+	vprint_to(&default_console, format, args);
+	va_end(args);
+	return 0;
 }
