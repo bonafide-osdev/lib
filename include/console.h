@@ -19,9 +19,28 @@ typedef struct console_s {
 } console;
 
 #define CODE_base (0x100)
-#define CODE_console_device_register (CODE_base + 1)
-#define CODE_console_print (CODE_base + 2)
-#define CODE_console_vc_create (CODE_base + 3)
+
+#define CODE_console_device_register (CODE_base + 10)
+#define CODE_console_device_control (CODE_base + 11)
+#define CODE_console_device_auth (CODE_base + 12)
+
+#define CODE_console_print (CODE_base + 20)
+#define CODE_console_get (CODE_base + 21)
+
+#define CODE_console_vc_create (CODE_base + 30)
+#define CODE_console_vc_destroy (CODE_base + 31)
+
+// A console id that names no console
+#define NO_CONSOLE ((u32)-1)
+
+#define VC_base (0x200) // outbound messages
+
+#define VC_authorized (VC_base + 10) // login confirmed
+#define VC_not_authorized (VC_base + 11) // login failed
+
+#define VC_dev_control_list (VC_base + 20) // list of virtual consoles
+#define VC_dev_control_change (VC_base + 21) // change of virtual console
+
 
 typedef struct console_device_register_s // code = CODE_console_device_register
 {
@@ -29,6 +48,30 @@ typedef struct console_device_register_s // code = CODE_console_device_register
 	u16 id; // drivers can handle multiple devices if needed
 	// uh...what else does it need?
 } console_device_register_t;
+
+typedef struct console_device_change_s // outbound force of vcon change
+{
+	size_2d size; 	// vcon size
+	u32 id;		// vcon id
+	char *dis_buff;	// display buffer (shared mem)
+	char *key_buff;	// keypress buffer (shared mem)
+	u8 backlog; 	// how long key_buff is
+	int devid;	// which device it connects to
+} console_device_change_t;
+
+typedef struct console_device_control_s // code = CODE_console_device_control
+{
+	enum { list , change } function;
+	u16 id; // device id
+	u32 value; // for list this is wether or not to match just the user, for change it has to be set to the vconsole id 
+} console_device_control_t;
+
+typedef struct console_device_auth_s // code = CODE_console_device_auth
+{
+	u16 id; // device id
+	char uname[30]; // username
+	char passw[70]; // password
+} console_device_auth_t;
 
 typedef struct console_print_s // code = CODE_console_print
 {
@@ -47,8 +90,10 @@ typedef struct console_vc_create_s // code = CODE_console_vc_create
 	char name[80];
 } console_vc_create_t;
 
-// A console id that names no console
-#define NO_CONSOLE ((u32)-1)
+struct vcon_list { // used to list virtual consoles
+	u32 id;
+	char uname[30]; // username
+};
 
 // new vconsoles (the good and advanced ver) functions
 console *console_create(size_2d c_size, const char *c_name);
