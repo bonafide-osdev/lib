@@ -1,11 +1,19 @@
 #include "stdlib.h"
 
-#define __STDLIB_STRTOD_STATE_INITIAL	0
-#define __STDLIB_STRTOD_STATE_SUBJECT	1
+#define __STDLIB_STRTOLD_STATE_INITIAL	0
+#define __STDLIB_STRTOLD_STATE_SUBJECT	1
+
+#define __STDLIB_STRTOLL_STATE_INITIAL	0
+#define __STDLIB_STRTOLL_STATE_SUBJECT	1
 
 static unsigned char __stdlib_valid_float_char(char c)
 {
 	return (c == '-' || c == '+' || c == '.' || c == 'x' || c == 'X' || isdigit(c) || c == 'e' || c == 'E');
+}
+
+static unsigned char __stdlib_valid_int_char(char c)
+{
+	return (c == '-' || c == '+' || isalnum(c));
 }
 
 static unsigned char __stdlib_isnan(const char *ptr)
@@ -52,10 +60,26 @@ static double __stdlib_exp(unsigned char base, int pos)
 	return result;
 }
 
-static int __stdlib_strtod(const char *nptr, double *val)
+static int __stdlib_ctoi(char c)
+{
+	int result = 0;
+
+	if (isdigit(c))
+	{
+		result = c - '0';
+	}
+	else if (isalpha(c))
+	{
+		result = toupper(c) - 'A' + 10;
+	}
+
+	return result;
+}
+
+static int __stdlib_strtold(const char *nptr, long double *val, char **endptr)
 {
 	int errnum = 0;
-	int state = __STDLIB_STRTOD_STATE_INITIAL;
+	int state = __STDLIB_STRTOLD_STATE_INITIAL;
 	char subject[1024];
 	int i = 0;
 	int j = 0;
@@ -64,15 +88,16 @@ static int __stdlib_strtod(const char *nptr, double *val)
 	int exponent = 0;
 	int unitpos = 0;	// marks the unit place index
 	int exppos = 0;		// marks the exponent place index
+	unsigned char expsign = 0;
 
 	subject[0] = '\0';
 	for (i = 0; nptr[i] != '\0' && j < (int)sizeof(subject) - 1; i++)
 	{
-		if (state == __STDLIB_STRTOD_STATE_INITIAL)
+		if (state == __STDLIB_STRTOLD_STATE_INITIAL)
 		{
 			if (!isspace(nptr[i]))
 			{
-				state = __STDLIB_STRTOD_STATE_SUBJECT;
+				state = __STDLIB_STRTOLD_STATE_SUBJECT;
 				if (__stdlib_isnan(&nptr[i]))
 				{
 					*val = NAN;
@@ -85,7 +110,7 @@ static int __stdlib_strtod(const char *nptr, double *val)
 				}
 			}
 		}
-		if (state == __STDLIB_STRTOD_STATE_SUBJECT)
+		if (state == __STDLIB_STRTOLD_STATE_SUBJECT)
 		{
 			if (!__stdlib_valid_float_char(nptr[i]))
 			{
@@ -93,7 +118,7 @@ static int __stdlib_strtod(const char *nptr, double *val)
 				j++;
 				break;
 			}
-			if (nptr[i] == 'e')
+			if (tolower(nptr[i]) == 'e')
 			{
 				exppos = j;
 			}
@@ -104,9 +129,16 @@ static int __stdlib_strtod(const char *nptr, double *val)
 			}
 			else if (nptr[i] == '-')
 			{
-				sign = 1;
+				if (j == 0)
+				{
+					sign = 1;
+				}
+				else
+				{
+					expsign = 1;
+				}
 			}
-			else if (nptr[i] == 'x')
+			else if (tolower(nptr[i]) == 'x')
 			{
 				base = 16;
 			}
@@ -115,6 +147,10 @@ static int __stdlib_strtod(const char *nptr, double *val)
 				unitpos = j - 1;
 			}
 		}
+	}
+	if (endptr)
+	{
+		*endptr = (char *)&nptr[i];
 	}
 	if (j == 0 || subject[j - 1] != '\0')
 	{
@@ -140,10 +176,76 @@ static int __stdlib_strtod(const char *nptr, double *val)
 		}
 		if (exponent)
 		{
-			*val *= __stdlib_exp(base, exponent);
+			if (!expsign)
+			{
+				*val *= __stdlib_exp(base, exponent);
+			}
+			else
+			{
+				*val *= __stdlib_exp(base, -exponent);
+			}
 		}
 	}
 
+	if (sign)
+	{
+		*val = -*val;
+	}
+
+	return errnum;
+}
+
+static int __stdlib_strtoll(const char *nptr, long long int *val, unsigned char base)
+{
+	char subject[1024];
+	int errnum = 0;
+	int i = 0;
+	int j = 0;
+	unsigned char sign = 0;
+	unsigned char state = __STDLIB_STRTOLL_STATE_INITIAL;
+
+	subject[0] = '\0';
+	for (i = 0; nptr[i] != '\0' && j < (int)sizeof(subject) - 1; i++)
+	{
+		if (state == __STDLIB_STRTOLL_STATE_INITIAL)
+		{
+			if (!isspace(nptr[i]))
+			{
+				state = __STDLIB_STRTOLL_STATE_SUBJECT;
+			}
+		}
+		if (state == __STDLIB_STRTOLL_STATE_SUBJECT)
+		{
+			if (!__stdlib_valid_int_char(nptr[i]))
+			{
+				break;
+			}
+			if (tolower(nptr[i]) == '-' && j == 0)
+			{
+				sign = 1;
+			}
+			else if (tolower(nptr[i]) == 'x')
+			{
+				base = 16;
+			}
+			else if (isdigit(nptr[i]) && tolower(nptr[i + 1]) != 'x')
+			{
+				subject[j] = nptr[i];
+				j++;
+			}
+		}
+	}
+
+	subject[j] = '\0';
+	*val = 0;
+	if (strcmp(subject, ""))
+	{
+		for (i = 0; i < j; i++)
+		{
+			*val += (int)__stdlib_exp(base, (j - 1) - i) * __stdlib_ctoi(subject[i]);
+		}
+	}
+	
 	if (sign)
 	{
 		*val = -*val;
@@ -159,10 +261,74 @@ int abs(int j)
 
 double atof(const char *nptr)
 {
-	double ret = 0.0;
+	long double ret;
 
-	__stdlib_strtod(nptr, &ret);
+	__stdlib_strtold(nptr, &ret, (char**)NULL);
+	return (double)ret;
+}
+
+int atoi(const char *nptr)
+{
+	long long int ret;
+
+	__stdlib_strtoll(nptr, &ret, 10);
+	return (int)ret;
+}
+
+long int atol(const char *nptr)
+{
+	long long int ret;
+
+	__stdlib_strtoll(nptr, &ret, 10);
+	return (long int)ret;
+}
+
+long long int atoll(const char *nptr)
+{
+	long long int ret;
+
+	__stdlib_strtoll(nptr, &ret, 10);
 	return ret;
 }
 
+double strtod(const char *nptr, char **endptr)
+{
+	long double ret;
+	int err;
 
+	err = __stdlib_strtold(nptr, &ret, endptr);
+	if (err)
+	{
+		errno = err;
+	}
+
+	return (double)ret;
+}
+
+float strtof(const char *nptr, char **endptr)
+{
+	long double ret;
+	int err;
+
+	err = __stdlib_strtold(nptr, &ret, endptr);
+	if (err)
+	{
+		errno = err;
+	}
+
+	return (float)ret;
+}
+
+long double strtold(const char *nptr, char **endptr)
+{
+	long double ret;
+	int err;
+
+	err = __stdlib_strtold(nptr, &ret, endptr);
+	if (err)
+	{
+		errno = err;
+	}
+	
+	return ret;
+}

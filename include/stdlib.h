@@ -2,6 +2,7 @@
 #define _STDLIB_H
 
 #include "types.h"
+#include "errno.h"
 #include "ctype.h"
 #include "string.h"
 
