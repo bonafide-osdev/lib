@@ -9,7 +9,6 @@ CFLAGS += -Iinclude
 LIB_NAME = libuser
 
 INSTALL_LIBS = libuser.a start.o
-INSTALL_HEADERS = $(addprefix include/, diag.h  io.h  locks.h  malloc.h  os.h  stdarg.h  stddef.h  string.h  threads.h  types.h  vmlayout.h)
 
 # This one has special options for the moment
 # (it apparently needs loads of optimisations to
@@ -26,7 +25,10 @@ malloc.o : malloc.c
 	@echo Compiling $(<)...
 	$(Q)$(GCC) -c $(<) -o $(@) $(MALLOC_CFLAGS) -O3
 
+# Install every header, keeping subdirectories such as include/net
 install-dev-extras:
+	@mkdir -p $(DESTDIR)/include
+	@cp -R include/. $(DESTDIR)/include/
 	@mkdir -p $(DESTDIR)/build/
 	@cp Makefile.user $(DESTDIR)/build/
 	@cp user-link.ld $(DESTDIR)/build/
