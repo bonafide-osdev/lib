@@ -1056,12 +1056,12 @@ int getc(FILE *stream)
 {
 	return fgetc(stream);
 }
-
+/* disabled till all the file interface is ready
 int getchar(void)
 {
 	return fgetc(stdin);
 }
-
+*/
 char *gets(char *s)
 {
 	int i = 0;

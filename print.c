@@ -53,6 +53,20 @@ bool set_default_console(console *d_console){
 }
 
 // Send a string to the console, cut to fit one message
+// A key from the default console's queue, 0 if there is none yet
+int getchar(void){
+	int temp;
+	u32 code;
+	if(default_console.id == NO_CONSOLE){
+		if(!set_default_console(NULL)){
+			return -1; // no console
+		}
+	}
+	send_ipc(get_console() , CODE_console_get, &default_console.id , sizeof(int) , NULL , 0);
+	receive_ipc_from(get_console() , &code , &temp , sizeof(int) , NULL ,  0 );
+	return temp;
+}
+
 void print(console *con, const char *string){
 	size_t data_length = strlen(string);
 
