@@ -19,11 +19,15 @@
 
 struct _FILE
 {
-	fpos_t filepos;
+	fpos_t pos;
 	u8 *buffer;
+	u32 bufferptr;
 	u32 buffersize;
+	u8 buffermode;
+	u8 ownbuffer;	// whether setvbuf allocated buffer (so fclose frees it)
 	u32 err;
 	u8 eof;
+	u8 push_back;
 };
 
 FILE *__desc;
@@ -90,9 +94,21 @@ char *tmpnam(char *s)
 
 int fclose(FILE *stream)
 {
-	(void)stream;
-	errno = EUNSUPP;
-	return EOF;
+	if (!stream)
+	{
+		return EOF;
+	}
+	if (stream->ownbuffer)
+	{
+		free(stream->buffer);
+	}
+	stream->buffer = NULL;
+	stream->ownbuffer = 0;
+	stream->buffersize = 0;
+	stream->buffermode = 0;
+	stream->bufferptr = 0;
+	stream->pos = 0;
+	return 0;
 }
 
 int fflush(FILE *stream)
@@ -104,10 +120,21 @@ int fflush(FILE *stream)
 
 FILE *fopen(const char *filename, const char *mode)
 {
+	(void)filename;	// not opened yet: the stream is only a buffer
 	(void)mode;
-	(void)filename;
-	errno = EUNSUPP;
-	return NULL;
+	if (__ndesc >= FOPEN_MAX)
+	{
+		return NULL;
+	}
+	FILE *stream = &__desc[__ndesc++];
+	stream->pos = 0;
+	stream->ownbuffer = 0;
+	setvbuf(stream, NULL, _IOFBF, BUFSIZ);
+	stream->bufferptr = 0;
+	stream->buffersize = BUFSIZ;
+	stream->err = 0;
+	stream->eof = 0;
+	return stream;
 }
 
 FILE *freopen(const char *filename, const char *mode, FILE *stream)
@@ -121,12 +148,27 @@ FILE *freopen(const char *filename, const char *mode, FILE *stream)
 
 int setvbuf(FILE *stream, char *buf, int mode, size_t size)
 {
-	(void)size;
-	(void)stream;
-	(void)buf;
-	(void)mode;
-	errno = EUNSUPP;
-	return 1;
+	if (!stream)
+	{
+		return 1;
+	}
+	if (stream->ownbuffer)
+	{
+		free(stream->buffer);
+	}
+	if (buf)
+	{
+		stream->buffer = (u8 *)buf;
+		stream->ownbuffer = 0;
+	}
+	else
+	{
+		stream->buffer = (u8*)malloc(sizeof(u8) * size);
+		stream->ownbuffer = 1;
+	}
+	stream->buffersize = size;
+	stream->buffermode = mode;
+	return 0;
 }
 
 void setbuf(FILE *stream, char *buf)
@@ -194,7 +236,7 @@ int sprintf(char *s, const char *format, ...)
 	return i;
 }
 
-int sscanf(char *s, const char *format, ...)
+int sscanf(const char *s, const char *format, ...)
 {
 	(void)s;
 	(void)format;
@@ -790,4 +832,230 @@ int vsprintf(char *s, const char *format, va_list arg)
 	}
 	s[j] = '\0';
 	return j;
+}
+
+int vsscanf(const char *s, const char *format, va_list arg)
+{
+	(void)s;
+	(void)format;
+	(void)arg;
+	errno = EUNSUPP;
+	return EOF;
+}
+
+int fgetc(FILE *stream)
+{
+	if (!stream || stream->eof)
+	{
+		return EOF;
+	}
+	// There is nothing to read from yet (fread reads through here)
+	errno = EUNSUPP;
+	return EOF;
+}
+
+char *fgets(char *s, int n, FILE *stream)
+{
+	int i = 0;
+	while (1)
+	{
+		if (i > n -1)
+		{
+			s[i] = '\0';
+			break;
+		}
+		s[i] = fgetc(stream);
+		if (s[i] == '\n' || s[i] == '\r' || s[i] == '\f' || s[i] == EOF)
+		{
+			if (i == 0 && s[i] == EOF)
+			{
+				s = NULL;
+				break;
+			}
+			s[i] = '\0';
+			break;
+		}
+		i++;
+	}
+	return s;
+}
+
+int fputc(int c, FILE *stream)
+{
+	(void)c;
+	(void)stream;
+	// There is nothing to write to yet (fwrite writes through here)
+	errno = EUNSUPP;
+	return EOF;
+}
+
+int fputs(const char *s, FILE *stream)
+{
+	char c;
+	int i = 0;
+	while (s[i] != '\0')
+	{
+		c = s[i];
+		if (fwrite(&c, 1, 1, stream) < 1)
+		{
+			return EOF;
+		}
+		i++;
+	}
+	return i;
+}
+
+char *gets(char *s)
+{
+	int i = 0;
+	char c;
+	while (1)
+	{
+		c = fgetc(stdin);
+		s[i] = c;
+		if (c == EOF || c == '\n' || c == '\r' || c == '\f')
+		{
+			s[i] = '\0';
+			break;
+		}
+		i++;
+	}
+	return s;
+}
+
+int ungetc(int c, FILE *stream)
+{
+	if (c == EOF)
+	{
+		return EOF;
+	}
+	stream->push_back = (unsigned char)c;
+	stream->eof = 0;
+	return (unsigned char)c;
+}
+
+size_t fread(void *ptr, size_t size, size_t nmemb, FILE *stream)
+{
+	unsigned char *p = (unsigned char*)ptr;
+	int c;
+	size_t i = 0;
+	size_t j = 0;
+	size_t k = 0;
+	for (i = 0; i < nmemb; i++)
+	{
+		for (j = 0; j < size; j++)
+		{
+			c = fgetc(stream);
+			if (c == EOF)
+			{
+				return i;	// only whole items count
+			}
+			p[k] = (unsigned char)c;
+			k++;
+		}
+	}
+	return i;
+}
+
+size_t fwrite(void *ptr, size_t size, size_t nmemb, FILE *stream)
+{
+	unsigned char *p = (unsigned char*)ptr;
+	size_t i = 0;
+	size_t j = 0;
+	size_t k = 0;
+	for (i = 0; i < nmemb; i++)
+	{
+		for (j = 0; j < size; j++)
+		{
+			if (fputc((unsigned char)p[k], stream) == EOF)
+			{
+				return i;	// only whole items count
+			}
+			k++;
+		}
+	}
+	return i;
+}
+
+int fgetpos(FILE *stream, fpos_t *pos)
+{
+	if (!stream)
+	{
+		errno = EBADF;
+		return 1;
+	}
+	*pos = stream->pos;
+	return 0;
+}
+
+int fseek(FILE *stream, long int offset, int whence)
+{
+	if (whence == SEEK_CUR)
+	{
+		stream->pos += offset;
+	}
+	else if (whence == SEEK_END)
+	{
+		// get the file length from the vfs
+		// stream->pos = vfs_get_file_length(...)
+		//stream->pos += offset;
+		errno = EUNSUPP;
+		return 1;
+	}
+	else if (whence == SEEK_SET)
+	{
+		stream->pos = offset;
+	}
+	stream->eof = 0;
+	stream->bufferptr = 16;
+	return 0;
+}
+
+int fsetpos(FILE *stream, const fpos_t *pos)
+{
+	if (!stream)
+	{
+		errno = EBADF;
+		return 1;
+	}
+	stream->pos = *pos;
+	stream->eof = 0;
+	stream->bufferptr = 16;
+	return 0;
+}
+
+long int ftell(FILE *stream)
+{
+	if (!stream)
+	{
+		errno = EBADF;
+		return -1L;
+	}
+	return (long int)stream->pos;
+}
+
+void rewind(FILE *stream)
+{
+	fseek(stream, 0L, SEEK_SET);
+}
+
+void clearerr(FILE *stream)
+{
+	stream->eof = 0;
+	stream->err = 0;
+}
+
+int feof(FILE *stream)
+{
+	return stream->eof;
+}
+
+int ferror(FILE *stream)
+{
+	return stream->err;
+}
+
+void perror(const char *s)
+{
+	fprintf(stderr, "%s: %s", s, strerror(errno));
 }

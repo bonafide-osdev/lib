@@ -26,6 +26,8 @@ char * strcat (char * to, const char * from);
 int sprintf(char * result, const char *frmt,...);
 int vsprintf(char * result, const char *frmt, const va_list args);
 
+char *strerror(int errnum);
+
 #ifdef __cplusplus
 };
 #endif

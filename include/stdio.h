@@ -43,15 +43,26 @@ int fprintf(FILE *stream, const char *format, ...);
 int fscanf(FILE *stream, const char *format, ...);
 int snprintf(char *s, size_t n, const char *format, ...);
 int sprintf(char *s, const char *format, ...);
-int sscanf(char *s, const char *format, ...);
+int sscanf(const char *s, const char *format, ...);
 int vfprintf(FILE *stream, const char *format, va_list arg);
 int vfscanf(FILE *stream, const char *format, va_list arg);
 int vprintf(const char *format, va_list arg);
 int vscanf(const char *format, va_list arg);
 int vsnprintf(char *s, size_t n, const char *format, va_list arg);
 int vsprintf(char *s, const char *format, va_list arg);
-int vsscanf(char *s, const char *format, va_list arg);
+int vsscanf(const char *s, const char *format, va_list arg);
 int fflush(FILE *stream);
+int fgetc(FILE *stream);
+char *fgets(char *s, int n, FILE *stream);
+int fputc(int c, FILE *stream);
+int fputs(const char *s, FILE *stream);
+#define getc(stream)	fgetc(stream)
+#define getchar()	fgetc(stdin)
+char *gets(char *s);
+#define putc(c, stream)	fputc(c, stream)
+#define putchar(c)	fputc(c, stdout)
+#define puts(s)		fputs(s, stdout)
+int ungetc(int c, FILE *stream);
 size_t fread(void *ptr, size_t size, size_t nmemb, FILE *stream);
 size_t fwrite(void *ptr, size_t size, size_t nmemb, FILE *stream);
 int fgetpos(FILE *stream, fpos_t *pos);

@@ -1,4 +1,5 @@
 #include "string.h"
+#include "errno.h"
 #include "stdarg.h"
 
 /*void bcopy(char *src,char *dest,size_t len){
@@ -201,4 +202,13 @@ int sprintf(char * result, const char * format, ...) {
 char * strcat (char *restrict to, const char *restrict from) {
 	strcpy (to + strlen (to), from);
 	return to;
+}
+
+char *strerror(int errnum)
+{
+	if (errnum >= EDOM && errnum < EDOM + ENUMERRS)
+	{
+		return (char *)__errstr[errnum - EDOM];
+	}
+	return (char *)"Unknown Error";
 }
