@@ -9,14 +9,15 @@ extern int __errno;
 
 #define errno	__errno
 
-#define EDOM	1
-#define EILSEQ	2
-#define ERANGE	3
+#define EDOM		1
+#define EILSEQ		2
+#define ERANGE		3
 #define EUNSUPP	4
-#define EUNDEF	5
-#define EBADF	6
+#define EUNDEF		5
+#define EBADF		6
+#define ENOMEM		7
 
-#define ENUMERRS	(EBADF - EDOM + 1)	// how many error numbers there are
+#define ENUMERRS	(ENOMEM - EDOM + 1)	// how many error numbers there are
 
 // Their messages, from EDOM on (strerror)
 extern const char *__errstr[];

@@ -6,7 +6,8 @@ const char *__errstr[ENUMERRS] = {
 	"Range error",
 	"Operation unsupported",
 	"Undefined",
-	"Bad file descriptor"
+	"Bad file descriptor",
+	"Not enough memory"
 };
 
 int __errno = 0;

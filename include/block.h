@@ -8,12 +8,12 @@
 
 // What a file system asks a block device driver for
 struct block_request{
-	u32 did;
+	u32						did;
 	/* REMOVE ME: change this to 'unsigned long long' so it be can used
 	 * on large disks (GaLi) */
-	unsigned long long sector;		/* the first sector */
-	u32 nbsector;						/* how many sectors */
-	char *buffer;						/* Where we are going to store data */
+	unsigned long long	sector;		/* the first sector */
+	u32						nbsector;	/* how many sectors */
+	char						*buffer;		/* Where we are going to store data */
 };
 
 
