@@ -1,4 +1,5 @@
-C_CODE = os.c string.c strdup.c malloc.c locks.c threads.c print.c ctype.c extras.c
+C_CODE = os.c string.c strdup.c malloc.c locks.c threads.c print.c ctype.c vfs.c extras.c
+
 # start.o is not in libuser.a: programs link it (or another START_FILE) first
 ASM_CODE = threads_helper.s
 ALL_OBJS += start.o
