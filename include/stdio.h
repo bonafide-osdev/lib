@@ -63,12 +63,12 @@ int fgetc(FILE *stream);
 char *fgets(char *s, int n, FILE *stream);
 int fputc(int c, FILE *stream);
 int fputs(const char *s, FILE *stream);
-#define getc(stream)	fgetc(stream)
-#define getchar()	fgetc(stdin)
+int getc(FILE *stream);
+int getchar(void);
 char *gets(char *s);
-#define putc(c, stream)	fputc(c, stream)
-#define putchar(c)	fputc(c, stdout)
-#define puts(s)		fputs(s, stdout)
+int putc(int c, FILE *stream);
+int putchar(int c);
+int puts(const char *s);
 int ungetc(int c, FILE *stream);
 size_t fread(void *ptr, size_t size, size_t nmemb, FILE *stream);
 size_t fwrite(void *ptr, size_t size, size_t nmemb, FILE *stream);
@@ -87,17 +87,6 @@ void __stdio_cleanup_handles(void);
 // Set up and tear down stdio's streams
 void __stdio_startup(void);
 void __stdio_shutdown(void);
-int fgetc(FILE *stream);
-char *fgets(char *s, int n, FILE *stream);
-int fputc(int c, FILE *stream);
-int fputs(const char *s, FILE *stream);
-#define getc(stream)	fgetc(stream)
-#define getchar()	fgetc(stdin)
-char *gets(char *s);
-#define putc(c, stream)	fputc(c, stream)
-#define putchar(c)	fputc(c, stdout)
-#define puts(s)		fputs(s, stdout)
-int ungetc(int c, FILE *stream);
 
 #ifndef NULL
 #define NULL	0

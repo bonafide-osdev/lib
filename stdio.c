@@ -1040,6 +1040,16 @@ int fputs(const char *s, FILE *stream)
 	return i;
 }
 
+int getc(FILE *stream)
+{
+	return fgetc(stream);
+}
+
+int getchar(void)
+{
+	return fgetc(stdin);
+}
+
 char *gets(char *s)
 {
 	int i = 0;
@@ -1056,6 +1066,26 @@ char *gets(char *s)
 		i++;
 	}
 	return s;
+}
+
+int putc(int c, FILE *stream)
+{
+	return fputc(c, stream);
+}
+
+int putchar(int c)
+{
+	return fputc(c, stdout);
+}
+
+int puts(const char *s)
+{
+	// C's puts writes to stdout, and ends the line
+	if (fputs(s, stdout) == EOF || fputc('\n', stdout) == EOF)
+	{
+		return EOF;
+	}
+	return 1;
 }
 
 int ungetc(int c, FILE *stream)
