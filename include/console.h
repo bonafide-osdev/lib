@@ -56,6 +56,7 @@ typedef struct console_device_change_s // outbound force of vcon change
 	char *dis_buff;	// display buffer (shared mem)
 	char *key_buff;	// keypress buffer (shared mem)
 	u8 backlog; 	// how long key_buff is
+	u8 backlog_p; 	// where we are in the backlog
 	int devid;	// which device it connects to
 } console_device_change_t;
 
