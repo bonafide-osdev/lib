@@ -134,3 +134,16 @@ void * grab_physical(pointer start, pointer length)
 	if (result == kern_null) result = (pointer)NULL;
 	return (void *) result;
 }
+
+bool grab_ioports(pointer start, pointer length)
+{
+	bool result;
+	__asm__ volatile("int $0x3D\n" : "=a"(result) : "a"(start), "c"(length) : "memory");
+	return result;
+}
+
+void release_ioports(pointer start, pointer length)
+{
+	__asm__ volatile("int $0x3E\n" :: "a"(start), "c"(length) : "memory");
+	return;
+}

@@ -106,4 +106,12 @@ void wait_for_irq(int irq);
 // memory got through grab_physical yet)
 void * grab_physical(pointer start, pointer length);
 
+
+//Ask for some IO ports
+bool grab_ioports(pointer start, pointer length);
+
+//Return IO ports
+void release_ioports(pointer start, pointer length);
+
+
 #endif
