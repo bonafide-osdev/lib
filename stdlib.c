@@ -65,9 +65,30 @@ static unsigned char __stdlib_isinf(const char *ptr)
 	return 1;
 }
 
-static double __stdlib_exp(unsigned char base, int pos)
+static double __stdlib_expd(unsigned char base, int pos)
 {
 	double result = 1.0;
+	int i;
+
+	for (i = 0; i < abs(pos); i++)
+	{
+		if (pos > 0)
+		{
+			result *= base;
+		}
+		else
+		{
+			result /= base;
+		}
+	}
+
+	return result;
+}
+
+// The integer power, for parsing integers without the FPU
+static long long __stdlib_expl(unsigned char base, int pos)
+{
+	long long result = 1;
 	int i;
 
 	for (i = 0; i < abs(pos); i++)
@@ -193,21 +214,21 @@ static int __stdlib_strtold(const char *nptr, long double *val, char **endptr)
 	{
 		for (i = 0; i < exppos; i++)
 		{
-			*val += __stdlib_exp(base, unitpos - i) * (subject[i] - '0');
+			*val += __stdlib_expd(base, unitpos - i) * (subject[i] - '0');
 		}
 		for (i = exppos; i < j - 1; i++)
 		{
-			exponent += (int)__stdlib_exp(base, (j - 2) - i) * (subject[i] - '0');
+			exponent += (int)__stdlib_expd(base, (j - 2) - i) * (subject[i] - '0');
 		}
 		if (exponent)
 		{
 			if (!expsign)
 			{
-				*val *= __stdlib_exp(base, exponent);
+				*val *= __stdlib_expd(base, exponent);
 			}
 			else
 			{
-				*val *= __stdlib_exp(base, -exponent);
+				*val *= __stdlib_expd(base, -exponent);
 			}
 		}
 	}
@@ -278,7 +299,7 @@ static int __stdlib_strtoll(const char *nptr, long long int *val, unsigned char 
 	{
 		for (i = 0; i < j; i++)
 		{
-			*val += (int)__stdlib_exp(base, (j - 1) - i) * __stdlib_ctoi(subject[i]);
+			*val += __stdlib_expl(base, (j - 1) - i) * __stdlib_ctoi(subject[i]);
 		}
 	}
 	else
