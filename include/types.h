@@ -23,6 +23,10 @@ typedef u32 pointer;
 
 #ifndef __cplusplus
 typedef _Bool bool;
+#ifndef WCHAR_DEFINED
+typedef short wchar_t;
+#define WCHAR_DEFINED
+#endif
 #endif
 #define true ((bool) 1)
 #define false ((bool) 0)

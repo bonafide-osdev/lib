@@ -1,6 +1,10 @@
 #ifndef _STDLIB_H
 #define _STDLIB_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "types.h"
 #include "errno.h"
 #include "ctype.h"
@@ -14,7 +18,10 @@ typedef struct _div_t div_t;
 typedef struct _ldiv_t ldiv_t;
 typedef struct _lldiv_t lldiv_t;
 
+#if !defined(WCHAR_DEFINED) && !defined(__cplusplus)	// C++ has its own
 typedef short wchar_t;
+#define WCHAR_DEFINED
+#endif
 
 #define _MAX_EXIT_HANDLERS	32
 typedef void(*_exithandler)(void);
@@ -99,5 +106,9 @@ int mbtowc(wchar_t *pwc, const char *s, size_t n);
 int wctomb(char *s, wchar_t wc);
 size_t mbstowcs(wchar_t *pwc, const char *s, size_t n);
 size_t wcstombs(char *s, const wchar_t *pws, size_t n);
+
+#ifdef __cplusplus
+};
+#endif
 
 #endif	/* _STDLIB_H	*/
