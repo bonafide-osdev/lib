@@ -35,6 +35,10 @@ struct _FILE
 FILE *__desc;
 int __ndesc = 3;
 
+FILE *stdin;
+FILE *stdout;
+FILE *stderr;
+
 static u8 __stdio_get_fmode(const char *mode)
 {
 	u8 ret = 0;
@@ -76,6 +80,9 @@ void __stdio_startup(void)
 	{
 		__desc[i].buffermode = 0;
 	}
+	stdin = &__desc[0];
+	stdout = &__desc[1];
+	stderr = &__desc[2];
 }
 
 void __stdio_shutdown(void)

@@ -33,6 +33,9 @@ typedef struct _FILE FILE;
 
 extern int __ndesc;
 extern FILE *__desc;
+extern FILE *stdout;
+extern FILE *stdin;
+extern FILE *stderr;
 
 int remove(const char *filename);
 int rename(const char *old, const char *newname);
@@ -127,10 +130,6 @@ int ungetc(int c, FILE *stream);
 				 * where XXX is always a three digit integer,
 				 * and pppppppppp is the PID of the currently running
 				 * process (zero padded to 10 digits) */
-
-#define stderr	(&__desc[0])
-#define stdin	(&__desc[1])
-#define stdout	(&__desc[2])
 
 #define printf(format, ...)	fprintf(stdout, format, ##__VA_ARGS__)
 #define scanf(format, ...)	fscanf(stdin, format, ##__VA_ARGS__)
