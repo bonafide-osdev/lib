@@ -1,0 +1,35 @@
+// A few types, keep me in sync with types.h
+
+#ifndef user_types_h
+#define user_types_h
+
+typedef unsigned char u8;
+typedef unsigned short u16;
+typedef unsigned long u32;
+typedef unsigned long long u64;
+
+typedef signed char s8;
+typedef signed short s16;
+typedef signed long s32;
+typedef signed long long s64;
+
+typedef u32 pointer;
+#define kern_null -1
+#define NULL 0
+
+//typedef int bool;
+#define true ((bool) 1)
+#define false ((bool) 0)
+
+typedef unsigned size_t;
+typedef signed ptrdiff_t;
+
+typedef unsigned pid_t;
+typedef unsigned tid_t;
+
+typedef struct { pid_t pid; tid_t tid; } thread_num;
+
+#define INVALID_PID -1
+#define INVALID_TID -1
+
+#endif

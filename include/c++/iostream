@@ -1,0 +1,41 @@
+#include "types"
+class display {
+	public:
+		display();
+		~display();
+		void putstr(const char *);
+		void putchar(char);
+		void putint(int);
+		void setbase(int);
+	private:
+		int base;
+};
+
+
+namespace std {
+	extern char endl;
+	
+	class ostream {
+	public:
+		ostream &operator<<(const char *msg) {
+			disp.putstr(msg);
+			return *this;
+		}
+	
+		ostream &operator<<(char c) {
+			disp.putchar(c);
+			return *this;
+		}
+		ostream &operator<<(int i) {
+			disp.putint(i);
+			return *this;
+		}
+		void setbase(int i) {
+			disp.setbase(i);
+		}
+	private:
+		display disp;
+	};
+	
+	extern ostream cout;
+} 
