@@ -1,8 +1,15 @@
 # The template user makefile
 
+# The startup code linked first: C++ programs use libc++'s startcpp.o
+ifndef START_FILE
+START_FILE=$(STAGING)/lib/start.o
+endif
+
 LDOPTS+=$(STAGING)/lib/libuser.a
 ALL_OBJS+=$(STAGING)/lib/libuser.a
+ALL_OBJS+=$(START_FILE)
 CFLAGS+=-I$(STAGING)/include
+CXXFLAGS+=-I$(STAGING)/include/c++ -I$(STAGING)/include
 INSTALL_BINS+=$(MODULE_NAME).bin
 
 all: $(MODULE_NAME).bin $(ALL_TARGETS)
@@ -11,4 +18,4 @@ include $(BUILD_HELPERS)/Makefile.common
 
 $(MODULE_NAME).bin: $(ALL_OBJS)
 	@echo Linking $(MODULE_NAME) process...
-	$(Q)$(LD) --oformat binary -o $(@) -T $(BUILD_HELPERS)/user-link.ld -Map $(@).map $(STAGING)/lib/start.o $(OBJECTS) $(LDOPTS)
+	$(Q)$(LD) --oformat binary -o $(@) -T $(BUILD_HELPERS)/user-link.ld -Map $(@).map $(START_FILE) $(OBJECTS) $(LDOPTS)

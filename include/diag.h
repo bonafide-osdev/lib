@@ -5,6 +5,10 @@
 
 #include "os.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 // The functions to use from here are:
 //  print(x, ...) - works like printf (but with less format codes at the moment)
 //  debug(x, ...) - prints if debug mode is on
@@ -32,5 +36,9 @@ thread_num get_console(void);
 
 #define error(str, ...) ({print(str, ##__VA_ARGS__); exit_thread_sys(); })
 #define warning print
+
+#ifdef __cplusplus
+};
+#endif
 
 #endif

@@ -8,9 +8,13 @@
 #include "limits.h"
 #include "ctype.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 //typedef unsigned size_t;
 typedef u64 fpos_t;
-
+/*
 typedef struct
 {
 	fpos_t filepos;
@@ -19,24 +23,27 @@ typedef struct
 	u32 err;
 	u8 eof;
 } FILE;
+*/
 
-int remove(const char *filename);
-int rename(const char *old, const char *new);
-FILE *tmpfile(void);
-char *tmpnam(char *s);
-int fclose(FILE *stream);
-FILE *fopen(const char *filename, const char *mode);
-FILE *freopen(const char *filename, const char *mode, FILE *stream);
-int setvbuf(FILE *stream, char *buf, int mode, size_t size);
-void setbuf(FILE *stream, char *buf);
-int fprintf(FILE *stream, const char *format, ...);
-int fscanf(FILE *stream, const char *format, ...);
-int snprintf(char *s, size_t n, const char *format, ...);
-int sprintf(char *s, const char *format, ...);
-int sscanf(char *s, const char *format, ...);
-int vfprintf(FILE *stream, const char *format, va_list arg);
-int vfscanf(FILE *stream, const char *format, va_list arg);
-int vprintf(const char *format, va_list arg);
+typedef struct FILE;
+
+ int remove(const char *filename);
+ int rename(const char *old, const char *new);
+ FILE *tmpfile(void);
+ char *tmpnam(char *s);
+ int fclose(FILE *stream);
+ FILE *fopen(const char *filename, const char *mode);
+ FILE *freopen(const char *filename, const char *mode, FILE *stream);
+ int setvbuf(FILE *stream, char *buf, int mode, size_t size);
+ void setbuf(FILE *stream, char *buf);
+ int fprintf(FILE *stream, const char *format, ...);
+ int fscanf(FILE *stream, const char *format, ...);
+ int snprintf(char *s, size_t n, const char *format, ...);
+ int sprintf(char *s, const char *format, ...);
+ int sscanf(char *s, const char *format, ...);
+ int vfprintf(FILE *stream, const char *format, va_list arg);
+ int vfscanf(FILE *stream, const char *format, va_list arg);
+ int vprintf(const char *format, va_list arg);
 int vscanf(const char *format, va_list arg);
 int vsnprintf(char *s, size_t n, const char *format, va_list arg);
 int vsprintf(char *s, const char *format, va_list arg);
@@ -74,5 +81,9 @@ int vsprintf(char *s, const char *format, va_list arg);
 
 //#define printf(format, ...)	fprintf(stdout, format, ##__VA_ARGS__)
 #define scanf(format, ...)	fscanf(stdin, format, ##__VA_ARGS__)
+
+#ifdef __cplusplus
+};
+#endif
 
 #endif	/* _STDIO_H	*/

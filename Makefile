@@ -1,8 +1,10 @@
 C_CODE = os.c string.c strdup.c malloc.c locks.c threads.c print.c ctype.c
-ASM_CODE = start.s threads_helper.s
-CLEAN = libuser.a
+# start.o is not in libuser.a: programs link it (or another START_FILE) first
+ASM_CODE = threads_helper.s
+ALL_OBJS += start.o
+CLEAN = libuser.a start.o
 
-all: $(OBJECTS) libuser.a
+all: $(OBJECTS) libuser.a start.o
 
 CFLAGS += -Iinclude
 

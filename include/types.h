@@ -21,11 +21,13 @@ typedef u32 pointer;
 #define NULL ((void *) 0)
 #endif
 
-typedef int bool;
+#ifndef __cplusplus
+typedef _Bool bool;
+#endif
 #define true ((bool) 1)
 #define false ((bool) 0)
 
-typedef unsigned size_t;
+typedef unsigned long size_t;
 typedef signed ptrdiff_t;
 
 typedef unsigned pid_t;

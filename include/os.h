@@ -13,6 +13,10 @@
 
 #include "types.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 //
 // Process/thread control
 //
@@ -28,6 +32,9 @@ void i_give_up(void);
 // of this or just return from your thread function.
 // You can also use exit_thread() to return from the main thread, if you like.
 void exit_thread_sys(void) __attribute__((noreturn));
+
+// How many threads in this process?
+size_t thread_count(void);
 
 // Create a new process. You probably won't need to do this
 // as at the moment the kernel spawns any processes it
@@ -75,6 +82,14 @@ void send_ipc(thread_num to, u32 code, void * data, size_t size,
 void receive_ipc(thread_num * from, u32 * code, void * data, size_t size,
 	void * shared_data, size_t shared_size);
 
+// Receive an IPC from a specific thread
+//void receive_ipc_from(thread_num from, u32 * code, void * data, size_t size,
+//        void * shared_data, size_t shared_size);
+
+// Receive an IPC with a specific code
+//void receive_ipc_code(thread_num * from, u32 code, void * data, size_t size,
+//        void * shared_data, size_t shared_size);
+
 // Set your name for IPC - maximum of 15 bytes currently
 void set_ipc_name(const char * name);
 
@@ -106,12 +121,15 @@ void wait_for_irq(int irq);
 // memory got through grab_physical yet)
 void * grab_physical(pointer start, pointer length);
 
-
 //Ask for some IO ports
 void grab_ioports(pointer start, pointer length);
 
 //Return IO ports
 void release_ioports(pointer start, pointer length);
+
+#ifdef __cplusplus
+};
+#endif
 
 
 #endif

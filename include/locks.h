@@ -3,6 +3,10 @@
 #ifndef user_locks_h
 #define user_locks_h
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 // Declare it as lock foo = initial_lock
 typedef unsigned int lock;
 #define initial_lock 0
@@ -18,5 +22,9 @@ void grab_startup_lock(void);
 
 // Release it
 void release_startup_lock(void);
+
+#ifdef __cplusplus
+};
+#endif
 
 #endif

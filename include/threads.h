@@ -3,6 +3,10 @@
 
 #include "types.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 // This takes any number of parameters, so it deliberately has no prototype
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wstrict-prototypes"
@@ -26,5 +30,9 @@ tid_t create_thread(thread_func func, size_t stack_size, const char * format, ..
 //    my_thread(1, "Hello, world!", 42);
 
 void exit_thread(void);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

@@ -4,6 +4,11 @@
 #include "types.h"
 #include <stdarg.h>
 
+#ifdef __cplusplus
+extern "C" {
+#define restrict
+#endif
+
 char * memcpy(void *dest, const void *src, size_t size);
 int memcmp(const void *s, const void *t, size_t count);
 char *memset(void *dest, int val, size_t size);
@@ -17,5 +22,9 @@ char * strcat (char *restrict to, const char *restrict from);
 
 int sprintf(char * result, const char *frmt,...);
 int vsprintf(char * result, const char *frmt, const va_list args);
+
+#ifdef __cplusplus
+};
+#endif
 
 #endif

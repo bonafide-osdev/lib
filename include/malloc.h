@@ -443,11 +443,15 @@ struct mallinfo {
 #endif
 #endif
 
+/* The function shares its name with the struct, which C++ -Wshadow flags */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wshadow"
 #ifndef USE_DL_PREFIX
 struct mallinfo mallinfo(void);
 #else
 struct mallinfo mallinfo(void);
 #endif
+#pragma GCC diagnostic pop
 
 /*
   mallopt(int parameter_number, int parameter_value)
