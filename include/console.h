@@ -50,10 +50,6 @@ console *console_create(size_2d c_size , u8 c_name_c , const char *c_name);
 // sets the console print and printf use (NULL: make a new one)
 bool set_default_console(console *d_console);
 
-// old things just for a bit (until everything is fixed)
-void grab_console(void);
-void release_console(void);
-
 #ifdef __cplusplus
 };
 #endif

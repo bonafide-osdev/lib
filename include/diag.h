@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 // The functions to use from here are:
-//  print(x, ...) - works like printf (but with less format codes at the moment)
+//  print(console,x, ...) - works like printf (but with less format codes at the moment)
 //  printf(x,...) should work nicely (except for missing format codes)
 //  debug(x, ...) - prints if debug mode is on
 //  warning(x, ...) - just like print at the moment
@@ -24,7 +24,7 @@ extern "C" {
 // it should be fine.
 
 #ifdef DEBUG
-#define debug print
+#define debug printf
 #define assert_strify(x) #x
 #define assert(cond) ((cond) ? (void)0 : error("Assertion failed at file " __FILE__ " line %d: %s", __LINE__, #cond))
 #else
@@ -33,7 +33,7 @@ extern "C" {
 #endif
 	
 int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
-void print(const char * string, ...) __attribute__((format(printf, 1, 2)));
+void print(console *con, const char * string, ...) __attribute__((format(printf, 2, 3)));
 thread_num get_console(void) __attribute__((pure));
 
 int getchar(void); // seemed like an OK place to put this for now

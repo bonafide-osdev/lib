@@ -50,13 +50,6 @@ bool set_default_console(console *d_console){
 	return true;
 }
 
-// The console no longer hands out ownership; these stay until nothing calls them
-void grab_console(void){
-}
-
-void release_console(void){
-}
-
 // Send a string to the console, cut to fit one message
 static void send_print(console *con, const char *string) {
 	console_print_t *msg = malloc(sizeof(console_print_t));
@@ -84,10 +77,10 @@ static void vprint_to(console *con, const char *string, va_list args) {
 	free(format);
 }
 
-void print(char const *string, ...){
+void print(console *con, char const *string, ...){
 	va_list args;
 	va_start(args, string);
-	vprint_to(&default_console, string, args);
+	vprint_to(con, string, args);
 	va_end(args);
 }
 
@@ -98,3 +91,4 @@ int printf(const char *format, ...){
 	va_end(args);
 	return 0;
 }
+
