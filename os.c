@@ -1,5 +1,4 @@
 #include "os.h"
-#include "string.h"
 #include "types.h"
 
 void i_give_up(void)
@@ -101,9 +100,10 @@ typedef union {
 
 void set_ipc_name(const char * name) {
 	syscall_ipc_name un;
+	int i;
 
-	int length = strlen(name) + 1;
-	for (int i = 0; i < 16 && i < length; i++) un.name[i] = name[i];
+	for (i = 0; i < 16 && name[i]; i++) un.name[i] = name[i];
+	if (i < 16) un.name[i] = 0;
 		
 	__asm__ volatile("int $0x33" : :
 		"a"(un.regs.n1), "b"(un.regs.n2), "c"(un.regs.n3), "d"(un.regs.n4) : "memory");
@@ -111,10 +111,11 @@ void set_ipc_name(const char * name) {
 
 thread_num find_ipc_name(const char * name) {
 	syscall_ipc_name un;
+	int i;
 	thread_num result;
 
-	int length = strlen(name) + 1;
-	for (int i = 0; i < 16 && i < length; i++) un.name[i] = name[i];
+	for (i = 0; i < 16 && name[i]; i++) un.name[i] = name[i];
+	if (i < 16) un.name[i] = 0;
 		
 	__asm__ volatile("int $0x34" : "=a"(result.pid), "=c"(result.tid) :
 		"a"(un.regs.n1), "b"(un.regs.n2), "c"(un.regs.n3), "d"(un.regs.n4) : "memory");

@@ -1,5 +1,5 @@
 extern entry
-extern exit_thread
+extern exit_thread_sys
 extern end_of_data
 extern end_of_bss
 
@@ -28,7 +28,7 @@ start_point:
 	and esp, 0xfffffff0
 	
 	call entry
-	call exit_thread
+	call exit_thread_sys
 
 ; 4KB stack, at the moment
 segment .bss
