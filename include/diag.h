@@ -30,7 +30,7 @@
 void print(const char * string, ...) __attribute__((format(printf, 1, 2)));
 thread_num get_console(void);
 
-#define error(str, ...) do { print(str, ##__VA_ARGS__); exit_thread(); } while(0)
+#define error(str, ...) do { print(str, ##__VA_ARGS__); exit_thread_sys(); } while(0)
 #define warning print
 
 #endif

@@ -38,7 +38,11 @@ void print(char const *string, ...){
 	va_end(args);
 
 	// Send the string off to the console process
+	// Make sure we don't print in the middle of another process
+	// while it's between two print calls
+	grab_startup_lock();
 	send_ipc(get_console(), 0, format, 4096, NULL, 0);
+	release_startup_lock();
 
 	free(format);
 }

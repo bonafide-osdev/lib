@@ -1,5 +1,6 @@
 #include "locks.h"
 #include "os.h"
+#include "diag.h"
 
 void grab_lock(lock * l) {
 	// Atomic exchange; give up our time slice while someone else holds it
@@ -10,5 +11,41 @@ void grab_lock(lock * l) {
 // Be careful. threads_helper.s has to reset a lock by setting its value to 0
 // (it can't call release_lock because at that point it doesn't have a stack).
 void release_lock(lock * l) {
-	*l = 0;
+	*(volatile lock *)l = 0;
+}
+
+static lock * startup_lock = NULL;
+static int count = 0;
+
+void grab_startup_lock(void) {
+	// Map in the lock as shared memory
+	if (!startup_lock) {
+		// Find the lock process
+		thread_num lock_process;
+
+		do lock_process = find_ipc_name("lock");
+		while (lock_process.pid == INVALID_PID);
+
+		send_ipc(lock_process, 0, NULL, 0, NULL, 0);
+		// Now get an IPC from them
+		// (at least we hope it's them... I'm thinking how to do this
+		// properly)
+		startup_lock = virt_alloc(sizeof(lock));
+		if (!startup_lock)
+			error("No memory for startup_lock\n");
+
+		receive_ipc(NULL, NULL, NULL, 0, (void *)startup_lock, sizeof(lock));
+	}
+
+	if (count == 0)
+		grab_lock(startup_lock);
+
+	count++;
+}
+
+void release_startup_lock(void) {
+	count--;
+
+	if (count == 0)
+		release_lock(startup_lock);
 }
