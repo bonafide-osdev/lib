@@ -15,7 +15,11 @@ typedef signed long long s64;
 
 typedef u32 pointer;
 #define kern_null ((pointer) -1)
+#ifdef __cplusplus
+#define NULL 0
+#else
 #define NULL ((void *) 0)
+#endif
 
 typedef int bool;
 #define true ((bool) 1)
