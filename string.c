@@ -36,6 +36,19 @@ void * memmove(void *dest, const void *src, size_t size)
     return dest;
 }
 
+void *memchr(const void *s, int c, size_t size)
+{
+	size_t i;
+	for (i = 0; i < size; i++)
+	{
+		if (((const u8*)s)[i] == (u8)c)
+		{
+			return (void *)&((const u8*)s)[i];
+		}
+	}
+	return NULL;
+}
+
 char * strcpy(char *str1, const char *str2) {
 	int i;
 	
