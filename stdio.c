@@ -344,7 +344,7 @@ int printf(const char *format, ...)
 	int result = 0;
 	va_list ap;
 	va_start(ap, format);
-	result = vfprintf(stdout, format, ap);
+	//result = vfprintf(stdout, format, ap);
 	va_end(ap);
 	return result;
 }
