@@ -339,7 +339,6 @@ int fscanf(FILE *stream, const char *format, ...)
 	errno = EUNSUPP;
 	return EOF;
 }
-/*
 int printf(const char *format, ...)
 {
 	int result = 0;
@@ -349,7 +348,7 @@ int printf(const char *format, ...)
 	va_end(ap);
 	return result;
 }
-*/
+
 int scanf(const char *format, ...)
 {
 	int result = 0;

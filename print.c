@@ -76,7 +76,7 @@ void print(console *con, const char *string){
 	free(msg);
 }
 
-int printf(const char *format, ...){
+int dprintf(const char *format, ...){
 	if(default_console.id == NO_CONSOLE){
 		if(!set_default_console(NULL)){
 			return -1; // no console

@@ -34,10 +34,8 @@ extern "C" {
 #endif
 	
 /* conficting with stdio.h */
-#ifndef printf	// stdio.h's printf() macro is fprintf(stdout, ...)
-int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
-#endif
-void print(console *con, const char * string);
+int dprintf(const char *format, ...) __attribute__((format(printf, 1, 2)));
+void print(console *con, const char *string);
 thread_num get_console(void) __attribute__((pure));
 
 /* dragon88: dunno who put this here, but it's conflicting with stdio. Leave it uncommented */
@@ -45,8 +43,8 @@ thread_num get_console(void) __attribute__((pure));
 int getchar(void); // seemed like an OK place to put this for now
 #endif
 
-#define error(str, ...) ({printf(str, ##__VA_ARGS__); exit_thread_sys(); })
-#define warning printf
+#define error(str, ...) ({dprintf(str, ##__VA_ARGS__); exit_thread_sys(); })
+#define warning dprintf
 
 #ifdef __cplusplus
 };
