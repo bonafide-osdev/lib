@@ -40,7 +40,7 @@ size_t thread_count(void);
 // The code and data are copied from image into 0x400000 (in the new process).
 // bss_size bytes after that are allocated as well.
 // A new thread is made to start at "start"
-thread_num create_process(void * image, size_t size, size_t bss_size, pointer start);
+thread_num create_process(void * image, size_t size, size_t bss_size, pointer start, pointer esp);
 
 // Create a new thread in the current process
 // If it fails it returns INVALID_TID

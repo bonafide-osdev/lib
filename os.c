@@ -33,14 +33,14 @@ static void touch_pages(const void * start, size_t size) {
 	}
 }
 
-thread_num create_process(void * image, size_t size, size_t bss_size, pointer start) {
+thread_num create_process(void * image, size_t size, size_t bss_size, pointer start, pointer esp) {
 	// Touch all the RAM!
 	touch_pages(image, size);
 	
 	thread_num result;
 
 	__asm__ volatile("int $0x36" : "=a"(result.pid), "=c"(result.tid) :
-		"a"(image), "c"(size), "d"(bss_size), "b"(start) : "memory");
+		"a"(image), "c"(size), "d"(bss_size), "b"(start), "S"(esp) : "memory");
 
 	return result;
 }
