@@ -35,6 +35,9 @@ void stop_dma(dma_area a);
 // Returns true if there is a DMA transfer going on, false otherwise.
 bool is_dma_finished(dma_area a);
 
+// Wait for the DMA transfer to finish
+void wait_for_dma(dma_area a);
+
 // Destroys the area and frees the buffer.
 // Call this once you've finished DMA transfers, because there are a
 // limited amount (currently 2) of buffers that the DMA server can give out.

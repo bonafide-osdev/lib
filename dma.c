@@ -102,6 +102,10 @@ bool is_dma_finished(dma_area a) {
 	return simple_dma_operation(a, DMA_CLIENT_IS_FINISHED, "query");
 }
 
+void wait_for_dma(dma_area a) {
+	while (!is_dma_finished(a)) i_give_up();
+}
+
 void destroy_dma_area(dma_area a) {
 	u32 code;
 	
