@@ -100,8 +100,7 @@ static int l2str(unsigned char *dest, unsigned long num,short base) {
 			dest[j] = tmp;
 		}
 	}else{
-		r = 2;
-		dest[j++] = '0';
+		r = 1;
 		dest[j] = 48 + (num%base);
 	}
 	return r;
