@@ -1031,7 +1031,7 @@ int fputs(const char *s, FILE *stream)
 	while (s[i] != '\0')
 	{
 		c = s[i];
-		if (fwrite(&c, 1, 1, stream) < 1)
+		if (fputc(c, stream) == EOF)
 		{
 			return EOF;
 		}
