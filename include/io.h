@@ -35,5 +35,4 @@ static inline u32 inportl(u16 port) {
 	return result;
 }
 
-
 #endif
