@@ -140,15 +140,18 @@ int vsprintf(char *result,const char *frmt,va_list args){
 		}
 	}
 	result[o] = '\0';
-	return 0;
+	return o;
 }
 
 int sprintf(char * result, const char * format, ...) {
+
+	int res;
+
 	va_list args;
 	va_start(args,format);
-	vsprintf(result, format, args);
+	res = vsprintf(result, format, args);
 	va_end(args);
-	return 0;
+	return res;
 }
 
 char * strcat (char *restrict to, const char *restrict from) {
