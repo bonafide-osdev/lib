@@ -25,7 +25,9 @@ typedef struct console_s {
 
 typedef struct console_device_register_s // code = CODE_console_device_register
 {
-	// uh...what does it need?
+	size_2d max_size; // biggest size we can possibly display
+	u16 id; // drivers can handle multiple devices if needed
+	// uh...what else does it need?
 } console_device_register_t;
 
 typedef struct console_print_s // code = CODE_console_print
