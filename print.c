@@ -76,8 +76,9 @@ void print(console *con, const char *string){
 	free(msg);
 }
 
-int printf(const char *format, ...){
-	if(default_console.id == NO_CONSOLE){
+/*int printf(const char *format, ...){
+	char *buf = malloc(1024);
+	if(default_console.id == -1){
 		if(!set_default_console(NULL)){
 			return -1; // no console
 		}
@@ -92,4 +93,4 @@ int printf(const char *format, ...){
 	print(&default_console, buf);
 	free(buf);
 	return 0;
-}
+}*/

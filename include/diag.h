@@ -4,6 +4,7 @@
 #define user_diag_h
 
 #include "os.h"
+#include "stdio.h"
 
 #ifdef __cplusplus
 extern "C" {

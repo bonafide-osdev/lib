@@ -1,9 +1,10 @@
 #include "os.h"
 #include "diag.h"
 
-static thread_num keyb = { INVALID_PID, INVALID_TID };
+static thread_num __attribute__((unused)) keyb = { INVALID_PID, INVALID_TID };	// for the getchar below
  
-int getchar(void)
+// conflicts with stdio.h
+/*int getchar(void)
 {
 	char buf;
 	
@@ -16,4 +17,4 @@ int getchar(void)
 	send_ipc(keyb, 0, NULL, 0, NULL, 0);
 	receive_ipc_from(keyb, NULL, &buf, 1, NULL, 0);
 	return buf;
-}
+}*/

@@ -16,6 +16,9 @@
 #define __STDIO_LENGTH_LONGDOUBLE	0x80
 
 #include "stdio.h"
+#include "console.h"
+#include "diag.h"	// print
+#include "os.h"
 
 struct _FILE
 {
@@ -72,10 +75,81 @@ static u8 __stdio_get_fmode(const char *mode)
 	return ret;
 }
 
+// stdout and stderr go to the process's console, through print.c, each
+// call's text whole (so text from one printf isn't split up)
+extern console default_console;
+
+static int __stdio_console_write(const char *s)
+{
+	// print sends one message, so longer text goes in pieces (on the heap:
+	// stacks are small)
+	const size_t most = CONSOLE_MESSAGE_MAX - sizeof(console_print_t) - 1;
+	size_t length = strlen(s);
+	size_t done = 0;
+	char *piece;
+
+	if (default_console.id == NO_CONSOLE && !set_default_console(NULL))
+	{
+		errno = EUNSUPP;
+		return EOF;	// no console
+	}
+	if (length <= most)
+	{
+		print(&default_console, s);
+		return (int)length;
+	}
+
+	piece = (char *)malloc(most + 1);
+	if (!piece)
+	{
+		return EOF;
+	}
+	while (done < length)
+	{
+		size_t n = length - done;
+		if (n > most)
+		{
+			n = most;
+		}
+		memcpy(piece, s + done, n);
+		piece[n] = '\0';
+		print(&default_console, piece);
+		done += n;
+	}
+	free(piece);
+	return (int)length;
+}
+
+static int __stdio_is_console(FILE *stream)
+{
+	return stream != NULL && (stream == stdout || stream == stderr);
+}
+
+// stdin reads keys from the keyboard driver
+static thread_num __stdio_keyb = { INVALID_PID, INVALID_TID };
+
+static int __stdio_read_key(void)
+{
+	char c;
+
+	while (__stdio_keyb.pid == INVALID_PID)
+	{
+		__stdio_keyb = find_ipc_name("keyb");
+		if (__stdio_keyb.pid == INVALID_PID)
+		{
+			i_give_up();
+		}
+	}
+	send_ipc(__stdio_keyb, 0, NULL, 0, NULL, 0);
+	receive_ipc_from(__stdio_keyb, NULL, &c, 1, NULL, 0);
+	return (unsigned char)c;
+}
+
 void __stdio_startup(void)
 {
 	int i;
 	__desc = (FILE*)malloc(sizeof(FILE) * FOPEN_MAX);
+	memset(__desc, 0, sizeof(FILE) * FOPEN_MAX);	// no eof, error or buffer yet
 	for (i = 0; i < FOPEN_MAX; i++)
 	{
 		__desc[i].buffermode = 0;
@@ -257,7 +331,7 @@ int fprintf(FILE *stream, const char *format, ...)
 	va_start(ap, format);
 	value = vsprintf(temp, format, ap);
 	result = fputs(temp, stream);
-	if (result != 0)
+	if (result == EOF)
 	{
 		value = -1;
 	}
@@ -316,7 +390,7 @@ int vfprintf(FILE *stream, const char *format, va_list arg)
 	char *temp = (char*)malloc(1024 * 1024);
 	value = vsprintf(temp, format, arg);
 	result = fputs(temp, stream);
-	if (result != 0)
+	if (result == EOF)
 	{
 		value = -1;
 	}
@@ -899,6 +973,10 @@ int fgetc(FILE *stream)
 	{
 		return EOF;
 	}
+	if (stream == stdin)
+	{
+		return __stdio_read_key();
+	}
 	// There is nothing to read from yet (fread reads through here)
 	errno = EUNSUPP;
 	return EOF;
@@ -932,8 +1010,11 @@ char *fgets(char *s, int n, FILE *stream)
 
 int fputc(int c, FILE *stream)
 {
-	(void)c;
-	(void)stream;
+	if (__stdio_is_console(stream))
+	{
+		char s[2] = { (char)c, '\0' };
+		return __stdio_console_write(s) == EOF ? EOF : (unsigned char)c;
+	}
 	// There is nothing to write to yet (fwrite writes through here)
 	errno = EUNSUPP;
 	return EOF;
@@ -943,6 +1024,10 @@ int fputs(const char *s, FILE *stream)
 {
 	char c;
 	int i = 0;
+	if (__stdio_is_console(stream))
+	{
+		return __stdio_console_write(s);
+	}
 	while (s[i] != '\0')
 	{
 		c = s[i];
