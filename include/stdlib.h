@@ -4,6 +4,7 @@
 #include "types.h"
 #include "errno.h"
 #include "ctype.h"
+#include "stdio.h"
 #include "string.h"
 
 struct _div_t;
@@ -14,6 +15,10 @@ typedef struct _ldiv_t ldiv_t;
 typedef struct _lldiv_t lldiv_t;
 
 typedef short wchar_t;
+
+#define _MAX_EXIT_HANDLERS	32
+typedef void(*_exithandler)(void);
+typedef int(*_searchfunc)(const void *, const void *);
 
 #ifndef NAN
 #define NAN	(0.0 / 0.0)
@@ -33,7 +38,7 @@ typedef short wchar_t;
 #define EXIT_FAILURE	-1
 #define EXIT_SUCCESS	0
 
-#define RAND_MAX	0xFFFFFFFF
+#define RAND_MAX	32767
 
 #define MB_CUR_MAX	(size_t)MB_LEN_MAX
 
@@ -71,6 +76,7 @@ void _Exit(int status);
 char *getenv(const char *name);
 
 int system(const char *string);
+
 void *bsearch(const void *key, const void *base, size_t nmemb, size_t size, int (*compar)(const void *, const void *));
 void qsort(void *base, size_t nmemb, size_t size, int (*compar)(const void *, const void *));
 

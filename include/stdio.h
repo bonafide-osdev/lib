@@ -7,6 +7,7 @@
 #include "stdarg.h"
 #include "limits.h"
 #include "string.h"
+#include "stdlib.h"
 #include "ctype.h"
 
 #ifdef __cplusplus
@@ -29,6 +30,9 @@ typedef struct
 
 struct _FILE;
 typedef struct _FILE FILE;
+
+extern int __ndesc;
+extern FILE *__desc;
 
 int remove(const char *filename);
 int rename(const char *old, const char *newname);
@@ -74,6 +78,8 @@ void clearerr(FILE *stream);
 int feof(FILE *stream);
 int ferror(FILE *stream);
 void perror(const char *s);
+
+void __stdio_cleanup_handles(void);
 
 // Set up and tear down stdio's streams
 void __stdio_startup(void);
@@ -123,9 +129,6 @@ int ungetc(int c, FILE *stream);
 
 #define printf(format, ...)	fprintf(stdout, format, ##__VA_ARGS__)
 #define scanf(format, ...)	fscanf(stdin, format, ##__VA_ARGS__)
-
-/* TODO: remove this decl after we have a working atoi */
-#define atoi(v)	0
 
 #ifdef __cplusplus
 };

@@ -35,7 +35,12 @@ int __ndesc = 3;
 
 void __stdio_startup(void)
 {
+	int i;
 	__desc = (FILE*)malloc(sizeof(FILE) * FOPEN_MAX);
+	for (i = 0; i < FOPEN_MAX; i++)
+	{
+		__desc[i].buffermode = 0;
+	}
 }
 
 void __stdio_shutdown(void)
@@ -1058,4 +1063,17 @@ int ferror(FILE *stream)
 void perror(const char *s)
 {
 	fprintf(stderr, "%s: %s", s, strerror(errno));
+}
+
+void __stdio_cleanup_handles(void)
+{
+	int i;
+	for (i = 0; i < FOPEN_MAX; i++)
+	{
+		if (__desc[i].buffermode)	// buffermode == 0 only if the handle is open
+		{
+			fflush(&__desc[i]);
+			fclose(&__desc[i]);
+		}
+	}
 }
