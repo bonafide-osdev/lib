@@ -14,6 +14,7 @@ SECTIONS
 		*(.text)
 		*(.text.*)
 	}
+	start_of_data = . ;
 	.rodata :
 	{
 		*(.rodata)
@@ -30,7 +31,15 @@ SECTIONS
 		*(.data)
 		*(.data.*)
 	}
+	/* Before end_of_data: start.s clears everything after it */
+	.jcr : { KEEP (*(.jcr)) }
+	.got :
+	{
+		*(.got.plt*)
+		*(.got*)
+	}
 	end_of_data = . ;
+	start_of_bss = . ;
 	.bss :
 	{
 		*(.bss)

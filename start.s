@@ -6,6 +6,7 @@ extern exit_thread_sys
 extern end_of_data
 extern end_of_bss
 
+global tos
 
 segment .magic
 
