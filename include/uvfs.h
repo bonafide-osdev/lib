@@ -13,6 +13,7 @@
 #define CODE_vfs_detect_fs		0xFF
 
 #define CODE_vfs_request		0x05
+#define CODE_vfs_request_paths		0x06
 
 #define CODE_vfs_reg_reply		0x01
 
