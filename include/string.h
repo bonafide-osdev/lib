@@ -14,6 +14,7 @@ int memcmp(const void *s, const void *t, size_t count);
 char *memset(void *dest, int val, size_t size);
 
 char * strcpy(char *str1, const char *str2);
+char * strncpy(char *str1, const char *str2, size_t count);
 int strcmp(const char *s, const char *t);
 size_t strlen(const char *str);
 

@@ -30,6 +30,16 @@ char * strcpy(char *str1, const char *str2) {
 	str1[i] = 0;
 	return str1;
 }
+
+char * strncpy(char *str1, const char *str2, size_t count){
+	size_t i;
+	
+	for(i = 0;i < count && str2[i] != '\0';i++){
+		str1[i] = str2[i];
+	}
+	str1[i] = 0;
+	return str1;
+}
 /*
 int memcmp(const void *s, const void *t, size_t count)
 {
