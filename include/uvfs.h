@@ -3,10 +3,15 @@
 
 #include "types.h"
 
-#define CODE_vfs_unused		0
-#define CODE_vfs_read		1
-#define CODE_vfs_write		2
-#define CODE_vfs_add_drive	0x80
+#define CODE_vfs_read			0x01
+#define CODE_vfs_write			0x02
+#define CODE_vfs_create			0x03
+#define CODE_vfs_rename			0x04
+#define CODE_vfs_delete			0x08
+#define CODE_vfs_list			0x10
+#define CODE_vfs_create_dir		0x20
+
+#define CODE_vfs_add_drive		0x80
 #define CODE_vfs_remove_drive	0x81
 #define CODE_vfs_removed		0x82
 #define CODE_vfs_add_fs			0xFE
@@ -26,15 +31,10 @@ typedef struct {
 	u32 did;
 } detectfs_request;
 
-
-
 typedef struct
 {
 	thread_num device_handler;
 	u32 did;
 } drivereg_request;
-
-
-
 
 #endif
