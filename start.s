@@ -1,4 +1,7 @@
 extern entry
+extern __stdio_startup
+extern __stdio_shutdown
+extern __fenv_startup
 extern exit_thread_sys
 extern end_of_data
 extern end_of_bss
@@ -29,7 +32,13 @@ start_point:
 	mov esp, tos
 	and esp, 0xfffffff0
 	
+	call __stdio_startup	; startup the libc
+	call __fenv_startup
+
 	call entry
+
+	call __stdio_shutdown	; shutdown the libc
+
 	call exit_thread_sys
 
 ; 4KB stack, at the moment

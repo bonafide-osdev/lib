@@ -33,22 +33,28 @@ tid_t create_thread(thread_func func, size_t stack_size,
 
 	// Now we can start pushing things onto the stack
 
+	// The parameters are pushed last first, so the thread finds them in order
+	pointer params[16];
+	size_t count = 0;
+
 	va_list args;
 	va_start(args, format);
 	
 	while(*format) {
-		pointer p;
-		int i;
-		
+		if (count == sizeof(params) / sizeof(params[0])) {
+			free(stack);
+			va_end(args);
+			warning("Too many parameters for a thread\n");
+			return INVALID_TID;
+		}
+
 		switch(*format) {
 			case 'p':
-				p = va_arg(args, pointer);
-				push(p, sizeof(pointer));
+				params[count++] = va_arg(args, pointer);
 				break;
 			
 			case 'i':
-				i = va_arg(args, int);
-				push(i, sizeof(int));
+				params[count++] = (pointer)va_arg(args, int);
 				break;
 			
 			default:
@@ -62,6 +68,11 @@ tid_t create_thread(thread_func func, size_t stack_size,
 	}
 	
 	va_end(args);
+
+	while (count > 0) {
+		count--;
+		push(params[count], sizeof(pointer));
+	}
 
 	// We use our own thread start function which calls exit_thread
 	// automatically. It needs to know what thread to start

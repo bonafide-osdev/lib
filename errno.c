@@ -1,6 +1,6 @@
 #include "errno.h"
 
-const char *__errstr[] = {
+const char *__errstr[ENUMERRS] = {
 	"Domain error",
 	"Illegal sequence",
 	"Range error",

@@ -17,7 +17,7 @@ void __sig_ignore(int err)
 
 void __sig_handler(int err)
 {
-	if (sig > 32)	// got a bad signal
+	if (sig > 32 || __sig_inhandler)	// got a bad signal or already executing a handler
 	{
 		return;
 	}
