@@ -3,6 +3,13 @@
 
 #include "types.h"
 
+#define CODE_vfs_unused		0
+#define CODE_vfs_read		1
+#define CODE_vfs_write		2
+#define CODE_vfs_add_drive	0x80
+#define CODE_vfs_add_fs		0xFE
+#define CODE_vfs_detect_fs	0xFF
+
 thread_num get_vfs(void);
 
 // What a disk driver asks the VFS to look for a file system with
