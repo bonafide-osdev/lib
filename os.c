@@ -111,9 +111,10 @@ void receive_ipc(thread_num * from, u32 * code, void * data, size_t size,
 void receive_ipc_from(thread_num from, u32 * code, void * data, size_t size,
 	void * shared_data, size_t shared_size) {
 
-	u32 my_code = -1;
+	u32 my_code;
 
 	if (!code) code = &my_code;
+	*code = -1; // any code: the kernel takes *code as a filter
 	receive_ipc_basic(&from, code, data, size, shared_data, shared_size);
 }
 

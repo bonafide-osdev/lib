@@ -15,10 +15,10 @@ void release_lock(lock * l) {
 	*(volatile lock *)l = 0;
 }
 
-static lock * startup_lock = NULL;
-static int count = 0;
+//static lock * startup_lock = NULL;
+//static int count = 0;
 
-void grab_startup_lock(void) {
+/*void grab_startup_lock() {
 	// Map in the lock as shared memory
 	if (!startup_lock) {
 		// Find the lock process
@@ -47,4 +47,4 @@ void release_startup_lock(void) {
 
 	if (count == 0)
 		release_lock(startup_lock);
-}
+} */

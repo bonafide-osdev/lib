@@ -1,4 +1,5 @@
 #include "diag.h"
+#include "console.h"
 #include "types.h"
 #include "string.h"
 #include "os.h"
@@ -25,6 +26,15 @@ thread_num get_console(void) {
 	return console;
 }
 
+void grab_console(void){
+	u32 code;
+	send_ipc(get_console(),3,NULL,0,NULL,0);
+	receive_ipc_from(get_console(),&code,NULL,0,NULL,0);
+}
+
+void release_console(void){
+	send_ipc(get_console(),4,NULL,0,NULL,0);
+}
 
 void print(char const *string, ...){
 	// Format a string
@@ -40,9 +50,9 @@ void print(char const *string, ...){
 	// Send the string off to the console process
 	// Make sure we don't print in the middle of another process
 	// while it's between two print calls
-	grab_startup_lock();
+	//grab_startup_lock();
 	send_ipc(get_console(), 0, format, 4096, NULL, 0);
-	release_startup_lock();
+	//release_startup_lock();
 
 	free(format);
 }
