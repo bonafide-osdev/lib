@@ -10,10 +10,10 @@
 
 // This will need to be locked
 static thread_num console_tn = { INVALID_PID, INVALID_TID };
-static lock l = initial_lock;
+static lock con_lock = initial_lock;
 
 thread_num get_console(void) {
-	return find_ipc_threadsafe("console", &l, &console_tn);
+	return find_ipc_threadsafe("console", &con_lock, &console_tn);
 }
 
 // Which console print and printf write to: none yet
