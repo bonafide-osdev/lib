@@ -35,6 +35,8 @@ typedef struct console_s {
 // A console id that names no console
 #define NO_CONSOLE ((u32)-1)
 
+#define CODE_connect_console (CODE_base + 40)
+
 #define VC_base (0x200) // outbound messages
 
 #define VC_authorized (VC_base + 10) // login confirmed
