@@ -115,10 +115,6 @@ void wait_for_irq(int irq);
 // the RAM of other processes) and you can't get memory
 // that someone else has already asked for.
 
-// Note: at the moment, if you send this RAM as shared
-// memory, other processes will be able to ask for it, but 
-// this is a bug (reference counting doesn't work for
-// memory got through grab_physical yet)
 void * grab_physical(pointer start, pointer length);
 
 //Ask for some IO ports
