@@ -6,6 +6,7 @@
 #include "stdarg.h"
 #include "malloc.h"
 #include "locks.h"
+#include "io.h"
 
 // This will need to be locked
 static thread_num console_tn = { INVALID_PID, INVALID_TID };
@@ -109,4 +110,18 @@ int printf(const char *format, ...){
 	print(&default_console, buf);
 	free(buf);
 	return result;
+}
+
+// The port is claimed on first use: most modules never print here
+int e9_print(const char *string){
+	static bool grabbed = false;
+	if(!grabbed){
+		grab_ioports(0xe9, 1);
+		grabbed = true;
+	}
+	while(*string) {
+		outportb(0xe9,*string);
+		string++;
+	}
+	return 0;
 }

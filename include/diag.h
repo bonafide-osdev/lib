@@ -37,6 +37,7 @@ extern "C" {
 int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
 #define dprintf printf
 void print(console *con, const char *string);
+int e9_print(const char *string); // straight to the debug port (bochs/qemu port 0xe9)
 thread_num get_console(void) __attribute__((pure));
 
 /* dragon88: dunno who put this here, but it's conflicting with stdio. Leave it uncommented */
