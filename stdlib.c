@@ -5,7 +5,7 @@
 
 static unsigned char __stdlib_valid_float_char(char c)
 {
-	return (c == '-' || c == '+' || c == '.' || c == 'x' || c == 'X');
+	return (c == '-' || c == '+' || c == '.' || c == 'x' || c == 'X' || isdigit(c) || c == 'e' || c == 'E');
 }
 
 static unsigned char __stdlib_isnan(const char *ptr)
@@ -61,7 +61,9 @@ static int __stdlib_strtod(const char *nptr, double *val)
 	int j = 0;
 	unsigned char sign = 0;
 	unsigned char base = 10;
+	int exponent = 0;
 	int unitpos = 0;	// marks the unit place index
+	int exppos = 0;		// marks the exponent place index
 
 	subject[0] = '\0';
 	for (i = 0; nptr[i] != '\0' && j < (int)sizeof(subject) - 1; i++)
@@ -83,7 +85,7 @@ static int __stdlib_strtod(const char *nptr, double *val)
 				}
 			}
 		}
-		else if (state == __STDLIB_STRTOD_STATE_SUBJECT)
+		if (state == __STDLIB_STRTOD_STATE_SUBJECT)
 		{
 			if (!__stdlib_valid_float_char(nptr[i]))
 			{
@@ -91,7 +93,11 @@ static int __stdlib_strtod(const char *nptr, double *val)
 				j++;
 				break;
 			}
-			if (isdigit(nptr[i]))
+			if (nptr[i] == 'e')
+			{
+				exppos = j;
+			}
+			else if (isdigit(nptr[i]))
 			{
 				subject[j] = nptr[i];
 				j++;
@@ -106,17 +112,35 @@ static int __stdlib_strtod(const char *nptr, double *val)
 			}
 			else if (nptr[i] == '.')
 			{
-				unitpos = j;
+				unitpos = j - 1;
 			}
 		}
 	}
-	subject[j] = '\0';
+	if (j == 0 || subject[j - 1] != '\0')
+	{
+		// the string ended without a character that stops the number:
+		// terminate and count it as the loop's stopping case does
+		subject[j] = '\0';
+		j++;
+	}
+	if (!exppos)	// no exponent specified
+	{
+		exppos = j - 1;
+	}
 	*val = 0.0;
 	if (strcmp(subject, ""))
 	{
-		for (i = 0; i < j; i++)
+		for (i = 0; i < exppos; i++)
 		{
 			*val += __stdlib_exp(base, unitpos - i) * (subject[i] - '0');
+		}
+		for (i = exppos; i < j - 1; i++)
+		{
+			exponent += (int)__stdlib_exp(base, (j - 2) - i) * (subject[i] - '0');
+		}
+		if (exponent)
+		{
+			*val *= __stdlib_exp(base, exponent);
 		}
 	}
 
@@ -140,3 +164,5 @@ double atof(const char *nptr)
 	__stdlib_strtod(nptr, &ret);
 	return ret;
 }
+
+
