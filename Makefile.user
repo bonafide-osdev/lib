@@ -1,8 +1,14 @@
+# The template user makefile
+
 LDOPTS+=$(STAGING)/lib/libuser.a
 ALL_OBJS+=$(STAGING)/lib/libuser.a
 CFLAGS+=-I$(STAGING)/include
+INSTALL_BINS+=$(MODULE_NAME).bin
 
+all: $(MODULE_NAME).bin $(ALL_TARGETS)
 
-$(USER_BIN_FILE).bin: $(ALL_OBJS)
-	@echo Linking $(USER_BIN_FILE) process...
+include $(BUILD_HELPERS)/Makefile.common
+
+$(MODULE_NAME).bin: $(ALL_OBJS)
+	@echo Linking $(MODULE_NAME) process...
 	$(Q)$(LD) --oformat binary -o $(@) -T $(BUILD_HELPERS)/user-link.ld -Map $(@).map $(STAGING)/lib/start.o $(OBJECTS) $(LDOPTS)
