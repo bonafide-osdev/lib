@@ -361,19 +361,12 @@ int scanf(const char *format, ...)
 
 int snprintf(char *s, size_t n, const char *format, ...)
 {
-	char *temp = (char*)malloc(1024 * 1024);
-	int i;
+	int len;
 	va_list ap;
 	va_start(ap, format);
-	vsprintf(temp, format, ap);
-	for (i = 0; (size_t)i < n && i < (int)strlen(temp); i++)
-	{
-		s[i] = temp[i];
-	}
-	s[n - 1] = '\0';
+	len = vsnprintf(s, n, format, ap);
 	va_end(ap);
-	free(temp);
-	return i;
+	return len;
 }
 
 int sprintf(char *s, const char *format, ...)

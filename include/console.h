@@ -54,6 +54,7 @@ typedef struct console_device_register_s // code = CODE_console_device_register
 typedef struct console_device_change_s // outbound force of vcon change
 {
 	size_2d size; 	// vcon size
+	size_2d curr;	// current cursor location
 	u32 id;		// vcon id
 	char *dis_buff;	// display buffer (shared mem)
 	int devid;	// which device it connects to
@@ -102,8 +103,8 @@ struct vcon_list { // used to list virtual consoles
 
 typedef struct console_phys_print_s { // tells the physical console to update too
 	u16 did; // device id
-	size_2d start; // start of the new data
-	size_2d end; // end of new data
+	int length; // length of data
+	char data[]; // data to print
 } console_phys_print_t;
 
 // new vconsoles (the good and advanced ver) functions
