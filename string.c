@@ -75,6 +75,15 @@ char *memset(void *dest, int val, size_t size) {
     return dest;
 }
 
+char *memsetw(void *dest, int val, size_t size) {
+    size_t i;
+
+    for (i = 0; i < size; i++)
+        ((u16 *)dest)[i] = val;
+
+    return dest;
+}
+
 size_t strlen(const char *str){
 	size_t retval;
 
