@@ -125,3 +125,17 @@ int e9_print(const char *string){
 	}
 	return 0;
 }
+
+/* Only for debugging purpose */
+void printf_bochs (const char *format, ...) {
+
+	char *buf = malloc(1024);
+	if (buf == NULL) return;
+
+	va_list args;
+	va_start(args, format);
+	vsnprintf(buf, 1024, format , args);
+	e9_print(buf);
+	va_end(args);
+	free(buf);
+}
