@@ -32,7 +32,10 @@ extern "C" {
 #define assert(cond) ((void)0)
 #endif
 	
+/* conficting with stdio.h */
+#ifndef printf	// stdio.h's printf() macro is fprintf(stdout, ...)
 int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
+#endif
 void print(console *con, const char * string);
 thread_num get_console(void) __attribute__((pure));
 
