@@ -3,6 +3,11 @@
 
 #include "stdint.h"
 
+#if !defined(WCHAR_DEFINED) && !defined(__cplusplus)	// for the wcsto* functions
+typedef short wchar_t;
+#define WCHAR_DEFINED
+#endif
+
 struct _imaxdiv_t;
 typedef struct _imaxdiv_t imaxdiv_t;
 
