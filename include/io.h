@@ -35,4 +35,12 @@ static inline u32 inportl(u16 port) {
 	return result;
 }
 
+#define outb(p, d)	outportb(p, d)
+#define outw(p, d)	outportw(p, d)
+#define outl(p, d)	outportl(p, d)
+
+#define inb(p)		inportb(p)
+#define inw(p)		inportw(p)
+#define inl(p)		inportl(p)
+
 #endif
