@@ -52,7 +52,6 @@ bool set_default_console(console *d_console){
 	return true;
 }
 
-// Send a string to the console, cut to fit one message
 // A key from the default console's queue, 0 if there is none yet
 int getchar(void){
 	int temp;
@@ -67,6 +66,7 @@ int getchar(void){
 	return temp;
 }
 
+// Send a string to the console, cut to fit one message
 void print(console *con, const char *string){
 	size_t data_length = strlen(string);
 
