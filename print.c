@@ -56,13 +56,16 @@ bool set_default_console(console *d_console){
 int getchar(void){
 	int temp;
 	u32 code;
-	if(default_console.id == NO_CONSOLE){
+	/*if(default_console.id == NO_CONSOLE){
 		if(!set_default_console(NULL)){
 			return -1; // no console
 		}
-	}
-	send_ipc(get_console() , CODE_console_get, &default_console.id , sizeof(int) , NULL , 0);
-	receive_ipc_from(get_console() , &code , &temp , sizeof(int) , NULL ,  0 );
+	}*/
+	do
+	{
+		send_ipc(get_console() , CODE_console_get, &default_console.id , sizeof(int) , NULL , 0);
+		receive_ipc_from(get_console() , &code , &temp , sizeof(int) , NULL ,  0 );
+	} while (!temp);
 	return temp;
 }
 
