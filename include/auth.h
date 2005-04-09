@@ -58,6 +58,6 @@ int use_auth_token(auth_token_t *token);
 int invalidate_auth_token(auth_token_t *token);
 
 /* Purposes */
-#define AUTH_TOKEN_GET_PRIVS 1	/* switch to another user's privilige temporarily */
+#define AUTH_TOKEN_GET_PRIVS 1	/* switch to another user's privilige temporarily for creating processes on behalf of that user */
 
 #endif	/*	_AUTH_H	*/
