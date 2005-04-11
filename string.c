@@ -245,3 +245,51 @@ char *strupr(char *s)
 	}
 	return s;
 }
+
+// Whether c is one of set's characters
+static bool in_set(char c, const char *set)
+{
+	for (; *set != '\0'; set++)
+		if (*set == c)
+			return true;
+	return false;
+}
+
+// How many characters s starts with that are in accept
+size_t strspn(const char *s, const char *accept)
+{
+	size_t n = 0;
+	while (s[n] != '\0' && in_set(s[n], accept))
+		n++;
+	return n;
+}
+
+// How many characters s starts with that aren't in reject
+size_t strcspn(const char *s, const char *reject)
+{
+	size_t n = 0;
+	while (s[n] != '\0' && !in_set(s[n], reject))
+		n++;
+	return n;
+}
+
+char *strncat(char *dest, const char *src, size_t n)
+{
+	char *s = dest;
+	/* loop to the NULL in dest */
+	while(*s) s++;
+	
+	while(*src && n) {
+		n--;
+		*s++ = *src++;
+	}
+	*s = 0;
+	return dest;
+}
+
+// The first character of s that is in accept (NULL if none is)
+char *strpbrk(const char *s, const char *accept)
+{
+	s += strcspn(s, accept);
+	return *s != '\0' ? (char *)s : NULL;
+}

@@ -30,6 +30,10 @@ int vsprintf(char * result, const char *frmt, const va_list args);
 
 char *strlwr(char *s);
 char *strupr(char *s);
+size_t strspn(const char *s, const char *accept);
+size_t strcspn(const char *s, const char *reject);
+char *strncat(char *dest, const char *src, size_t n);
+char *strpbrk(const char *s, const char *accept);
 
 char *strerror(int errnum);
 

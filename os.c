@@ -1,4 +1,5 @@
 #include "os.h"
+#include "unistd.h"
 #include "types.h"
 #include "string.h" // for strlen() in enter_kdb()
 
@@ -60,6 +61,12 @@ thread_num who_am_i(void) {
 	__asm__ volatile("int $0x3B" : "=a"(result.pid), "=c"(result.tid) : : "memory");
 	
 	return result;
+}
+
+pid_t getpid(void) {
+	pid_t pid;
+	__asm__ volatile("int $0x3B" : "=a"(pid) :: "ecx", "memory");
+	return pid;
 }
 
 void thread_sleep(u32 n) {

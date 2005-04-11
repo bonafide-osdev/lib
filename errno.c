@@ -8,7 +8,12 @@ const char *__errstr[ENUMERRS] = {
 	"Undefined",
 	"Bad file descriptor",
 	"Not enough memory",
-	"File already exists"
+	"File already exists",
+	"Invalid argument",
+	"Input/output error",
+	"No such file or directory",
+	"Interrupted",
+	"Not a terminal"
 };
 
 int __errno = 0;
