@@ -30,7 +30,18 @@ start_point:
 	cld
 	rep stosd
 
+	; A 1MB stack (virt_alloc), from its top: the stack grows down
+	; (svn started at the bottom until svn r560)
+	mov eax, 0x100000
+	int 0x38
+
+	cmp eax, -1		; kern_null: no memory
+	je .small_stack
+	lea esp, [eax + 0x100000]
+	jmp .have_stack
+.small_stack:
 	mov esp, tos
+.have_stack:
 	and esp, 0xfffffff0
 	
 	call __stdio_startup	; startup the libc
@@ -42,7 +53,7 @@ start_point:
 
 	call exit_thread_sys
 
-; 4KB stack, at the moment
+; 4KB stack, used if the big one can't be allocated
 segment .bss
 resd 1023
 tos resd 1
