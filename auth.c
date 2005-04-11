@@ -29,21 +29,27 @@ user_mp_t *get_mp(const char *mp_name,thread_num req){
 
 auth_token_t *get_auth_token(int purpose)
 {
-	(void)purpose;
-	/* stub function */
+	u32 code;
+	auth_token_t *token = (auth_token_t *)malloc(sizeof(auth_token_t));
+	if (token == NULL)
+		return NULL;
+	
+	send_ipc(get_auth(), AUTH_TOKEN_create, &purpose, sizeof(purpose), NULL,0);
+	receive_ipc_from(get_auth(),&code, token, sizeof(auth_token_t), NULL,0);
+	
+	if(code == AUTH_TOKEN_create)
+		return token;
+	free(token);
 	return NULL;
 }
 
 int use_auth_token(auth_token_t *token)
 {
-	(void)token;
-	/* stub function */
-	return -1;
-}
-
-int invalidate_auth_token(auth_token_t *token)
-{
-	(void)token;
-	/* stub function */
-	return -1;
+	u32 code;
+	int buf = -1;
+	
+	send_ipc(get_auth(), AUTH_TOKEN_use, token, sizeof(auth_token_t), NULL,0);
+	receive_ipc_from(get_auth(),&code, &buf,sizeof(buf), NULL,0);
+	
+	return buf;
 }
