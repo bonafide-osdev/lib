@@ -52,6 +52,11 @@ void *memchr(const void *s, int c, size_t size)
 char * strcpy(char *str1, const char *str2) {
 	int i;
 	
+	if (!str1 || !str2)
+	{
+		return str1;
+	}
+
 	for(i = 0;str2[i]!='\0';i++){
 		str1[i] = str2[i];
 	}
@@ -61,7 +66,12 @@ char * strcpy(char *str1, const char *str2) {
 
 char * strncpy(char *str1, const char *str2, size_t count){
 	size_t i;
-	
+
+	if (!str1 || !str2)
+	{
+		return str1;
+	}
+
 	for(i = 0;i < count && str2[i] != '\0';i++){
 		str1[i] = str2[i];
 	}
@@ -86,6 +96,10 @@ int memcmp(const void *s, const void *t, size_t count)
 int strcmp(const char *s, const char *t)
 {
 	int i;
+	if (!s || !t)
+	{
+		return 0;
+	}
 	i = 0;
 	while(s[i] == t[i] && t[i] != '\0' && s[i] != '\0') { i++; }
 	if(s[i] != '\0' || t[i] != '\0'){
@@ -97,6 +111,10 @@ int strcmp(const char *s, const char *t)
 // Compares at most count characters (as unsigned chars)
 int strncmp(const char *cs, const char *ct, size_t count)
 {
+	if (!cs || !ct)
+	{
+		return 0;
+	}
 	for (; count > 0; count--, cs++, ct++)
 	{
 		if (*cs != *ct)
@@ -127,6 +145,11 @@ void *memsetw(void *dest, int val, size_t size) {
 
 size_t strlen(const char *str){
 	size_t retval;
+
+	if (!str)
+	{
+		return 0;
+	}
 
 	for(retval = 0; *str != '\0';str++)retval++;
 	return retval;
@@ -226,6 +249,10 @@ int sprintf(char * result, const char * format, ...) {
 }*/
 
 char * strcat (char *restrict to, const char *restrict from) {
+	if (!to || !from)
+	{
+		return to;
+	}
 	strcpy (to + strlen (to), from);
 	return to;
 }
