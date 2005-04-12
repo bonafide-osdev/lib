@@ -1,4 +1,5 @@
 #include "os.h"
+#include "string.h"
 #include "elfload.h"
 
 static thread_num elfloader = { INVALID_PID, INVALID_TID };
@@ -40,7 +41,23 @@ int elfload_ipc(const char *image, unsigned int size, thread_num *new_process)
 
 int elfload_disk(const char *fname, thread_num *new_process)
 {
-	(void)fname;
-	(void)new_process;
-	return CODE_ELF_NI;
+	u32 code;
+	unsigned int size = strlen(fname);
+	get_elfloader();
+	
+	/* Start load sequence */
+	send_ipc(elfloader, CODE_ELF_LOAD_VFS, &size, sizeof(size), NULL, 0);
+	receive_ipc_from(elfloader, &code, NULL, 0, NULL, 0);
+	if(code != CODE_ELF_ACK)
+		return code;
+	
+	/* Send the filename off */
+	send_ipc(elfloader, 0, (void *)fname, size, NULL, 0);	/* (send_ipc only reads it) */
+	
+	/* Did it work? */
+	receive_ipc_from(elfloader, &code, new_process, sizeof(thread_num), NULL, 0);
+	if(code != CODE_ELF_OK)
+		return code;
+	
+	return CODE_ELF_OK;
 }
