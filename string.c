@@ -219,9 +219,9 @@ char * strcat (char *restrict to, const char *restrict from) {
 
 char *strerror(int errnum)
 {
-	if (errnum >= EDOM && errnum < EDOM + ENUMERRS)
+	if (errnum >= 0 && errnum < ENUMERRS)
 	{
-		return (char *)__errstr[errnum - EDOM];
+		return (char *)__errstr[errnum];
 	}
 	return (char *)"Unknown Error";
 }
