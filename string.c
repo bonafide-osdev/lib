@@ -94,6 +94,19 @@ int strcmp(const char *s, const char *t)
 	return (0);
 }
 
+// Compares at most count characters (as unsigned chars)
+int strncmp(const char *cs, const char *ct, size_t count)
+{
+	for (; count > 0; count--, cs++, ct++)
+	{
+		if (*cs != *ct)
+			return (unsigned char)*cs < (unsigned char)*ct ? -1 : 1;
+		if (*cs == '\0')
+			break;
+	}
+	return 0;
+}
+
 void *memset(void *dest, int val, size_t size) {
     size_t i;
 
@@ -292,4 +305,29 @@ char *strpbrk(const char *s, const char *accept)
 {
 	s += strcspn(s, accept);
 	return *s != '\0' ? (char *)s : NULL;
+}
+
+// The first c in s (the terminator counts), or NULL
+char *strchr(const char *s, int c)
+{
+	for (;; s++)
+	{
+		if (*s == (char)c)
+			return (char *)s;
+		if (*s == '\0')
+			return NULL;
+	}
+}
+
+// The last c in s (the terminator counts), or NULL
+char *strrchr(const char *s, int c)
+{
+	const char *last = NULL;
+	for (;; s++)
+	{
+		if (*s == (char)c)
+			last = s;
+		if (*s == '\0')
+			return (char *)last;
+	}
 }

@@ -20,6 +20,9 @@ void *memchr(const void *s, int c, size_t size);
 char * strcpy(char *str1, const char *str2);
 char * strncpy(char *str1, const char *str2, size_t count);
 int strcmp(const char *s, const char *t);
+int strncmp(const char *cs, const char *ct, size_t count);
+char *strchr(const char *s, int c);
+char *strrchr(const char *s, int c);
 size_t strlen(const char *str);
 
 char * strdup(const char * str);
