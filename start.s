@@ -31,7 +31,7 @@ start_point:
 	rep stosd
 
 	; A 1MB stack (virt_alloc), from its top: the stack grows down
-	; (svn started at the bottom until svn r560)
+	; (svn started at the bottom until svn r551)
 	mov eax, 0x100000
 	int 0x38
 
