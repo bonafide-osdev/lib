@@ -249,3 +249,13 @@ void reset_cpu(void) {
 void print_mem_info(void) {
 	__asm__ volatile("int $0x44" : : : "memory");
 }
+
+int kfork(thread_num * thread) {
+	thread_num out;
+	int result;
+
+	if (!thread) thread = &out;
+
+	__asm__ volatile("int $0x45" : "=a"(thread->pid), "=c"(thread->tid), "=b"(result) : : "memory");
+	return result;
+}

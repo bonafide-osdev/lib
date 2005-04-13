@@ -144,6 +144,11 @@ void reset_cpu(void) __attribute__((noreturn));
 // Print some memory information
 void print_mem_info(void);
 
+// Forks the current thread into a new process.
+// In the parent, returns 0 and sets *thread to the child.
+// In the child, returns 1 and sets *thread to the parent.
+int kfork(thread_num * thread);
+
 #ifdef __cplusplus
 };
 #endif
