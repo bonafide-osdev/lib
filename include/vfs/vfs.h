@@ -28,7 +28,7 @@
 
 #define CODE_vfs_reg_reply		0x01
 
-#define VFS_VERSION	"0.1 : Dragon88"
+#define VFS_VERSION	"0.1"
 #define VFS_IVERSION	0x0001		// high byte is major version, low byte is minor version
 
 extern int vfs_mkdir(const char *path);
