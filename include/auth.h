@@ -6,6 +6,9 @@
 #include "malloc.h"
 
 #define AUTH_base (0x800)
+#define AUTH_GET_owner (AUTH_base + 0x01)
+#define AUTH_RET_owner (AUTH_base + 0x02)
+
 #define AUTH_MP_get (AUTH_base + 0x10)
 #define AUTH_TOKEN_create (AUTH_base + 0x11)
 #define AUTH_TOKEN_use (AUTH_base + 0x12)
@@ -55,6 +58,7 @@ typedef struct auth_token_s {
 
 auth_token_t *get_auth_token(int purpose);
 int use_auth_token(auth_token_t *token);
+char *get_user_pid(thread_num tn);
 
 /* Purposes */
 #define AUTH_TOKEN_GET_PRIVS 1	/* switch to another user's privilige temporarily for creating processes on behalf of that user */

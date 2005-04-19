@@ -53,3 +53,22 @@ int use_auth_token(auth_token_t *token)
 	
 	return buf;
 }
+
+// The name of the user tn's process runs as, or NULL when AUTH knows of none
+// (the caller frees it)
+char *get_user_pid(thread_num tn)
+{
+	u32 code;
+	char *uname = malloc(80);
+	if (uname == NULL)
+		return NULL;
+	uname[0] = '\0';
+	send_ipc(get_auth(),AUTH_GET_owner, &tn , sizeof(thread_num) , NULL , 0);
+	receive_ipc_from(get_auth(),&code, uname, 80, NULL, 0);
+	uname[79] = '\0';
+	if(code != AUTH_RET_owner || uname[0] == '\0'){
+		free(uname);
+		return NULL;
+	}
+	return uname;
+}
