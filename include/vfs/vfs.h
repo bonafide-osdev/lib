@@ -53,6 +53,7 @@ typedef struct
 {
 	thread_num device_handler;
 	u32 did;
+	u8 ownfs;
 } drivereg_request;
 
 // A request the VFS passes on to a file system
