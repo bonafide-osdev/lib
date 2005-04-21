@@ -1,6 +1,6 @@
 # The template user makefile
 
-# The startup code linked first: C++ programs use libc++'s startcpp.o
+# The startup code linked first (C++ programs too: it runs their constructors)
 ifndef START_FILE
 START_FILE=$(STAGING)/lib/start.o
 endif
