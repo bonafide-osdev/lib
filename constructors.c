@@ -57,3 +57,10 @@ void _atexit(void)
 		deconstructor++;
 	}
 }
+
+// Called for a pure virtual function that wasn't overridden: dies
+void __cxa_pure_virtual(void);
+void __cxa_pure_virtual(void) {
+	// Don't call print because it will link in lots of stuff
+	*(volatile char *)0 = 0;
+}

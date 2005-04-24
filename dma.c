@@ -22,14 +22,18 @@ dma_area create_dma_area(size_t size) {
 		// The other routines check this before sending to the DMA server
 		// In particular, start_dma will fail
 		result.buffer = NULL;
+		result.size = 0;
+		result.region = 0;
 		return result;
 	}
 	
 	// Allocate virtual memory to map the buffer into
 	result.size = size;
 	result.buffer = virt_alloc(size);
-	if (!result.buffer)
+	if (!result.buffer) {
+		result.region = 0;
 		return result;
+	}
 	
 	region.size = size;
 	
@@ -42,6 +46,7 @@ dma_area create_dma_area(size_t size) {
 	if (code == (u32)-1) {
 		virt_free(result.buffer, size);
 		result.buffer = NULL;
+		result.region = 0;
 	} else result.region = code;
 	
 	return result;

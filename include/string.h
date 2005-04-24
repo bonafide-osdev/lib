@@ -24,6 +24,7 @@ int strncmp(const char *cs, const char *ct, size_t count);
 char *strchr(const char *s, int c);
 char *strrchr(const char *s, int c);
 size_t strlen(const char *str);
+int strcasecmp(const char * str1, const char * str2);
 
 char * strdup(const char * str);
 char * strcat (char * to, const char * from);

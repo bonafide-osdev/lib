@@ -112,6 +112,22 @@ int strcmp(const char *s, const char *t)
 	return (0);
 }
 
+// Compares, ignoring case
+int strcasecmp(const char *s, const char *t)
+{
+	int i;
+	if (!s || !t)
+	{
+		return 0;
+	}
+	i = 0;
+	while(toupper((unsigned char)s[i]) == toupper((unsigned char)t[i]) && t[i] != '\0' && s[i] != '\0') { i++; }
+	if(s[i] != '\0' || t[i] != '\0'){
+		return toupper((unsigned char)s[i]) - toupper((unsigned char)t[i]);
+	}
+	return (0);
+}
+
 // Compares at most count characters (as unsigned chars)
 int strncmp(const char *cs, const char *ct, size_t count)
 {
