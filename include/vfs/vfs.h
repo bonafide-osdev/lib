@@ -18,7 +18,7 @@
 #define CODE_vfs_mkdir			0x20
 
 #define CODE_vfs_add_drive		0x80
-#define CODE_vfs_remove_drive	0x81
+#define CODE_vfs_remove_drive		0x81
 #define CODE_vfs_removed		0x82
 #define CODE_vfs_add_fs			0xFE
 #define CODE_vfs_detect_fs		0xFF
@@ -28,9 +28,10 @@
 
 #define CODE_vfs_reg_reply		0x01
 
-#define VFS_VERSION	"0.1"
+#define VFS_VERSION	"0.1-Scott"
 #define VFS_IVERSION	0x0001		// high byte is major version, low byte is minor version
 
+// (libvfs has none of these from svn r589 until the VFS serves files again)
 extern int vfs_mkdir(const char *path);
 extern int vfs_delete(const char *path);
 extern int vfs_rename(const char *path1, const char *path2);
@@ -47,14 +48,14 @@ typedef struct
 {
 	thread_num device_handler;
 	u32 did;
-} detectfs_request;
+	u8 ownfs;
+} drivereg_request;
 
 typedef struct
 {
-	thread_num device_handler;
+	thread_num handler;
 	u32 did;
-	u8 ownfs;
-} drivereg_request;
+} device_details_t;
 
 // A request the VFS passes on to a file system
 typedef struct
