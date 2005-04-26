@@ -70,6 +70,7 @@ typedef struct
 	u16 name_length;
 	mimetype_t mimetype;
 	u8 mode;
+	char filename[];	// name_length characters and a terminator
 } vfs_file_open;
 
 typedef struct
@@ -83,6 +84,6 @@ typedef struct
 
 
 // Opens file (NULL when it can't, with errno set); free the object when done with it
-vfs_object *vfs_open(const char *file,mimetype_t mimetype,u8 mode);
+vfs_object *vfs_open(const char *file, const mimetype_t mimetype, u8 mode);
 
 #endif
