@@ -1,4 +1,4 @@
-C_CODE = os.c string.c strdup.c malloc.c locks.c threads.c print.c auth.c vfs.c extras.c getchar.c dma.c stdio.c errno.c stdlib.c complex.c fenv.c time.c elfload.c unistd.c constructors.c
+C_CODE = os.c string.c strdup.c malloc.c locks.c threads.c print.c auth.c vfs.c getchar.c dma.c stdio.c errno.c stdlib.c complex.c fenv.c time.c elfload.c unistd.c constructors.c
 
 # start.o is not in libuser.a: programs, C and C++, link it first
 ASM_CODE = threads_helper.s setjmp.s
