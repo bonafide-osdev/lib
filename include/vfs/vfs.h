@@ -16,8 +16,11 @@
 
 #define VFS_err_base		(VFS_base + 0x100)
 #define VFS_err_no_file		(VFS_err_base + 0x1)
-#define VFS_err_ro		(VFS_err_base + 0x2)
-#define VFS_err_invalid_path	(VFS_err_base + 0x3)
+#define VFS_err_no_write	(VFS_err_base + 0x2)
+#define VFS_err_no_read		(VFS_err_base + 0x3)
+#define VFS_err_invalid_path	(VFS_err_base + 0x4)
+#define VFS_err_invalid_mp	(VFS_err_base + 0x5)
+#define VFS_err_not_mounted	(VFS_err_base + 0x6)
 
 #define CODE_vfs_read			0x01
 #define CODE_vfs_write			0x02
