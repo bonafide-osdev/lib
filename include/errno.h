@@ -95,11 +95,12 @@ extern int __errno;
 #define ETIMEDOUT	76
 #define ETXTBUSY	77
 #define EXDEV		78
+#define EUNKNOWN	79
 
 #define EWOULDBLOCK	EAGAIN
 #define EUNSUPP		ENOTSUP
 
-#define ENUMERRS	(EXDEV + 1)	// how many error numbers there are
+#define ENUMERRS	(EUNKNOWN + 1)	// how many error numbers there are
 
 // Their messages, indexed by number (strerror)
 extern const char *__errstr[];

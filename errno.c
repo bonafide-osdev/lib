@@ -79,7 +79,8 @@ const char *__errstr[ENUMERRS] = {
 	"ioctl timeout",
 	"Connection timed out",
 	"Text file busy",
-	"Cross-device link"
+	"Cross-device link",
+	"Unknown Error"
 };
 
 int __errno = 0;

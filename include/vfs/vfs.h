@@ -6,8 +6,17 @@
 // (they were in uvfs.h)
 
 #include "types.h"
+#include "mimetype/mimetype.h"
 
 #define MAX_PATH	4096
+
+// the new interface (svn r594): codes for messages and answers
+#define VFS_base		0x2000
+#define VFS_file_open		(VFS_base + 0x1)	// a vfs_file_open, then the name (answered with a vfs_object)
+
+#define VFS_err_base		(VFS_base + 0x100)
+#define VFS_err_no_file		(VFS_err_base + 0x1)
+#define VFS_err_ro		(VFS_err_base + 0x2)
 
 #define CODE_vfs_read			0x01
 #define CODE_vfs_write			0x02
@@ -30,16 +39,6 @@
 
 #define VFS_VERSION	"0.1-Scott"
 #define VFS_IVERSION	0x0001		// high byte is major version, low byte is minor version
-
-// (libvfs has none of these from svn r589 until the VFS serves files again)
-extern int vfs_mkdir(const char *path);
-extern int vfs_delete(const char *path);
-extern int vfs_rename(const char *path1, const char *path2);
-extern int vfs_list(const char *path, char *listing, int maxlength);
-extern int vfs_create(const char *path);
-
-extern int vfs_read(const char *path, void *data, int offset, int length);
-extern int vfs_write(const char *path, const void *data, int offset, int length);
 
 thread_num get_vfs(void);
 
@@ -65,5 +64,25 @@ typedef struct
 	u64 offset;			// the offset into the file to act upon (ignored for LIST, DELETE, and RENAME)
 	u64 length;			// the length of the act for READ/WRITE, the maximum directory listing length for LIST (ignored for DELETE and RENAME)
 } vfs_fs_request;
+
+typedef struct
+{
+	u16 name_length;
+	mimetype_t mimetype;
+	u8 mode;
+} vfs_file_open;
+
+typedef struct
+{
+	u32 vfs_id; // id assigned by VFS
+	char *data; // data
+	u64 data_offset; // where the data starts
+	u64 data_length; // how much data we have
+	u8 mode; // file mode
+} vfs_object;
+
+
+// Opens file (NULL when it can't, with errno set); free the object when done with it
+vfs_object *vfs_open(const char *file,mimetype_t mimetype,u8 mode);
 
 #endif
