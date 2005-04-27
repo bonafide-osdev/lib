@@ -56,6 +56,7 @@ typedef struct
 	enum { OPEN , READ, WRITE } type;
 	u32 fs_id;	// FS assigned id
 	u32 vfs_id;	// VFS assigned id
+	mimetype_t mimetype; // mimetype of file (for open request)
 	u64 offset;	// the offset into the file to start from
 	u64 length;	// the length of the act for READ/WRITE or length of file name for OPEN
 } vfs_fs_file_request;
