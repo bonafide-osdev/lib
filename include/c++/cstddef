@@ -1,0 +1,38 @@
+///// <cstddef>
+///// C++ standard header
+
+#ifndef __STD_HEADER_CSTDDEF__
+#define __STD_HEADER_CSTDDEF__
+
+
+
+#ifdef NULL
+#undef NULL
+#endif // def NULL
+#define NULL (0)
+
+
+
+#define offsetof(a,b) ((void*)&(a*)(0).b)-((void*)(a*)(0))
+
+
+
+// gcc defines this
+#ifdef __SIZE_TYPE__
+namespace std
+{
+	typedef __SIZE_TYPE__ size_t;
+	typedef __PTRDIFF_TYPE__ ptrdiff_t;
+}
+using ::std::size_t;
+using ::std::ptrdiff_t;
+
+
+
+#else
+#error Need compiler-specific size_t and ptrdiff_t types in <cstddef>
+#endif
+
+
+
+#endif // ndef __STD_HEADER_CSTDDEF__
