@@ -12,7 +12,8 @@
 
 // the new interface (svn r594): codes for messages and answers
 #define VFS_base		0x2000
-#define VFS_file_open		(VFS_base + 0x1)	// a vfs_file_open, then the name (answered with a vfs_object)
+#define VFS_file_open		(VFS_base + 0x1)	// a vfs_file_open, with the name (answered with a vfs_object)
+#define VFS_file_read		(VFS_base + 0x2)	// a vfs_file_read
 
 #define VFS_err_base		(VFS_base + 0x100)
 #define VFS_err_no_file		(VFS_err_base + 0x1)
@@ -21,7 +22,7 @@
 #define VFS_err_invalid_path	(VFS_err_base + 0x4)
 #define VFS_err_invalid_mp	(VFS_err_base + 0x5)
 #define VFS_err_not_mounted	(VFS_err_base + 0x6)
-
+#define VFS_err_invalid_file_handler 	(VFS_err_base + 0x7)
 
 #define VFS_dev_base		(VFS_base + 0x200)
 #define VFS_dev_file_op		(VFS_dev_base + 0x1)
@@ -72,8 +73,15 @@ typedef struct
 
 typedef struct
 {
+	u32 vfs_id;
+	u64 data_offset;
+	u64 data_length;
+} vfs_file_read;
+
+typedef struct
+{
 	u32 vfs_id; // id assigned by VFS
-	char *data; // data
+	void *data; // data
 	u64 data_offset; // where the data starts
 	u64 data_length; // how much data we have
 	u8 mode; // file mode
@@ -82,5 +90,6 @@ typedef struct
 
 // Opens file (NULL when it can't, with errno set); free the object when done with it
 vfs_object *vfs_open(const char *file, const mimetype_t mimetype, u8 mode);
+int vfs_read(vfs_object *vo, void *data, u64 data_offset, u64 data_length);
 
 #endif
