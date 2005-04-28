@@ -5,7 +5,6 @@
 #define __STD_HEADER_MEMORY__
 
 #include <cstddef>
-#include <new>
 
 namespace std
 {
