@@ -1,0 +1,112 @@
+///// <memory>
+///// C++ standard header
+
+#ifndef __STD_HEADER_MEMORY__
+#define __STD_HEADER_MEMORY__
+
+#include <cstddef>
+#include <new>
+
+namespace std
+{
+	template <class T> class allocator;
+
+	//  specialize for void:
+	template <> class allocator< void >
+	{
+	public:
+		typedef void* pointer;
+		typedef const void* const_pointer;
+		// reference-to-void members are impossible.
+		typedef void value_type;
+		template <class U> struct rebind
+		{
+			typedef allocator< U > other;
+		};
+	};
+
+	template <class T> class allocator
+	{
+	public:
+		typedef size_t size_type;
+		typedef ptrdiff_t difference_type;
+		typedef T* pointer;
+		typedef const T* const_pointer;
+		typedef T& reference;
+		typedef const T& const_reference;
+		typedef T value_type;
+		template <class U> struct rebind
+		{
+			typedef allocator< U > other;
+		};
+
+		allocator()
+		{}
+		allocator( const allocator& )
+		{}
+		template <class U> allocator( const allocator<U>& )
+		{}
+		~allocator()
+		{}
+
+		pointer address( reference x ) const
+		{
+			return &x;
+		}
+		const_pointer address( const_reference x ) const
+		{
+			return &x;
+		}
+
+		pointer allocate( size_type n, allocator<void>::const_pointer hint = 0 )
+		{
+			if( n == 1 )
+				return new T();
+			else
+				return new T[n];
+		}
+
+		void deallocate( pointer p, size_type n )
+		{
+			if( n == 1 )
+				delete p;
+			else
+				delete[] p;
+		}
+
+		size_type max_size() const
+		{
+			return ( 1 << 31 );
+		}
+
+		void construct( pointer p, const T& val )
+		{
+			return new((void *)p) T(val);
+		}
+
+		void destroy( pointer p )
+		{
+			((T*)p)->~T();
+		}
+	};
+
+	template <class T>
+	bool operator== ( const allocator< T >& one, const allocator< T >& two )
+	{
+		return true;
+	}
+
+	template <class T1, class T2>
+	bool operator== ( const allocator< T1 >& one, const allocator< T2 >& two )
+	{
+		return false;
+	}
+
+	template <class T1, class T2>
+	bool operator!= ( const allocator< T1 >& one, const allocator< T2 >& two )
+	{
+		return !( one == two );
+	}
+}
+
+#endif // ndef __STD_HEADER_MEMORY__
