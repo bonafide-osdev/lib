@@ -149,6 +149,9 @@ void print_mem_info(void);
 // In the child, returns 1 and sets *thread to the parent.
 int kfork(thread_num * thread);
 
+// Exits the current process
+void exit_process(void) __attribute__((noreturn));
+
 #ifdef __cplusplus
 };
 #endif

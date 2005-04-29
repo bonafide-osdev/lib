@@ -259,3 +259,7 @@ int kfork(thread_num * thread) {
 	__asm__ volatile("int $0x45" : "=a"(thread->pid), "=c"(thread->tid), "=b"(result) : : "memory");
 	return result;
 }
+
+void exit_process(void) {
+	while(1) __asm__ volatile("int $0x46" : : : "memory");
+}
