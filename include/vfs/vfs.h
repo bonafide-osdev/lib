@@ -56,6 +56,7 @@ typedef struct
 {
 	enum { OPEN , READ, WRITE } type;
 	u32 fs_id;	// FS assigned id
+	u32 fs_dev_id;  // FS assigned id for the device
 	u32 vfs_id;	// VFS assigned id
 	mimetype_t mimetype; // mimetype of file (for open request)
 	u8 mode;	// RW/RO (for open request)
