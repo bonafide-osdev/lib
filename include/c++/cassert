@@ -1,0 +1,3 @@
+#ifndef assert
+#define assert(cond) do{ if( !(cond) ) { error("Assertion failed at file " __FILE__ " line %d: %s", __LINE__, #cond ); }} while(0)
+#endif // ndef assert

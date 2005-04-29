@@ -1,0 +1,42 @@
+///// <new>
+///// C++ standard header
+
+#ifndef __STD_HEADER_NEW__
+#define __STD_HEADER_NEW__
+
+#include <cstddef>
+
+namespace std
+{
+	struct nothrow_t {};
+	extern const nothrow_t nothrow;
+	typedef void ( *new_handler )();
+	new_handler set_new_handler( new_handler );
+
+//	class bad_alloc;
+
+/*
+	void* operator new(std::size_t size) throw(std::bad_alloc);
+	void  operator delete(void* ptr);
+	void* operator new[](std::size_t size) throw(std::bad_alloc);
+	void  operator delete[](void* ptr);
+
+	void* operator new(std::size_t size, const std::nothrow_t& );
+	void  operator delete(void* ptr, const std::nothrow_t&);
+	void* operator new[](std::size_t size, const std::nothrow_t&);
+	void  operator delete[](void* ptr, const std::nothrow_t&);
+*/
+
+	void* operator new( std::size_t size );
+	void operator delete( void* ptr );
+	void* operator new[]( std::size_t size );
+	void operator delete[]( void* ptr );
+
+	// placement new/delete
+	void* operator new( std::size_t size, void* place );
+	void operator delete( void* ptr, void* place );
+	void* operator new[]( std::size_t size, void* place );
+	void operator delete[]( void* ptr, void* place );
+}
+
+#endif // ndef __STD_HEADER_NEW__
