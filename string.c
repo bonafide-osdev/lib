@@ -378,3 +378,31 @@ char *strrchr(const char *s, int c)
 			return (char *)last;
 	}
 }
+
+// The first place find occurs in s (s when find is empty, NULL when it doesn't occur)
+char *strstr(const char *s, const char *find)
+{
+	// BSD-licence code from ps2mf (TeX)
+	char c, sc;
+	size_t len;
+
+	if (!s || !find)
+	{
+		return NULL;
+	}
+	if ((c = *find++) != 0)
+	{
+		len = strlen(find);
+		do
+		{
+			do
+			{
+				if ((sc = *s++) == 0) return (NULL);
+			}
+			while (sc != c);
+		}
+		while (strncmp(s, find, len) != 0);
+		s--;
+	}
+	return ((char *)s);
+}
