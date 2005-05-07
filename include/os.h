@@ -49,7 +49,7 @@ thread_num create_process(void * image, size_t size, size_t bss_size, pointer st
 tid_t create_thread_sys(void * initial_eip, void * initial_esp);
 
 // Find your own thread number
-thread_num who_am_i(void);
+thread_num who_am_i(void) __attribute__((pure));
 
 // Sleep for n hundredths of a second
 void thread_sleep(u32 n);

@@ -58,7 +58,7 @@ namespace std
 			return &x;
 		}
 
-		pointer allocate( size_type n, allocator<void>::const_pointer hint = 0 )
+		pointer allocate( size_type n, allocator<void>::const_pointer /* hint */ = 0 )
 		{
 			if( n == 1 )
 				return new T();
@@ -81,7 +81,7 @@ namespace std
 
 		void construct( pointer p, const T& val )
 		{
-			return new((void *)p) T(val);
+			new((void *)p) T(val);
 		}
 
 		void destroy( pointer p )
