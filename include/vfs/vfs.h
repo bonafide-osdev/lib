@@ -23,6 +23,7 @@
 #define VFS_err_invalid_mp	(VFS_err_base + 0x5)
 #define VFS_err_not_mounted	(VFS_err_base + 0x6)
 #define VFS_err_invalid_file_handler 	(VFS_err_base + 0x7)
+#define VFS_err_file_data_oor	(VFS_err_base + 0x8)
 
 #define VFS_dev_base		(VFS_base + 0x200)
 #define VFS_dev_file_op		(VFS_dev_base + 0x1)
