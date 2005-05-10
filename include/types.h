@@ -32,8 +32,15 @@ typedef short wchar_t;
 #define false ((bool) 0)
 
 // GCC defines these automatically :D
+#ifndef __DEFINED_SIZE_T
+#define __DEFINED_SIZE_T
 typedef __SIZE_TYPE__ size_t;
+#endif
+
+#ifndef __DEFINED_PTRDIFF_T
+#define __DEFINED_PTRDIFF_T
 typedef __PTRDIFF_TYPE__ ptrdiff_t;
+#endif
 
 typedef unsigned long off_t;
 

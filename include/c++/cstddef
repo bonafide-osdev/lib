@@ -19,13 +19,23 @@
 
 // gcc defines this
 #ifdef __SIZE_TYPE__
+
+// Prevent this being defined again from <stddef.h>
+#ifndef __DEFINED_SIZE_T
+#define __DEFINED_SIZE_T
+typedef __SIZE_TYPE__ size_t;
+#endif
+
+#ifndef __DEFINED_PTRDIFF_T
+#define __DEFINED_PTRDIFF_T
+typedef __PTRDIFF_TYPE__ ptrdiff_t;
+#endif
+
 namespace std
 {
-	typedef __SIZE_TYPE__ size_t;
-	typedef __PTRDIFF_TYPE__ ptrdiff_t;
+	typedef ::size_t size_t;
+	typedef ::ptrdiff_t ptrdiff_t;
 }
-using ::std::size_t;
-using ::std::ptrdiff_t;
 
 
 
