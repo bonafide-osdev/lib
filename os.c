@@ -263,3 +263,10 @@ int kfork(thread_num * thread) {
 void exit_process(void) {
 	while(1) __asm__ volatile("int $0x46" : : : "memory");
 }
+
+int virt_copy(pointer src, pointer dest, size_t len)
+{
+	int result;
+	__asm__ volatile("int $0x47": "=a"(result) : "a"(src), "b"(dest), "c"(len) : "memory");
+	return result;
+}

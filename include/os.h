@@ -152,6 +152,10 @@ int kfork(thread_num * thread);
 // Exits the current process
 void exit_process(void) __attribute__((noreturn));
 
+// Maps physical mem at src to dest (len bytes, from page-aligned addresses
+// virt_alloc gave): 0 when done, -1 when not
+int virt_copy(pointer src, pointer dest, size_t len);
+
 #ifdef __cplusplus
 };
 #endif
