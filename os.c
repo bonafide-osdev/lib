@@ -21,23 +21,7 @@ size_t thread_count(void)
 	return result;
 }
 
-// Touch every page of [start, start + size), so that it is mapped in before
-// the kernel checks it: the first byte, then the start of each later page
-// (a buffer that crosses a page boundary has a page past start + 4096 * n)
-static void touch_pages(const void * start, size_t size) {
-	pointer first = (pointer)start;
-	
-	if (size == 0) return;
-	for (pointer p = first & ~(pointer)4095; p < first + size; p += 4096) {
-		volatile char *c = (volatile char *)(p < first ? first : p);
-		*c = *c;
-	}
-}
-
 thread_num create_process(void * image, size_t size, size_t bss_size, pointer start, pointer esp) {
-	// Touch all the RAM!
-	touch_pages(image, size);
-	
 	thread_num result;
 
 	__asm__ volatile("int $0x36" : "=a"(result.pid), "=c"(result.tid) :
@@ -93,10 +77,6 @@ void send_ipc(thread_num to, u32 code, void * data, size_t size,
 	if (size == 0) data = (void *)0;
 	if (shared_size == 0) shared_data = (void *)0;
 		
-	// Make sure everything's mapped in
-	touch_pages(data, size);
-	touch_pages(shared_data, shared_size);
-	
 	// Every other register carries an argument, so the shared area goes in
 	// %ebx and %ebp, loaded from memory %ebx points at: an operand gcc put
 	// relative to %esp would be wrong once %ebp is pushed
@@ -111,9 +91,6 @@ static void receive_ipc_basic(thread_num * from, u32 * code, void * data,
 	if (size == 0) data = (void *)0;
 	if (shared_size == 0) shared_data = (void *)0;
 
-	touch_pages(data, size);
-	touch_pages(shared_data, shared_size);
-	
 	// The shared area goes in %ebx and %ebp as in send_ipc
 	pointer shared[2] = { (pointer)shared_data, shared_size };
 	pointer *sp = shared;
@@ -236,9 +213,6 @@ void enter_kdb(const char * message)
 {
 	size_t length = strlen(message) + 1;
 
-	// Make sure every page of the message is mapped in: the kernel checks
-	touch_pages(message, length);
-
 	__asm__ volatile("int $0x40\n" :: "a"(message), "c"(length) : "memory");
 }
 
@@ -269,4 +243,40 @@ int virt_copy(pointer src, pointer dest, size_t len)
 	int result;
 	__asm__ volatile("int $0x47": "=a"(result) : "a"(src), "b"(dest), "c"(len) : "memory");
 	return result;
+}
+
+// The name (up to name_length bytes, ended) and size of multiboot module
+// index: false when there's no such module. A module that's been loaded or
+// mapped has an empty name and size 0.
+bool get_module_name(u32 index, char * name, size_t name_length, size_t * module_size)
+{
+	syscall_ipc_name iname;
+	size_t i;
+	u32 result;
+	u32 size;
+	
+	__asm__ volatile("int $0x48" : "=a"(iname.regs.n1), "=b"(iname.regs.n2),
+		"=c"(iname.regs.n3), "=d"(iname.regs.n4), "=S"(result),
+		"=D"(size) : "a"(index) : "memory");
+		
+	if (result && module_size)
+		*module_size = size;
+	if (result && name && name_length > 0) {
+		for (i = 0; i < 16 && i < name_length; i++)
+			name[i] = iname.name[i];
+			
+		if (i == name_length) i--;
+		name[i] = 0;
+	}
+	
+	return result != 0;
+}
+
+// Maps up to size bytes of module index at address (page-aligned, from
+// virt_alloc): it's the caller's from then on
+bool map_module(u32 index, void * address, size_t size) {
+	u32 result;
+	
+	__asm__ volatile("int $0x49" : "=a"(result) : "a"(index), "b"(address), "c"(size) : "memory");
+	return result != 0;
 }

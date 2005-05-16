@@ -156,6 +156,12 @@ void exit_process(void) __attribute__((noreturn));
 // virt_alloc gave): 0 when done, -1 when not
 int virt_copy(pointer src, pointer dest, size_t len);
 
+// Find out the name of a multiboot module
+bool get_module_name(u32 index, char * name, size_t name_length, size_t * module_size);
+
+// Map a module in - address must be page-aligned
+bool map_module(u32 index, void * address, size_t size);
+
 #ifdef __cplusplus
 };
 #endif
