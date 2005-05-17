@@ -8,12 +8,13 @@
 
 namespace std
 {
-	struct nothrow_t {};
-	extern const nothrow_t nothrow;
-	typedef void ( *new_handler )();
-	new_handler set_new_handler( new_handler );
-
+	// TODO: get exceptions working so new works correctly
+//	struct nothrow_t {};
+//	extern const nothrow_t nothrow;
 //	class bad_alloc;
+
+//	typedef void ( *new_handler )();
+//	new_handler set_new_handler( new_handler );
 
 /*
 	void* operator new(std::size_t size) throw(std::bad_alloc);

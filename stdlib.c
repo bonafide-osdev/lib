@@ -88,19 +88,16 @@ static double __stdlib_expd(unsigned char base, int pos)
 // The integer power, for parsing integers without the FPU
 static long long __stdlib_expl(unsigned char base, int pos)
 {
-	long long result = 1;
-	int i;
+	if( pos < 0 )
+		return 0;
+	if( pos == 0 )
+		return 1;
 
-	for (i = 0; i < abs(pos); i++)
+	long long result = 1;
+
+	for( int i = 0 ; i < pos ; i++ )
 	{
-		if (pos > 0)
-		{
-			result *= base;
-		}
-		else
-		{
-			result /= base;
-		}
+		result *= base;
 	}
 
 	return result;
@@ -614,6 +611,7 @@ lldiv_t lldiv(long long int numer, long long int denom)
 	result.rem = numer % denom;
 	return result;
 }
+
 
 /* XXX TODO XXX
  * I have no idea what these are actually supposed to do. I just cobbled something together

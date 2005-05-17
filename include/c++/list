@@ -5,7 +5,7 @@
 #define __STD_HEADER_LIST__
 
 #include <memory>
-
+#include <iterator>
 
 
 namespace std
@@ -16,20 +16,13 @@ namespace std
 	public:
 		class list_node
 		{
-		
 			friend class list<T>;
 			friend class list<T>::iterator;
 			friend class allocator< list_node >;
 		protected:
-			list_node()
-			: value( T() ), next( this ), previous( this ) {}
-
-			void init( const T& val, list_node* n, list_node* p )
+			list_node( const T& val, list_node* n, list_node* p )
+			: value( val ), next( n ), previous( p )
 			{
-				value = val;
-				next = n;
-				previous = p;
-
 				if( n )
 					n->previous = this;
 				if( p )
@@ -48,7 +41,7 @@ namespace std
 			list_node* next;
 			list_node* previous;
 		};
-		class iterator
+		class iterator : public ::std::iterator< bidirectional_iterator_tag, T >
 		{
 			friend class list<T>;
 		public:
@@ -58,8 +51,8 @@ namespace std
 			iterator( const iterator& other )
 			: current( other.current ) {}
 
-			iterator( list_node* other )
-			: current( other ) {}
+			iterator( const list_node* other )
+			: current( const_cast<list_node*>(other) ) {}
 
 			iterator& operator= ( const iterator& other )
 			{
@@ -202,26 +195,30 @@ namespace std
 		typedef Allocator allocator_type;
 		typedef typename Allocator::pointer pointer;
 		typedef typename Allocator::const_pointer const_pointer;
-//		typedef std::reverse_iterator< iterator > reverse_iterator;
-//		typedef std::reverse_iterator< const_iterator > const_reverse_iterator;
+		typedef ::std::reverse_iterator< iterator > reverse_iterator;
+		typedef ::std::reverse_iterator< const_iterator > const_reverse_iterator;
 
 		//  lib.list.cons construct/copy/destroy:
 	public:
 		list( const Allocator& = Allocator() )
-		: nothing_node(), alloc( node_Allocator() ), nodes( 0 ) {}
+		: alloc_( node_Allocator() ), nothing_node_( T(), &nothing_node_, &nothing_node_ ), nodes_( 0 ) {}
 		list( size_type n, const T& value = T(), const Allocator& = Allocator() )
-		: nothing_node(), alloc( node_Allocator() ), nodes( 0 )
+		: alloc_( node_Allocator() ), nothing_node_( T(), &nothing_node_, &nothing_node_ ), nodes_( 0 )
 		{
-			insert( end(), n, value );
+			while( n )
+			{
+				insert( end(), value );
+				--n;
+			}
 		}
 		template <class InputIterator>
 		list( InputIterator first, InputIterator last, const Allocator& = Allocator() )
-		: nothing_node(), alloc( node_Allocator() ), nodes( 0 )
+		: alloc_( node_Allocator() ), nothing_node_( T(), &nothing_node_, &nothing_node_ ), nodes_( 0 )
 		{
 			insert( end(), first, last );
 		}
 		list( const list< T, Allocator >& x )
-		: nothing_node(), alloc( x.alloc ), nodes( 0 )
+		: alloc_( x.alloc_ ), nothing_node_( T(), &nothing_node_, &nothing_node_ ), nodes_( 0 )
 		{
 			insert( end(), x.begin(), x.end() );
 		}
@@ -251,31 +248,35 @@ namespace std
 
 		allocator_type get_allocator() const
 		{
-			return Allocator( value_alloc );
+			return Allocator( value_alloc_ );
 		}
 
 		//  iterators:
 		iterator begin()
-		{	return iterator( nothing_node.next );	}
+		{	return iterator( nothing_node_.next );	}
 		const_iterator begin() const
-		{	return iterator( nothing_node.next );	}
+		{	return iterator( nothing_node_.next );	}
 		iterator end()
-		{	return iterator( &nothing_node );	}
+		{	return iterator( &nothing_node_ );	}
 		const_iterator end() const
-		{	return iterator( &nothing_node );	}
-//		reverse_iterator rbegin();
-//		const_reverse_iterator rbegin() const;
-//		reverse_iterator rend();
-//		const_reverse_iterator rend() const;
+		{	return iterator( &nothing_node_ );	}
+		reverse_iterator rbegin()
+		{	return reverse_iterator( end() );	}
+		const_reverse_iterator rbegin() const
+		{	return reverse_iterator( end() );	}
+		reverse_iterator rend()
+		{	return reverse_iterator( begin() );	}
+		const_reverse_iterator rend() const
+		{	return reverse_iterator( begin() );	}
 
 		//  lib.list.capacity capacity:
 		bool empty() const
 		{
-			return ( nodes == 0 );
+			return ( nodes_ == 0 );
 		}
 		size_type size() const
 		{
-			return nodes;
+			return nodes_;
 		}
 		size_type max_size() const
 		{
@@ -308,14 +309,13 @@ namespace std
 		void pop_back()
 		{	erase( end() - 1 );	}
 
-		// Inserts x before position, and returns where it is
 		iterator insert( iterator position, const T& x )
 		{
-			list_node* newnode = alloc.allocate( 1 );
+			list_node* newnode = alloc_.allocate( 1 );
 			list_node* after = position.current;
 			list_node* before = after->previous;
-			newnode->init( x, after, before );
-			++nodes;
+			new( newnode ) list_node( x, after, before );
+			++nodes_;
 			return iterator( newnode );
 		}
 		void insert( iterator position, size_type n, const T& x )
@@ -328,27 +328,22 @@ namespace std
 		}
 		template <class InputIterator>
 		void insert( iterator position, InputIterator first, InputIterator last )
-		{
-			while( first != last )
-			{
-				insert( position, *first );
-				++first;
-			}
-		}
+		{	insert_range( position, first, last );	}
 
 		iterator erase( iterator position )
 		{
-			if( position.current == &nothing_node )
+			if( position.current == &nothing_node_ )
 				return end();
 
 			iterator ret = position + 1;
-			alloc.deallocate( position.current, 1 );
-			--nodes;
+			position.current->~list_node();
+			alloc_.deallocate( position.current, 1 );
+			--nodes_;
 			return ret;
 		}
 		iterator erase( iterator position, iterator last )
 		{
-			if( position.current == &nothing_node )
+			if( position.current == &nothing_node_ )
 				return end();
 
 			iterator current = position;
@@ -364,39 +359,39 @@ namespace std
 		void swap( list< T, Allocator >& that )
 		{
 			// Swap the nodes, and point the first and last nodes of each at
-			// their new list's nothing_node
-			list_node* othernext = that.nothing_node.next;
-			list_node* otherprev = that.nothing_node.previous;
-			size_type othernodes = that.nodes;
+			// their new list's nothing_node_
+			list_node* othernext = that.nothing_node_.next;
+			list_node* otherprev = that.nothing_node_.previous;
+			size_type othernodes = that.nodes_;
 
-			if( nodes )
+			if( nodes_ )
 			{
-				that.nothing_node.next = nothing_node.next;
-				that.nothing_node.previous = nothing_node.previous;
-				that.nothing_node.next->previous = &that.nothing_node;
-				that.nothing_node.previous->next = &that.nothing_node;
+				that.nothing_node_.next = nothing_node_.next;
+				that.nothing_node_.previous = nothing_node_.previous;
+				that.nothing_node_.next->previous = &that.nothing_node_;
+				that.nothing_node_.previous->next = &that.nothing_node_;
 			}
 			else
 			{
-				that.nothing_node.next = &that.nothing_node;
-				that.nothing_node.previous = &that.nothing_node;
+				that.nothing_node_.next = &that.nothing_node_;
+				that.nothing_node_.previous = &that.nothing_node_;
 			}
 
 			if( othernodes )
 			{
-				nothing_node.next = othernext;
-				nothing_node.previous = otherprev;
-				nothing_node.next->previous = &nothing_node;
-				nothing_node.previous->next = &nothing_node;
+				nothing_node_.next = othernext;
+				nothing_node_.previous = otherprev;
+				nothing_node_.next->previous = &nothing_node_;
+				nothing_node_.previous->next = &nothing_node_;
 			}
 			else
 			{
-				nothing_node.next = &nothing_node;
-				nothing_node.previous = &nothing_node;
+				nothing_node_.next = &nothing_node_;
+				nothing_node_.previous = &nothing_node_;
 			}
 
-			that.nodes = nodes;
-			nodes = othernodes;
+			that.nodes_ = nodes_;
+			nodes_ = othernodes;
 		}
 
 		void clear()
@@ -428,12 +423,32 @@ namespace std
 		void reverse();
 */
 	protected:
+		// A range of integers is a count and a value (list<int>( 3, 4 ) is
+		// three fours): these are picked over the template for them
+		void insert_range( iterator position, int n, int x )
+		{	insert( position, size_type( n ), T( x ) );	}
+		void insert_range( iterator position, unsigned int n, unsigned int x )
+		{	insert( position, size_type( n ), T( x ) );	}
+		void insert_range( iterator position, long n, long x )
+		{	insert( position, size_type( n ), T( x ) );	}
+		void insert_range( iterator position, unsigned long n, unsigned long x )
+		{	insert( position, size_type( n ), T( x ) );	}
+		template <class InputIterator>
+		void insert_range( iterator position, InputIterator first, InputIterator last )
+		{
+			while( first != last )
+			{
+				insert( position, *first );
+				++first;
+			}
+		}
+
 		typedef typename Allocator::template rebind<list_node>::other node_Allocator;
 
-		list_node nothing_node;
-		Allocator value_alloc;
-		node_Allocator alloc;
-		size_type nodes;
+		Allocator value_alloc_;
+		node_Allocator alloc_;
+		list_node nothing_node_;
+		size_type nodes_;
 	};
 
 	template <class T, class Allocator>
