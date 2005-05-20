@@ -4,8 +4,8 @@
 #include "types.h"
 
 typedef struct {
-	u32 class;
-	u32 type;
+	u32 mclass;
+	u32 mtype;
 } mimetype_t;
 
 #endif

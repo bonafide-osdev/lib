@@ -14,6 +14,7 @@
 #define VFS_base		0x2000
 #define VFS_file_open		(VFS_base + 0x1)	// a vfs_file_open, with the name (answered with a vfs_object)
 #define VFS_file_read		(VFS_base + 0x2)	// a vfs_file_read
+#define VFS_file_size		(VFS_base + 0x3)	// a vfs_file_size (answered with one)
 
 #define VFS_err_base		(VFS_base + 0x100)
 #define VFS_err_no_file		(VFS_err_base + 0x1)
@@ -55,14 +56,14 @@ typedef struct
 // A request the VFS passes on to a file system
 typedef struct
 {
-	enum { OPEN , READ, WRITE } type;
+	enum { OPEN , READ, WRITE, GETFILESZ } type;
 	u32 fs_id;	// FS assigned id
 	u32 fs_dev_id;  // FS assigned id for the device
 	u32 vfs_id;	// VFS assigned id
 	mimetype_t mimetype; // mimetype of file (for open request)
 	u8 mode;	// RW/RO (for open request)
 	u64 offset;	// the offset into the file to start from
-	u64 length;	// the length of the act for READ/WRITE or length of file name for OPEN
+	u64 length;	// the length of the act for READ/WRITE or length of file name for OPEN length of file for GETFILESZ
 } vfs_fs_file_request;
 
 typedef struct
@@ -79,6 +80,12 @@ typedef struct
 	u64 data_offset;
 	u64 data_length;
 } vfs_file_read;
+
+typedef struct
+{
+	u32 vfs_id;
+	u64 file_size;
+} vfs_file_size;
 
 typedef struct
 {
