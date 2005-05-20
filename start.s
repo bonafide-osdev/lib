@@ -9,6 +9,7 @@ extern _main
 extern _atexit
 extern edata
 extern end
+extern tos_addr
 
 global tos
 
@@ -56,6 +57,7 @@ start_point:
 	mov esp, tos
 .have_stack:
 	and esp, 0xfffffff0
+	mov [tos_addr], esp
 
 	call __stdio_startup	; startup the libc
 	call __fenv_startup

@@ -64,3 +64,7 @@ void __cxa_pure_virtual(void) {
 	// Don't call print because it will link in lots of stuff
 	*(volatile char *)0 = 0;
 }
+
+// The top of the main thread's stack, for phobos's garbage collector (start.s
+// sets it)
+void * tos_addr;
