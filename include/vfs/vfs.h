@@ -100,5 +100,7 @@ typedef struct
 // Opens file (NULL when it can't, with errno set); free the object when done with it
 vfs_object *vfs_open(const char *file, const mimetype_t mimetype, u8 mode);
 int vfs_read(vfs_object *vo, void *data, u64 data_offset, u64 data_length);
+u64 vfs_get_file_size(vfs_object *vo);	// (u64)-1 when it can't say
+void vfs_close(vfs_object *vo);	// frees vo's buffer (vo is the caller's to free)
 
 #endif
