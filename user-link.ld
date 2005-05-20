@@ -19,6 +19,8 @@ SECTIONS
 		*(.rodata.*)
 		*(.gnu.linkonce.r.*)
 	}
+	/* The data and bss, for phobos's garbage collector (svn r643) */
+	start_of_data = . ;
 	.data :	
 	{
 		/* C++ constructors and destructors: each list starts with its
@@ -38,12 +40,14 @@ SECTIONS
 		*(.got*)
 	}
 	edata = . ;
+	end_of_data = . ;
 	.bss :
 	{
 		*(.bss)
 		*(.bss.*)
 		*(COMMON)
 	}
+	end_of_bss = . ;
 	end = . ;
 	/DISCARD/ : { *(.eh_frame) *(.comment) *(.note*) }
 }
