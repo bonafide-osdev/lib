@@ -72,31 +72,11 @@ void virt_free(void * p, size_t size) {
 	__asm__ volatile("int $0x39" : : "a"(p), "c"(size) : "memory");
 }
 
-void send_ipc(thread_num to, u32 code, void * data, size_t size,
-	void * shared_data, size_t shared_size) {
-	if (size == 0) data = (void *)0;
-	if (shared_size == 0) shared_data = (void *)0;
-		
-	// Every other register carries an argument, so the shared area goes in
-	// %ebx and %ebp, loaded from memory %ebx points at: an operand gcc put
-	// relative to %esp would be wrong once %ebp is pushed
-	pointer shared[2] = { (pointer)shared_data, shared_size };
-	pointer *sp = shared;
-	__asm__ volatile("pushl %%ebp\nmovl 4(%%ebx), %%ebp\nmovl (%%ebx), %%ebx\nint $0x31\npopl %%ebp" : "+b"(sp) : "a"(to.pid), "c"(to.tid), "d"(code), "S"(data), "D"(size) : "memory");
-}
+// send_ipc is in ipc.s (svn r658)
 
-// (svn r657 takes the thread's pid and tid separately, for ipc.s)
-static void receive_ipc_basic(pid_t * pid, tid_t * tid, u32 * code, void * data,
-	size_t size, void * shared_data, size_t shared_size) {
-
-	if (size == 0) data = (void *)0;
-	if (shared_size == 0) shared_data = (void *)0;
-
-	// The shared area goes in %ebx and %ebp as in send_ipc
-	pointer shared[2] = { (pointer)shared_data, shared_size };
-	pointer *sp = shared;
-	__asm__ volatile("pushl %%ebp\nmovl 4(%%ebx), %%ebp\nmovl (%%ebx), %%ebx\nint $0x32\npopl %%ebp" : "=a"(*pid), "=c"(*tid), "=d"(*code), "+b"(sp) : "a"(*pid), "c"(*tid), "d"(*code), "S"(data), "D"(size) : "memory");
-}
+// In ipc.s (svn r658): the thread's pid and tid are passed separately
+void receive_ipc_basic(pid_t * pid, tid_t * tid, u32 * code, void * data,
+	size_t size, void * shared_data, size_t shared_size);
 
 void receive_ipc(thread_num * from, u32 * code, void * data, size_t size,
 	void * shared_data, size_t shared_size) {
