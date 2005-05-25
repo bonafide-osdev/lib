@@ -31,6 +31,10 @@ hash_t hash_int(hash_t old, unsigned long u);
 // The device manager will start up the driver and pass it
 // the data given as well (for initialisation).
 device_t new_device(device_t parent, hash_t driver, void * data, size_t size);
+
+// Begin to remove a device.
+// This will send an IPC to the device to tell it to remove itself.
+// Hmm... we want this depth-first.
 	
 // Tries to dispatch an IPC from the device manager.
 // Returns true if it was a device manager message.

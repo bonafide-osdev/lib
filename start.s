@@ -12,20 +12,13 @@ extern end
 extern tos_addr
 
 global tos
+global start
 
-; The header the kernel and elfload read
-segment .magic
-
-dd 'BFOS'
-dd 'APPL'
-dd 0 - 'BFOS' - 'APPL'
-dd edata
-dd end
-dd start_point
-
+; (the header the kernel and elfload read is in startbin.s, for programs the
+; kernel starts; elfload reads the ELF header)
 segment .text
 
-start_point:
+start:
 	; Reset enough of the BSS: the part in the same page as the data. The
 	; kernel clears the pages after it as they're first touched.
 	mov edi, edata

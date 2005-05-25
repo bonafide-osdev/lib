@@ -1,6 +1,7 @@
 #include "os.h"
 #include "string.h"
 #include "elfload.h"
+#include "diag.h"
 
 static thread_num elfloader = { INVALID_PID, INVALID_TID };
 

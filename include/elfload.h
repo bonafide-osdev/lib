@@ -17,7 +17,15 @@
 #define CODE_ELF_NI 4			/* Not implemented */
 
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 int elfload_ipc(const char *image, unsigned int size, thread_num *new_process);
 int elfload_disk(const char *fname, thread_num *new_process);
+
+#ifdef __cplusplus
+};
+#endif
 
 #endif

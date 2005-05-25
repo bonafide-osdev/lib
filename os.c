@@ -85,7 +85,8 @@ void send_ipc(thread_num to, u32 code, void * data, size_t size,
 	__asm__ volatile("pushl %%ebp\nmovl 4(%%ebx), %%ebp\nmovl (%%ebx), %%ebx\nint $0x31\npopl %%ebp" : "+b"(sp) : "a"(to.pid), "c"(to.tid), "d"(code), "S"(data), "D"(size) : "memory");
 }
 
-static void receive_ipc_basic(thread_num * from, u32 * code, void * data,
+// (svn r657 takes the thread's pid and tid separately, for ipc.s)
+static void receive_ipc_basic(pid_t * pid, tid_t * tid, u32 * code, void * data,
 	size_t size, void * shared_data, size_t shared_size) {
 
 	if (size == 0) data = (void *)0;
@@ -94,7 +95,7 @@ static void receive_ipc_basic(thread_num * from, u32 * code, void * data,
 	// The shared area goes in %ebx and %ebp as in send_ipc
 	pointer shared[2] = { (pointer)shared_data, shared_size };
 	pointer *sp = shared;
-	__asm__ volatile("pushl %%ebp\nmovl 4(%%ebx), %%ebp\nmovl (%%ebx), %%ebx\nint $0x32\npopl %%ebp" : "=a"(from->pid), "=c"(from->tid), "=d"(*code), "+b"(sp) : "a"(from->pid), "c"(from->tid), "d"(*code), "S"(data), "D"(size) : "memory");
+	__asm__ volatile("pushl %%ebp\nmovl 4(%%ebx), %%ebp\nmovl (%%ebx), %%ebx\nint $0x32\npopl %%ebp" : "=a"(*pid), "=c"(*tid), "=d"(*code), "+b"(sp) : "a"(*pid), "c"(*tid), "d"(*code), "S"(data), "D"(size) : "memory");
 }
 
 void receive_ipc(thread_num * from, u32 * code, void * data, size_t size,
@@ -109,18 +110,19 @@ void receive_ipc(thread_num * from, u32 * code, void * data, size_t size,
 	from->tid = INVALID_TID;
 	*code = -1;
 
-	receive_ipc_basic(from, code, data, size, shared_data, shared_size);
+	receive_ipc_basic(&from->pid, &from->tid, code, data, size, shared_data, shared_size);
 }
 
 void receive_ipc_from(thread_num from, u32 * code, void * data, size_t size,
 	void * shared_data, size_t shared_size) {
 
 	u32 my_code;
+	thread_num t = from;
 
 	if (!code) code = &my_code;
 	*code = -1; // any code: the kernel takes *code as a filter
 	
-	receive_ipc_basic(&from, code, data, size, shared_data, shared_size);
+	receive_ipc_basic(&t.pid, &t.tid, code, data, size, shared_data, shared_size);
 }
 
 void receive_ipc_code(thread_num * from, u32 code, void * data, size_t size,
@@ -131,13 +133,13 @@ void receive_ipc_code(thread_num * from, u32 code, void * data, size_t size,
 	from->pid = INVALID_PID;
 	from->tid = INVALID_TID;
 	
-	receive_ipc_basic(from, &code, data, size, shared_data, shared_size);
+	receive_ipc_basic(&from->pid, &from->tid, &code, data, size, shared_data, shared_size);
 }
 
 void receive_ipc_from_code(thread_num from, u32 code, void * data, size_t size,
 	void * shared_data, size_t shared_size) {
 
-	receive_ipc_basic(&from, &code, data, size, shared_data, shared_size);
+	receive_ipc_basic(&from.pid, &from.tid, &code, data, size, shared_data, shared_size);
 }
 
 typedef union {

@@ -1,8 +1,10 @@
 # The template user makefile
 
-# The startup code linked first (C++ programs too: it runs their constructors)
+# The startup code linked first (C++ programs too: it runs their
+# constructors), and the header the kernel reads (svn r657 split them: elf.ld
+# links programs for elfload without the header, though svn kept to this)
 ifndef START_FILE
-START_FILE=$(STAGING)/lib/start.o
+START_FILE=$(STAGING)/lib/startbin.o $(STAGING)/lib/start.o
 endif
 
 LDOPTS+=$(STAGING)/lib/libuser.a

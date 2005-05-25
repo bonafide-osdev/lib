@@ -1,17 +1,18 @@
 C_CODE = os.c string.c strdup.c malloc.c locks.c threads.c print.c auth.c vfs.c getchar.c dma.c stdio.c errno.c stdlib.c complex.c fenv.c time.c elfload.c unistd.c constructors.c
 
-# start.o is not in libuser.a: programs, C and C++, link it first
+# start.o and startbin.o are not in libuser.a: programs, C and C++, link
+# them first (startbin.o has the header for programs the kernel starts)
 ASM_CODE = threads_helper.s setjmp.s
-ALL_OBJS += start.o
-CLEAN = libuser.a start.o
+ALL_OBJS += start.o startbin.o
+CLEAN = libuser.a start.o startbin.o
 
-all: $(OBJECTS) libuser.a start.o
+all: $(OBJECTS) libuser.a start.o startbin.o
 
 CFLAGS += -Iinclude
 
 LIB_NAME = libuser
 
-INSTALL_LIBS = libuser.a start.o
+INSTALL_LIBS = libuser.a start.o startbin.o
 
 # This one has special options for the moment
 # (it apparently needs loads of optimisations to
