@@ -20,7 +20,7 @@ SECTIONS
 		*(.gnu.linkonce.t.*)
 	} :text
 
-	.rodata :
+	.rodata ALIGN(0x1000) :
 	{
 		*(.rodata)
 		*(.rodata.*)

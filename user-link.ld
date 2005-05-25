@@ -13,7 +13,8 @@ SECTIONS
 		*(.text.*)
 		*(.gnu.linkonce.t.*)
 	}
-	.rodata :
+	/* Code and data on separate pages (svn r662) */
+	.rodata ALIGN(0x1000) :
 	{
 		*(.rodata)
 		*(.rodata.*)
