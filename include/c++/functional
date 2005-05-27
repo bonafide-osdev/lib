@@ -4,6 +4,56 @@
 namespace std {
 
 //
+// Unary predicates
+//
+
+template<class Arg, class Result> struct unary_function {
+	typedef Arg argument_type;
+	typedef Result result_type;
+};
+
+template<class Arg> struct identity : public unary_function<Arg, Arg> {
+	const Arg& operator()(const Arg& t) const { return t; }
+};
+
+template<class Arg, class Result>
+struct pointer_to_unary_function : public unary_function<Arg, Result> {
+	explicit pointer_to_unary_function(Result (*func)(Arg)) : f(func) { }
+	pointer_to_unary_function() : f(nullptr) { }
+	Result operator()(Arg a) const { return f(a); }
+	
+private:
+	Result (*f)(Arg);
+};
+
+template<class Arg, class Result>
+pointer_to_unary_function<Arg, Result> ptr_fun(Result (*f)(Arg)) {
+	return pointer_to_unary_function<Arg, Result>(f);
+}
+
+// f1(f2(a)) (the functions are copied, as the standard library's adaptors)
+template<class func1, class func2>
+struct unary_compose : unary_function<typename func2::argument_type,
+	typename func1::result_type>
+{
+	public:
+		unary_compose(const func1& fn1, const func2& fn2) : f1(fn1), f2(fn2) { }
+		typename func1::result_type operator()(typename func2::argument_type a) const
+		{
+			return f1(f2(a));
+		}
+		
+	private:
+		func1 f1;
+		func2 f2;
+};
+
+template<class func1, class func2>
+unary_compose<func1, func2> compose1(const func1 &f1, const func2& f2) {
+	return unary_compose<func1, func2>(f1, f2);
+}
+
+//
 // Binary predicates
 //
 
@@ -12,6 +62,55 @@ template<class Arg1, class Arg2, class Result> struct binary_function {
 	typedef Arg2 second_argument_type;
 	typedef Result result_type;
 };
+
+template<class Arg1, class Arg2, class Result>
+struct pointer_to_binary_function : public binary_function<Arg1, Arg2, Result> {
+	explicit pointer_to_binary_function(Result (*func)(Arg1, Arg2)) : f(func) { }
+	pointer_to_binary_function() : f(nullptr) { }
+	Result operator()(Arg1 a, Arg2 b) const { return f(a, b); }
+	
+private:
+	Result (*f)(Arg1, Arg2);
+};
+
+template<class Arg1, class Arg2, class Result>
+pointer_to_binary_function<Arg1, Arg2, Result> ptr_fun(Result (*f)(Arg1, Arg2))
+{
+	return pointer_to_binary_function<Arg1, Arg2, Result>(f);
+}
+
+template<class Arg1, class Arg2>
+struct project1st : public binary_function<Arg1, Arg2, Arg1> {
+	Arg1 operator()(const Arg1& x, const Arg2&) const { return x; }
+};
+
+template<class Arg1, class Arg2>
+struct project2nd : public binary_function<Arg1, Arg2, Arg2> {
+	Arg2 operator()(const Arg1&, const Arg2& y) const { return y; }
+};
+
+// f1(f2(a), f3(b)) (copies, as unary_compose)
+template<class func1, class func2, class func3>
+struct binary_compose : binary_function<typename func2::argument_type,
+	typename func3::argument_type, typename func1::result_type>
+{
+	public:
+		binary_compose(const func1& fn1, const func2& fn2, const func3& fn3) :
+			f1(fn1), f2(fn2), f3(fn3) { }
+		typename func1::result_type operator()
+			(typename func2::argument_type a, typename func3::argument_type b) const {
+				return f1(f2(a), f3(b));
+			}
+	private:
+		func1 f1;
+		func2 f2;
+		func3 f3;
+};
+
+template<class func1, class func2, class func3>
+binary_compose<func1, func2, func3> compose2(const func1 &f1, const func2 &f2, const func3 &f3) {
+	return binary_compose<func1, func2, func3>(f1, f2, f3);
+}
 
 template<class T> struct less : public binary_function<T, T, bool> {
 	bool operator()(const T& x, const T& y) const { return x < y; }

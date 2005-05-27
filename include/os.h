@@ -164,6 +164,34 @@ bool map_module(u32 index, void * address, size_t size);
 
 #ifdef __cplusplus
 };
+
+extern "C++"
+
+// A simple wrapper around virt_alloc/virt_free, for when memory must be
+// allocated at the start of a block and freed at the end of the block -
+// it's no auto_ptr.
+template<typename T> class block_ptr {
+	private:
+		// No reference counting, so a copy constructor is out
+		block_ptr(const block_ptr &b) = delete;
+		void operator=(const block_ptr &b) = delete;
+		
+		size_t size;
+		T * a;
+	public:
+		explicit block_ptr(size_t length) : size(length) {
+			a = (T *)virt_alloc(length);
+		}
+		
+		~block_ptr() { virt_free((void *)a, size); }
+		
+		bool valid() { return a != NULL; }
+		
+		T& operator*() const { return *a; }
+		T* operator->() const { return a; }
+		operator T*() const { return a; }
+};
+
 #endif
 
 
