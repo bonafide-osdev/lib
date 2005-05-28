@@ -21,11 +21,11 @@ size_t thread_count(void)
 	return result;
 }
 
-thread_num create_process(void * image, size_t size, size_t bss_size, pointer start, pointer esp) {
+thread_num create_process(section_t * sections, pointer start) {
 	thread_num result;
 
 	__asm__ volatile("int $0x36" : "=a"(result.pid), "=c"(result.tid) :
-		"a"(image), "c"(size), "d"(bss_size), "b"(start), "S"(esp) : "memory");
+		"a"(sections), "c"(start) : "memory");
 
 	return result;
 }

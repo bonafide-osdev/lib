@@ -12,6 +12,7 @@
 #define user_os_h
 
 #include "types.h"
+#include "section_t.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -36,11 +37,9 @@ void exit_thread_sys(void) __attribute__((noreturn));
 // How many threads in this process?
 size_t thread_count(void);
 
-// Create a new process.
-// The code and data are copied from image into 0x400000 (in the new process).
-// bss_size bytes after that are allocated as well.
-// A new thread is made to start at "start"
-thread_num create_process(void * image, size_t size, size_t bss_size, pointer start, pointer esp);
+// Create a new process, from the section_t given.
+// Also create a new thread with initial EIP start.
+thread_num create_process(section_t * sections, pointer start);
 
 // Create a new thread in the current process
 // If it fails it returns INVALID_TID
