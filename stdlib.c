@@ -462,6 +462,7 @@ void srand(unsigned int seed)
 
 void abort(void)
 {
+	exit_process();
 //	raise(SIGABRT);
 }
 
@@ -488,12 +489,14 @@ void exit(int status)
 		__stdlib_exithandler[i]();
 	}
 	__stdio_cleanup_handles();
+	exit_process();
 }
 
 void _Exit(int status)
 {
 	(void)status;
 	__stdio_cleanup_handles();
+	exit_process();
 }
 
 char *getenv(const char *name)

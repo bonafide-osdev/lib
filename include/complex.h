@@ -2,7 +2,7 @@
 #define _COMPLEX_H
 
 #define complex	_Complex
-#define _Complex_I	const float _Complex
+#define _Complex_I (__extension__ 1.0iF)
 
 #ifndef _Imaginary_I
 #define I	_Complex_I
@@ -74,13 +74,13 @@ double complex csqrt(double complex z);
 float complex csqrtf(float complex z);
 long double complex csqrtl(long double complex z);
 
-double complex carg(double complex z);
-float complex cargf(float complex z);
-long double complex cargl(long double complex z);
+double carg(double complex z);
+float cargf(float complex z);
+long double cargl(long double complex z);
 
-double complex cimag(double complex z);
-float complex cimagf(float complex z);
-long double complex cimagl(long double complex z);
+double cimag(double complex z);
+float cimagf(float complex z);
+long double cimagl(long double complex z);
 
 double complex conj(double complex z);
 float complex conjf(float complex z);
@@ -90,8 +90,8 @@ double complex cproj(double complex z);
 float complex cprojf(float complex z);
 long double complex cprojl(long double complex z);
 
-double complex creal(double complex z);
-float complex crealf(float complex z);
-long double complex creall(long double complex z);
+double creal(double complex z);
+float crealf(float complex z);
+long double creall(long double complex z);
 
 #endif	/*	_COMPLEX_H	*/

@@ -81,10 +81,10 @@ void free(void *ptr);
 void *malloc(size_t size);
 void *realloc(void *ptr, size_t size);
 
-void abort(void);
+void abort(void) __attribute__((noreturn));
 int atexit(void(*func)(void));
-void exit(int status);
-void _Exit(int status);
+void exit(int status) __attribute__((noreturn));
+void _Exit(int status) __attribute__((noreturn));
 
 char *getenv(const char *name);
 

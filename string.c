@@ -2,24 +2,25 @@
 #include "errno.h"
 #include "stdarg.h"
 
-/*void bcopy(char *src,char *dest,size_t len){
-	if(dest < src){
-		while(len--) *dest++ = *src++;
-	}else{
-		char *lasts = src + (len-1);
-		char *lastd = dest + (len-1);
-		while (len--) *(char *)lastd-- = *(char *)lasts--;
-	}
-} 
-*/
-void * memcpy(void *dest, const void *src, size_t size)
+// memcpy, memchr, strcpy, strncpy, memset and memsetw are from Linux's
+// include/asm-i386/string.h (svn r668): "NO Copyright (C) 1991, 1992 Linus
+// Torvalds, consider these trivial functions to be PD." Each asm that reads
+// memory says so ("memory": svn's memchr didn't).
+
+void * memcpy(void * to, const void * from, size_t n)
 {
-    size_t i;
-    
-    for (i = 0; i < size; i++)
-        ((u8 *)dest)[i] = ((u8 *)src)[i];
-        
-    return dest;
+int d0, d1, d2;
+__asm__ __volatile__(
+	"rep ; movsl\n\t"
+	"movl %4,%%ecx\n\t"
+	"andl $3,%%ecx\n\t"
+	"jz 1f\n\t"	/* pay 2 bytes for a chance to skip microcoded rep */
+	"rep ; movsb\n\t"
+	"1:"
+	: "=&c" (d0), "=&D" (d1), "=&S" (d2)
+	: "0" (n/4), "g" (n), "1" ((long) to), "2" ((long) from)
+	: "memory");
+return (to);
 }
 
 void * memmove(void *dest, const void *src, size_t size)
@@ -36,51 +37,57 @@ void * memmove(void *dest, const void *src, size_t size)
     return dest;
 }
 
-void *memchr(const void *s, int c, size_t size)
+void * memchr(const void * cs,int c,size_t count)
 {
-	size_t i;
-	for (i = 0; i < size; i++)
-	{
-		if (((const u8*)s)[i] == (u8)c)
-		{
-			return (void *)&((const u8*)s)[i];
-		}
-	}
+int d0;
+void * res;
+if (!count)
 	return NULL;
+__asm__ __volatile__(
+	"repne\n\t"
+	"scasb\n\t"
+	"je 1f\n\t"
+	"movl $1,%0\n"
+	"1:\tdecl %0"
+	:"=D" (res), "=&c" (d0) : "a" (c),"0" (cs),"1" (count) : "memory");
+return res;
 }
 
-char * strcpy(char *str1, const char *str2) {
-	int i;
-	
-	if (!str1 || !str2)
-	{
-		return str1;
-	}
-
-	for(i = 0;str2[i]!='\0';i++){
-		str1[i] = str2[i];
-	}
-	str1[i] = 0;
-	return str1;
+char * strcpy(char * dest,const char *src)
+{
+int d0, d1, d2;
+if (!dest || !src)
+	return dest;
+__asm__ __volatile__(
+	"1:\tlodsb\n\t"
+	"stosb\n\t"
+	"testb %%al,%%al\n\t"
+	"jne 1b"
+	: "=&S" (d0), "=&D" (d1), "=&a" (d2)
+	:"0" (src),"1" (dest) : "memory");
+return dest;
 }
 
-char * strncpy(char *str1, const char *str2, size_t count){
-	size_t i;
-
-	if (!str1 || !str2)
-	{
-		return str1;
-	}
-
-	// (as C's: at most count characters, the rest of them zeroed; nothing
-	// is written past count, so a source as long as count isn't terminated)
-	for(i = 0;i < count && str2[i] != '\0';i++){
-		str1[i] = str2[i];
-	}
-	for(;i < count;i++){
-		str1[i] = '\0';
-	}
-	return str1;
+// (as C's: at most count characters, the rest of them zeroed; nothing is
+// written past count, so a source as long as count isn't terminated)
+char * strncpy(char * dest,const char *src,size_t count)
+{
+int d0, d1, d2, d3;
+if (!dest || !src)
+	return dest;
+__asm__ __volatile__(
+	"1:\tdecl %2\n\t"
+	"js 2f\n\t"
+	"lodsb\n\t"
+	"stosb\n\t"
+	"testb %%al,%%al\n\t"
+	"jne 1b\n\t"
+	"rep\n\t"
+	"stosb\n"
+	"2:"
+	: "=&S" (d0), "=&D" (d1), "=&c" (d2), "=&a" (d3)
+	:"0" (src),"1" (dest),"2" (count) : "memory");
+return dest;
 }
 
 int memcmp(const void *s, const void *t, size_t count)
@@ -145,22 +152,30 @@ int strncmp(const char *cs, const char *ct, size_t count)
 	return 0;
 }
 
-void *memset(void *dest, int val, size_t size) {
-    size_t i;
-
-    for (i = 0; i < size; i++)
-        ((u8 *)dest)[i] = val;
-
-    return dest;
+static inline void * __memset(void * s, unsigned long c, size_t count)
+{
+int d0, d1;
+__asm__ __volatile__(
+	"rep ; stosl\n\t"
+	"testb $2,%b3\n\t"
+	"je 1f\n\t"
+	"stosw\n"
+	"1:\ttestb $1,%b3\n\t"
+	"je 2f\n\t"
+	"stosb\n"
+	"2:"
+	: "=&c" (d0), "=&D" (d1)
+	:"a" (c), "q" (count), "0" (count/4), "1" ((long) s)
+	:"memory");
+return (s);	
 }
 
-void *memsetw(void *dest, int val, size_t size) {
-    size_t i;
+void * memset(void * s, int c, size_t count) {
+	return __memset(s, 0x01010101UL*(unsigned char)c, count);
+}
 
-    for (i = 0; i < size; i++)
-        ((u16 *)dest)[i] = val;
-
-    return dest;
+void * memsetw(void *dest, int val, size_t size) {
+	return __memset(dest, 0x00010001UL*(u16)val, size * 2);
 }
 
 size_t strlen(const char *str){
