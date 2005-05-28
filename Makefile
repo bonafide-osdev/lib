@@ -35,7 +35,7 @@ install-dev-extras:
 	@cp -R include/. $(DESTDIR)/include/
 	@mkdir -p $(DESTDIR)/build/
 	@cp Makefile.user $(DESTDIR)/build/
-	@cp user-link.ld $(DESTDIR)/build/
+	@cp user-link.ld elf.ld $(DESTDIR)/build/
 
 install-dev: install-dev-extras
 

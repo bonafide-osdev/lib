@@ -1,15 +1,24 @@
 # The template user makefile
 
 # The startup code linked first (C++ programs too: it runs their
-# constructors), and the header the kernel reads (svn r657 split them: elf.ld
-# links programs for elfload without the header, though svn kept to this)
+# constructors). Programs are ELF, which devmgr starts through elfload, unless
+# they set BINARY_MODULE: then they're flat binaries with the header the
+# kernel reads, for the ones it starts itself (svn r677)
 ifndef START_FILE
-START_FILE=$(STAGING)/lib/startbin.o $(STAGING)/lib/start.o
+START_FILE=$(STAGING)/lib/start.o
+endif
+
+# The header the kernel reads, for programs it starts itself (BINARY_MODULE)
+ifndef START_BIN_FILE
+START_BIN_FILE=$(STAGING)/lib/startbin.o
 endif
 
 LDOPTS+=$(STAGING)/lib/libuser.a
 ALL_OBJS+=$(STAGING)/lib/libuser.a
 ALL_OBJS+=$(START_FILE)
+ifdef BINARY_MODULE
+ALL_OBJS+=$(START_BIN_FILE)
+endif
 CFLAGS+=-I$(STAGING)/include
 CXXFLAGS+=-I$(STAGING)/include/c++ -I$(STAGING)/include
 INSTALL_BINS+=$(MODULE_NAME).bin
@@ -24,4 +33,8 @@ LIBGCC := $(shell $(GCC) -print-libgcc-file-name)
 
 $(MODULE_NAME).bin: $(ALL_OBJS)
 	@echo Linking $(MODULE_NAME) process...
-	$(Q)$(LD) --oformat binary -o $(@) -T $(BUILD_HELPERS)/user-link.ld -Map $(@).map $(START_FILE) $(OBJECTS) $(LDOPTS) $(LIBGCC)
+ifdef BINARY_MODULE
+	$(Q)$(LD) --oformat binary -o $(@) -T $(BUILD_HELPERS)/user-link.ld -Map $(@).map $(START_BIN_FILE) $(START_FILE) $(OBJECTS) $(LDOPTS) $(LIBGCC)
+else
+	$(Q)$(LD) -o $(@) -T $(BUILD_HELPERS)/elf.ld -Map $(@).map $(START_FILE) $(OBJECTS) $(LDOPTS) $(LIBGCC)
+endif

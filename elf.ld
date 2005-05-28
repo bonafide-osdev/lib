@@ -1,3 +1,5 @@
+/* The link script for ELF programs, which elfload starts (svn r657, r677).
+   Kept like user-link.ld, for flat binaries the kernel starts. */
 ENTRY(start)
 
 PHDRS
@@ -5,9 +7,6 @@ PHDRS
 	headers PT_PHDR PHDRS ;
 	text PT_LOAD FILEHDR PHDRS ;
 	data PT_LOAD ;
-/*	This is included in cd_size - I'm not sure if it's safe not to
-	increase cd_size for a stack segment
-	stack PT_LOAD FLAGS (0x100006) ; */
 	bss PT_LOAD FLAGS (0x200006) ;
 }
 
@@ -17,43 +16,48 @@ SECTIONS
 	.text :
 	{
 		*(.text)
+		*(.text.*)
 		*(.gnu.linkonce.t.*)
 	} :text
 
+	/* Code and data on separate pages (svn r662) */
 	.rodata ALIGN(0x1000) :
 	{
 		*(.rodata)
 		*(.rodata.*)
 		*(.gnu.linkonce.r.*)
 	}
+	/* The data and bss, for phobos's garbage collector (svn r643) */
+	start_of_data = . ;
 	.data :	
 	{
-		 __CTOR_LIST__ = .; LONG((__CTOR_END__ - __CTOR_LIST__) / 4 - 2) *(.ctors) LONG(0) __CTOR_END__ = .;
-		__DTOR_LIST__ = .; LONG((__DTOR_END__ - __DTOR_LIST__) / 4 - 2) *(.dtors) LONG(0) __DTOR_END__ = .; 
+		/* C++ constructors and destructors: each list starts with its
+		   length and ends with 0. Modern gcc puts them in .init_array and
+		   .fini_array, older ones in .ctors and .dtors */
+		__CTOR_LIST__ = .; LONG((__CTOR_END__ - __CTOR_LIST__) / 4 - 2) *(.init_array*) *(.ctors*) LONG(0) __CTOR_END__ = .;
+		__DTOR_LIST__ = .; LONG((__DTOR_END__ - __DTOR_LIST__) / 4 - 2) *(.fini_array*) *(.dtors*) LONG(0) __DTOR_END__ = .;
 		*(.data)
-                *(.gnu.linkonce.d.*)
+		*(.data.*)
+		*(.gnu.linkonce.d.*)
 	} :data
-	edata = . ;
-	.jcr            : { KEEP (*(.jcr)) }
+	/* Before edata: start.s clears from it to the end of its page */
+	.jcr : { KEEP (*(.jcr)) }
 	.got :
 	{
 		*(.got.plt*)
 		*(.got*)
 	}
-	
-	/* Linker voodoo! We're creating a (hopefully) empty stack section & putting it in it's own phdr */
-/*	start_of_stack = . ;
-	.stack : {
-		stack = .;
-		. += 0x4000;
-	} :stack
-	end_of_stack = .; */
-	
+	edata = . ;
+	end_of_data = . ;
+
 	start_of_bss = . ;
 	.bss :
 	{
 		*(.bss)
+		*(.bss.*)
 		*(COMMON)
 	} :bss
+	end_of_bss = . ;
 	end = . ;
+	/DISCARD/ : { *(.eh_frame) *(.comment) *(.note*) }
 }
