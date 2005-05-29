@@ -5,10 +5,12 @@ segment .magic
 extern start
 extern edata
 extern end
+extern start_addr
 
 dd 'BFOS'
 dd 'APPL'
 dd 0 - 'BFOS' - 'APPL'
+dd start_addr
 dd edata
 dd end
 dd start

@@ -3,6 +3,7 @@ SECTIONS
 	/* Set here rather than on .magic, so the address holds whatever
 	   .magic holds */
 	. = 0x400000;
+	start_addr = . ;	/* in the header: where the program goes (svn r686) */
 	.magic :
 	{
 		*(.magic)
