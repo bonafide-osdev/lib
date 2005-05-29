@@ -2,8 +2,10 @@ SECTIONS
 {
 	/* Set here rather than on .magic, so the address holds whatever
 	   .magic holds */
-	. = 0x400000;
-	start_addr = . ;	/* in the header: where the program goes (svn r686) */
+	/* Where the program goes, in the header (svn r686); the usual ELF
+	   address since svn r687 */
+	. = 0x8048000;
+	start_addr = . ;
 	.magic :
 	{
 		*(.magic)
