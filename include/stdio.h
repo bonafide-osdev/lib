@@ -9,6 +9,7 @@
 #include "string.h"
 #include "stdlib.h"
 #include "ctype.h"
+#include "diag.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -50,7 +51,6 @@ int fprintf(FILE *stream, const char *format, ...);
 int fscanf(FILE *stream, const char *format, ...);
 
 //int printf(const char *format, ...);
-#include "diag.h"
 
 int scanf(const char *format, ...);
 int snprintf(char *s, size_t n, const char *format, ...);

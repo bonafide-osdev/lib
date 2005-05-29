@@ -1,15 +1,15 @@
 #ifndef _STDLIB_H
 #define _STDLIB_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 #include "types.h"
 #include "errno.h"
 #include "ctype.h"
 #include "stdio.h"
 #include "string.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 struct _div_t;
 struct _ldiv_t;

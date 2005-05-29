@@ -164,8 +164,6 @@ bool map_module(u32 index, void * address, size_t size);
 #ifdef __cplusplus
 };
 
-extern "C++"
-
 // A simple wrapper around virt_alloc/virt_free, for when memory must be
 // allocated at the start of a block and freed at the end of the block -
 // it's no auto_ptr.

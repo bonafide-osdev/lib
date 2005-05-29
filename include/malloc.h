@@ -28,11 +28,11 @@
 #ifndef MALLOC_270_H
 #define MALLOC_270_H
 
+#include <stddef.h>   /* for size_t */
+
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-#include <stddef.h>   /* for size_t */
 
 /*
   malloc(size_t n)

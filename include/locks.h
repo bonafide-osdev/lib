@@ -3,12 +3,12 @@
 #ifndef user_locks_h
 #define user_locks_h
 
+#include "types.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 	
-#include "types.h"
-
 // Declare it as lock foo = initial_lock
 typedef unsigned int lock;
 #define initial_lock 0
