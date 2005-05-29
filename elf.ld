@@ -12,7 +12,8 @@ PHDRS
 
 SECTIONS
 {
-	. = 0x400000 + SIZEOF_HEADERS;
+	/* The usual ELF address, as svn r688 got from ld's own script */
+	. = 0x08048000 + SIZEOF_HEADERS;
 	.text :
 	{
 		*(.text)

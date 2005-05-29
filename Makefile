@@ -1,4 +1,4 @@
-C_CODE = os.c string.c strdup.c malloc.c locks.c threads.c print.c auth.c vfs.c getchar.c dma.c stdio.c errno.c stdlib.c complex.c fenv.c time.c elfload.c unistd.c constructors.c
+C_CODE = os.c string.c strdup.c malloc.c locks.c threads.c print.c auth.c vfs.c getchar.c dma.c stdio.c errno.c stdlib.c complex.c fenv.c time.c elfload.c unistd.c cstart.c
 
 # start.o and startbin.o are not in libuser.a: programs, C and C++, link
 # them first (startbin.o has the header for programs the kernel starts)

@@ -1,23 +1,20 @@
 ; The startup code for every program, C or C++ (svn r572 merged libc++'s
-; startcpp.s into it)
-extern entry
-extern __stdio_startup
-extern __stdio_shutdown
-extern __fenv_startup
-extern exit_thread_sys
-extern _main
-extern _atexit
+; startcpp.s into it): sets up the stack, then cstart.c does the rest (svn
+; r688)
+extern __BFOS_start
 extern edata
 extern end
 extern tos_addr
 
 global tos
 global start
+global _start
 
 ; (the header the kernel and elfload read is in startbin.s, for programs the
 ; kernel starts; elfload reads the ELF header)
 segment .text
 
+_start:
 start:
 	; Reset enough of the BSS: the part in the same page as the data. The
 	; kernel clears the pages after it as they're first touched.
@@ -52,16 +49,7 @@ start:
 	and esp, 0xfffffff0
 	mov [tos_addr], esp
 
-	call __stdio_startup	; startup the libc
-	call __fenv_startup
-	call _main		; C++ constructors
-
-	call entry
-
-	call _atexit		; C++ destructors
-	call __stdio_shutdown	; shutdown the libc
-
-	call exit_thread_sys
+	call __BFOS_start	; starts libc and the program; never returns
 
 ; 4KB stack, used if the big one can't be allocated
 segment .bss
