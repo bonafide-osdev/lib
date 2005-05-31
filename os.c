@@ -68,6 +68,13 @@ void * virt_alloc(size_t size)	{
 	return result;
 }
 
+bool virt_reserve(void * ptr, size_t size) {
+	u32 result;
+
+	__asm__ volatile("int $0x4a" : "=a"(result) : "a"(ptr), "c"(size) : "memory");
+	return result;
+}
+
 void virt_free(void * p, size_t size) {
 	__asm__ volatile("int $0x39" : : "a"(p), "c"(size) : "memory");
 }

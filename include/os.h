@@ -65,6 +65,10 @@ void * virt_alloc(size_t size);
 // Free the memory you allocated
 void virt_free(void * p, size_t size);
 
+// Try to mark the given area as allocated. Returns true if it succeeded.
+// If it succeeds, you can read/write to that area normally.
+bool virt_reserve(void * ptr, size_t size);
+
 //
 // IPC
 //
