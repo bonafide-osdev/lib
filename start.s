@@ -7,8 +7,8 @@ extern end
 extern tos_addr
 
 global tos
-global start
-global _start
+global start:function
+global _start:function
 
 ; (the header the kernel and elfload read is in startbin.s, for programs the
 ; kernel starts; elfload reads the ELF header)

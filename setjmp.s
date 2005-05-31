@@ -1,6 +1,6 @@
 [bits 32]
-[global setjmp]
-[global longjmp]
+[global setjmp:function]
+[global longjmp:function]
 
 ; jmp_buf layout (ints): ebx, ecx, edx, esi, edi, ebp, eip, esp
 

@@ -30,7 +30,7 @@ segment .text
 
 ; void send_ipc(thread_num to, u32 code, void *data, size_t size,
 ;	void *shared_data, size_t shared_size)
-global send_ipc
+global send_ipc:function
 send_ipc:
 	push ebp
 	push ebx
@@ -47,7 +47,7 @@ send_ipc:
 ; void receive_ipc_basic(pid_t *pid, tid_t *tid, u32 *code, void *data,
 ;	size_t size, void *shared_data, size_t shared_size)
 ; *pid, *tid and *code say what to wait for, and get who sent it and its code
-global receive_ipc_basic
+global receive_ipc_basic:function
 receive_ipc_basic:
 	push ebp
 	push ebx

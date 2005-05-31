@@ -6,8 +6,8 @@ extern free
 
 segment .text
 
-global create_thread_helper
-global exit_thread_helper
+global create_thread_helper:function
+global exit_thread_helper:function
 extern exit_thread
 
 create_thread_helper:
