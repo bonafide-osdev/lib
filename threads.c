@@ -12,8 +12,8 @@ extern void create_thread_helper(void);
 // This is only temporary - we don't have
 // thread local storage or anything yet
 #define MAX_TASKS 100
-lock stacks_lock;
-void * thread_stacks[MAX_TASKS];
+static lock stacks_lock;
+static void * thread_stacks[MAX_TASKS];
 
 tid_t create_thread(thread_func func, size_t stack_size,
 	const char * format, ...)
@@ -93,4 +93,17 @@ tid_t create_thread(thread_func func, size_t stack_size,
 		release_lock(&stacks_lock);
 		return result;
 	}
+}
+
+// threads_helper.s: frees the thread's stack (from the lock-held list) on the
+// spare stack, then ends the thread
+extern void exit_thread_helper(lock * stack_lock, void ** stacks, void * spare_stack_top)
+	__attribute__((noreturn));
+
+// The stack a thread exits on, while its own is freed; stacks_lock is held
+// meanwhile (4KB: free() could use lots of memory)
+static u32 free_stack[1024];
+
+void exit_thread(void) {
+	exit_thread_helper(&stacks_lock, thread_stacks, free_stack + 1023);
 }
