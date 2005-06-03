@@ -21,11 +21,11 @@ size_t thread_count(void)
 	return result;
 }
 
-thread_num create_process(section_t * sections, pointer start) {
+thread_num create_process(section_t * sections, pointer start, unsigned int initial_eax) {
 	thread_num result;
 
 	__asm__ volatile("int $0x36" : "=a"(result.pid), "=c"(result.tid) :
-		"a"(sections), "c"(start) : "memory");
+		"a"(sections), "c"(start), "d"(initial_eax) : "memory");
 
 	return result;
 }

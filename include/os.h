@@ -38,8 +38,9 @@ void exit_thread_sys(void) __attribute__((noreturn));
 size_t thread_count(void);
 
 // Create a new process, from the section_t given.
-// Also create a new thread with initial EIP start.
-thread_num create_process(section_t * sections, pointer start);
+// Also create a new thread with initial EIP start and EAX initial_eax (for
+// passing it arguments).
+thread_num create_process(section_t * sections, pointer start, unsigned int initial_eax);
 
 // Create a new thread in the current process
 // If it fails it returns INVALID_TID
