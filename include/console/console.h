@@ -127,6 +127,8 @@ console *console_create(size_2d c_size, const char *c_name);
 bool set_default_console(console *d_console);
 console * get_default_console(void);	// made the first time it's needed; NULL if it can't be
 thread_num get_console(void) __attribute__((pure));	// the console process
+void grab_console(void);	// (they do nothing: svn r698)
+void release_console(void);
 
 void print(console *con, const char *string);	// cut to fit one message
 int getchar_console(console * c);	// waits for a key
