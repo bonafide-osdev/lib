@@ -337,7 +337,8 @@ FILE *freopen(const char *filename, const char *mode, FILE *stream)
 {
 	if (!stream)
 	{
-		return NULL;
+		// A new stream (svn r697)
+		return filename ? fopen(filename, mode) : NULL;
 	}
 	if (!filename)
 	{
