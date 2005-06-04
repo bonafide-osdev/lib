@@ -29,7 +29,11 @@ int __attribute__((weak)) main(int argc, char **argv)
 	return 0;
 }
 
-// libc's own start and end, when the program uses them
+// libc's own start and end, when the program uses them. libvfs and
+// libconsole make their streams libthing things for stdio (svn r696: svn
+// called those two always, which linked them into every program)
+weak_alias(__BFOS_stub, void __vfs_startup(void));
+weak_alias(__BFOS_stub, void __console_startup(void));
 weak_alias(__BFOS_stub, void __stdio_startup(void));
 weak_alias(__BFOS_stub, void __fenv_startup(void));
 weak_alias(__BFOS_stub, void __stdio_shutdown(void));
@@ -48,10 +52,21 @@ static void call_list(void (**list)(void))
 		(*list)();
 }
 
+// The end of the program: the destructors (stdlib's runs the atexit
+// handlers), then stdio's streams are flushed and closed. exit() calls it too
+void __BFOS_fini(void);
+void __BFOS_fini(void)
+{
+	call_list(&__DTOR_LIST__);
+	__stdio_shutdown();
+}
+
 void __BFOS_start(void)
 {
-	// Start libc, before the constructors since they may use it (svn's ran
-	// them first)
+	// Start libc (things before stdio, which opens its streams as them),
+	// before the constructors since they may use it (svn's ran them first)
+	__vfs_startup();
+	__console_startup();
 	__stdio_startup();
 	__fenv_startup();
 
@@ -61,8 +76,7 @@ void __BFOS_start(void)
 
 	// The last thread shuts the program down; others leave it running
 	if (thread_count() == 1) {
-		call_list(&__DTOR_LIST__);	// C++ destructors
-		__stdio_shutdown();
+		__BFOS_fini();
 		exit_process();
 	}
 	exit_thread_sys();

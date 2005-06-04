@@ -32,8 +32,6 @@ typedef struct
 struct _FILE;
 typedef struct _FILE FILE;
 
-extern int __ndesc;
-extern FILE *__desc;
 extern FILE *stdout;
 extern FILE *stdin;
 extern FILE *stderr;
@@ -76,7 +74,7 @@ int putchar(int c);
 int puts(const char *s);
 int ungetc(int c, FILE *stream);
 size_t fread(void *ptr, size_t size, size_t nmemb, FILE *stream);
-size_t fwrite(void *ptr, size_t size, size_t nmemb, FILE *stream);
+size_t fwrite(const void *ptr, size_t size, size_t nmemb, FILE *stream);
 int fgetpos(FILE *stream, fpos_t *pos);
 int fseek(FILE *stream, long int offset, int whence);
 int fsetpos(FILE *stream, const fpos_t *pos);
@@ -87,9 +85,7 @@ int feof(FILE *stream);
 int ferror(FILE *stream);
 void perror(const char *s);
 
-void __stdio_cleanup_handles(void);
-
-// Set up and tear down stdio's streams
+// Set up and tear down stdio's streams (the end flushes and closes them all)
 void __stdio_startup(void);
 void __stdio_shutdown(void);
 

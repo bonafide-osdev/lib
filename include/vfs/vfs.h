@@ -4,6 +4,7 @@
 // libvfs: asking the VFS for files (paths start with their mount point, :name:);
 // and the messages the VFS, its file systems and disk drivers send each other
 // (they were in uvfs.h)
+#include "thing/libthing.h"
 
 #include "types.h"
 #include "mimetype/mimetype.h"
@@ -102,5 +103,10 @@ vfs_object *vfs_open(const char *file, const mimetype_t mimetype, u8 mode);
 int vfs_read(vfs_object *vo, void *data, u64 data_offset, u64 data_length);
 u64 vfs_get_file_size(vfs_object *vo);	// (u64)-1 when it can't say
 void vfs_close(vfs_object *vo);	// frees vo's buffer (vo is the caller's to free)
+
+// A file as a libthing thing (svn r696), which stdio's fopen uses: closing the
+// thing closes and frees vo
+thing * vfs_to_thing(vfs_object* vo);
+vfs_object* thing_to_vfs(thing * t);	// NULL if t isn't one
 
 #endif

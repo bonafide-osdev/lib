@@ -31,6 +31,17 @@ struct _lldiv_t
 static _exithandler __stdlib_exithandler[_MAX_EXIT_HANDLERS];
 static unsigned char __stdlib_exithandlercount = 0;
 
+// Runs the atexit handlers, last first, as the program ends (a destructor, so
+// returning from main runs them too: svn r696)
+static void do_atexit(void) __attribute__((destructor));
+static void do_atexit(void) {
+	int i;
+	for (i = __stdlib_exithandlercount - 1; i > -1; i--)
+	{
+		__stdlib_exithandler[i]();
+	}
+}
+
 static unsigned char __stdlib_valid_float_char(char c)
 {
 	return (c == '-' || c == '+' || c == '.' || c == 'x' || c == 'X' || isdigit(c) || c == 'e' || c == 'E');
@@ -480,22 +491,19 @@ int atexit(_exithandler func)
  * fix these so that they actually end the process. Waiting for nick to supply functions to exit threads w/ status
  */
 
+// cstart.c: runs the destructors and shuts stdio down
+void __BFOS_fini(void);
+
 void exit(int status)
 {
 	(void)status; // nothing to hand it to yet
-	int i;
-	for (i = __stdlib_exithandlercount - 1; i > -1; i--)
-	{
-		__stdlib_exithandler[i]();
-	}
-	__stdio_cleanup_handles();
+	__BFOS_fini();	// destructors (and so atexit's handlers), then stdio
 	exit_process();
 }
 
 void _Exit(int status)
 {
-	(void)status;
-	__stdio_cleanup_handles();
+	(void)status;	// (no atexit handlers or flushing: svn's ran them)
 	exit_process();
 }
 

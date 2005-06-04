@@ -16,31 +16,46 @@
 #define __STDIO_LENGTH_LONGDOUBLE	0x80
 
 #include "stdio.h"
-#include "console.h"
-#include "diag.h"	// print
+#include "thing/libthing.h"
+#include "console/console.h"
+#include "vfs/vfs.h"
+#include "diag.h"
+#include "io.h"
+#include "locks.h"
 #include "os.h"
 
+// Streams are libthing things (svn r696): stdin, stdout and stderr are the
+// process's console (libconsole), and fopen's files come from the VFS
+// (libvfs). A stream whose thing can seek and knows its size is buffered: the
+// buffer holds the file's bytes from buffer_pos, and is written back if it
+// was changed. Others go straight to their thing.
 struct _FILE
 {
-	fpos_t pos;
+	thing *thing;
+	u8 mode;	// __FMODE_*
+	int buffermode;	// _IOFBF, _IOLBF (taken as full) or _IONBF
+
 	u8 *buffer;
-	u32 bufferptr;
-	u32 buffersize;
-	u32 bufferlen;
-	u8 buffermode;
-	u8 ownbuffer;	// whether setvbuf allocated buffer (so fclose frees it)
-	u8 mode;
+	u8 ownbuffer;	// whether setvbuf allocated buffer (so it's freed)
+	size_t buffersize;
+	fpos_t buffer_pos;	// where in the thing buffer starts
+	size_t bufferlen;	// how much of buffer is the thing's
+	u8 dirty;	// buffer was written to: fflush writes it back
+
+	fpos_t pos;	// the stream's position
 	u32 err;
 	u8 eof;
-	u8 push_back;
-};
+	int push_back;	// EOF, or ungetc's character
 
-FILE *__desc;
-int __ndesc = 3;
+	struct _FILE *prev, *next;	// the streams open, for the end
+};
 
 FILE *stdin;
 FILE *stdout;
 FILE *stderr;
+
+static FILE *open_streams;
+static lock streams_lock = initial_lock;
 
 static u8 __stdio_get_fmode(const char *mode)
 {
@@ -75,93 +90,134 @@ static u8 __stdio_get_fmode(const char *mode)
 	return ret;
 }
 
-// stdout and stderr go to the process's console, through print.c, each
-// call's text whole (so text from one printf isn't split up)
-extern console default_console;
-
-static int __stdio_console_write(const char *s)
+static inline bool is_buffered(FILE *stream)
 {
-	// print sends one message, so longer text goes in pieces (on the heap:
-	// stacks are small)
-	const size_t most = CONSOLE_MESSAGE_MAX - sizeof(console_print_t) - 1;
-	size_t length = strlen(s);
-	size_t done = 0;
-	char *piece;
+	return stream->buffermode != _IONBF && stream->buffer != NULL;
+}
 
-	if (default_console.id == NO_CONSOLE && !set_default_console(NULL))
+// Writes a changed buffer back to the thing
+static int flush_buffer(FILE *stream)
+{
+	if (!is_buffered(stream) || !stream->dirty)
 	{
-		errno = EUNSUPP;
-		return EOF;	// no console
+		return 0;
 	}
-	if (length <= most)
+	if (!thing_seek(stream->thing, stream->buffer_pos) ||
+		thing_write(stream->thing, stream->buffer, stream->bufferlen) < stream->bufferlen)
 	{
-		print(&default_console, s);
-		return (int)length;
-	}
-
-	piece = (char *)malloc(most + 1);
-	if (!piece)
-	{
+		stream->err = 1;
 		return EOF;
 	}
-	while (done < length)
-	{
-		size_t n = length - done;
-		if (n > most)
-		{
-			n = most;
-		}
-		memcpy(piece, s + done, n);
-		piece[n] = '\0';
-		print(&default_console, piece);
-		done += n;
-	}
-	free(piece);
-	return (int)length;
+	stream->dirty = 0;
+	return 0;
 }
 
-static int __stdio_is_console(FILE *stream)
+// Reads the thing's bytes from the stream's position into the buffer
+// (flushed first)
+static void fill_buffer(FILE *stream)
 {
-	return stream != NULL && (stream == stdout || stream == stderr);
-}
-
-// stdin reads keys from the keyboard driver
-static thread_num __stdio_keyb = { INVALID_PID, INVALID_TID };
-
-static int __stdio_read_key(void)
-{
-	char c;
-
-	while (__stdio_keyb.pid == INVALID_PID)
+	stream->buffer_pos = stream->pos;
+	stream->bufferlen = 0;
+	if (thing_seek(stream->thing, stream->pos))
 	{
-		__stdio_keyb = find_ipc_name("keyb");
-		if (__stdio_keyb.pid == INVALID_PID)
+		stream->bufferlen = thing_read(stream->thing, stream->buffer, stream->buffersize);
+		if (stream->bufferlen > stream->buffersize)
 		{
-			yield();
+			stream->bufferlen = 0;	// (a read that failed)
 		}
 	}
-	send_ipc(__stdio_keyb, 0, NULL, 0, NULL, 0);
-	receive_ipc_from(__stdio_keyb, NULL, &c, 1, NULL, 0);
-	return (unsigned char)c;
+}
+
+static void free_buffer(FILE *stream)
+{
+	if (stream->ownbuffer)
+	{
+		free(stream->buffer);
+	}
+	stream->buffer = NULL;
+	stream->ownbuffer = 0;
+	stream->buffersize = 0;
+	stream->bufferlen = 0;
+	stream->dirty = 0;
+	stream->buffermode = _IONBF;
+}
+
+// Sets stream up for t, which it then owns, and adds it to the streams open
+static FILE *open_thing(FILE *stream, thing *t, const char *mode)
+{
+	if (!stream || !t)
+	{
+		if (t)
+		{
+			thing_close(t);
+		}
+		return NULL;
+	}
+
+	memset(stream, 0, sizeof(*stream));
+	stream->thing = t;
+	stream->mode = __stdio_get_fmode(mode);
+	stream->buffermode = _IONBF;
+	stream->push_back = EOF;
+
+	// Now try to buffer it: things that can't be stay unbuffered
+	setvbuf(stream, NULL, _IOFBF, BUFSIZ);
+
+	grab_lock(&streams_lock);
+	stream->next = open_streams;
+	if (open_streams)
+	{
+		open_streams->prev = stream;
+	}
+	open_streams = stream;
+	release_lock(&streams_lock);
+	return stream;
+}
+
+// Flushes and closes stream's thing, and takes it off the streams open; the
+// FILE itself stays
+static int close_stream(FILE *stream)
+{
+	int result = fflush(stream);
+
+	grab_lock(&streams_lock);
+	if (stream->prev)
+	{
+		stream->prev->next = stream->next;
+	}
+	else
+	{
+		open_streams = stream->next;
+	}
+	if (stream->next)
+	{
+		stream->next->prev = stream->prev;
+	}
+	release_lock(&streams_lock);
+
+	free_buffer(stream);
+	thing_close(stream->thing);
+	stream->thing = NULL;
+	return result;
 }
 
 void __stdio_startup(void)
 {
-	int i;
-	__desc = (FILE*)malloc(sizeof(FILE) * FOPEN_MAX);
-	memset(__desc, 0, sizeof(FILE) * FOPEN_MAX);	// no eof, error or buffer yet
-	for (i = 0; i < FOPEN_MAX; i++)
-	{
-		__desc[i].buffermode = 0;
-	}
-	stdin = &__desc[0];
-	stdout = &__desc[1];
-	stderr = &__desc[2];
+	thing *t = console_to_thing(NULL);
+
+	// Three things, so closing one stream leaves the others working
+	stdin = open_thing((FILE *)malloc(sizeof(FILE)), t, "r");
+	stdout = open_thing((FILE *)malloc(sizeof(FILE)), t ? thing_duplicate(t) : NULL, "w");
+	stderr = open_thing((FILE *)malloc(sizeof(FILE)), t ? thing_duplicate(t) : NULL, "w");
 }
 
 void __stdio_shutdown(void)
 {
-	free(__desc);
+	while (open_streams)
+	{
+		fclose(open_streams);
+	}
+	stdin = stdout = stderr = NULL;
 }
 
 int remove(const char *filename)
@@ -220,69 +276,82 @@ int fclose(FILE *stream)
 	{
 		return EOF;
 	}
-	if (stream->ownbuffer)
-	{
-		free(stream->buffer);
-	}
-	stream->buffer = NULL;
-	stream->ownbuffer = 0;
-	stream->buffersize = 0;
-	stream->buffermode = 0;
-	stream->bufferptr = 0;
-	stream->bufferlen = 0;
-	stream->pos = 0;
-	return 0;
+	int result = close_stream(stream);
+	free(stream);
+	return result;
 }
 
 int fflush(FILE *stream)
 {
-	if (stream && stream->buffer)
+	if (!stream)
 	{
-		if (fwrite(stream->buffer, 1, stream->bufferlen, stream) < stream->bufferlen)
+		// All of them
+		int result = 0;
+		grab_lock(&streams_lock);
+		for (FILE *s = open_streams; s; s = s->next)
 		{
-			stream->err = 1;
-			return EOF;
+			if (flush_buffer(s) == EOF)
+			{
+				result = EOF;
+			}
 		}
+		release_lock(&streams_lock);
+		return result;
 	}
-	return 0;
+	stream->push_back = EOF;
+	return flush_buffer(stream);
+}
+
+// Opens filename from the VFS into stream
+static FILE *open_file(FILE *stream, const char *filename, const char *mode)
+{
+	// (3: read and write, as crash opens files; the VFS can't make files yet)
+	vfs_object *vo = vfs_open(filename, (mimetype_t){0, 0}, 3);
+	thing *t = vfs_to_thing(vo);
+
+	if (vo && !t)
+	{
+		vfs_close(vo);
+		free(vo);
+	}
+	return open_thing(stream, t, mode);
 }
 
 FILE *fopen(const char *filename, const char *mode)
 {
-	(void)filename;	// not opened yet: the stream is only a buffer
-	(void)mode;
-	if (__ndesc >= FOPEN_MAX)
+	FILE *stream = (FILE *)malloc(sizeof(FILE));
+	if (!stream)
 	{
 		return NULL;
 	}
-	FILE *stream = &__desc[__ndesc++];
-	stream->pos = 0;
-	stream->ownbuffer = 0;
-	setvbuf(stream, NULL, _IOFBF, BUFSIZ);
-	stream->bufferptr = 0;
-	stream->buffersize = BUFSIZ;
-	stream->bufferlen = 0;
-	stream->err = 0;
-	stream->eof = 0;
-	stream->mode = __stdio_get_fmode(mode);
-	// TODO: do work of creating file if necessary, positioning pos according to mode, etc
-	errno = EUNSUPP;
-	return NULL;
-	//return stream;
+
+	FILE *result = open_file(stream, filename, mode);
+	if (!result)
+	{
+		free(stream);
+	}
+	return result;
 }
 
 FILE *freopen(const char *filename, const char *mode, FILE *stream)
 {
+	if (!stream)
+	{
+		return NULL;
+	}
 	if (!filename)
 	{
 		stream->mode = __stdio_get_fmode(mode);
+		return stream;
 	}
-	else
+
+	close_stream(stream);
+	FILE *result = open_file(stream, filename, mode);
+	if (!result)
 	{
-		fclose(stream);
-		stream = fopen(filename, mode);
+		free(stream);
 	}
-	return stream;
+	return result;
 }
 
 int setvbuf(FILE *stream, char *buf, int mode, size_t size)
@@ -291,22 +360,35 @@ int setvbuf(FILE *stream, char *buf, int mode, size_t size)
 	{
 		return 1;
 	}
-	if (stream->ownbuffer)
+	if (flush_buffer(stream) == EOF)
 	{
-		free(stream->buffer);
+		return 1;
 	}
-	if (buf)
+	if (mode == _IONBF)
 	{
-		stream->buffer = (u8 *)buf;
-		stream->ownbuffer = 0;
+		free_buffer(stream);
+		return 0;
 	}
-	else
+	if (size == 0 || !thing_buffered(stream->thing) || thing_size(stream->thing) == (size_t)-1)
 	{
-		stream->buffer = (u8*)malloc(sizeof(u8) * size);
-		stream->ownbuffer = 1;
+		return 1;	// (it stays as it was)
 	}
+
+	u8 *buffer = (u8 *)buf;
+	if (!buffer)
+	{
+		buffer = (u8 *)malloc(size);
+		if (!buffer)
+		{
+			return 1;
+		}
+	}
+	free_buffer(stream);
+	stream->buffer = buffer;
+	stream->ownbuffer = buf == NULL;
 	stream->buffersize = size;
 	stream->buffermode = mode;
+	stream->buffer_pos = stream->pos;
 	return 0;
 }
 
@@ -340,17 +422,15 @@ int fscanf(FILE *stream, const char *format, ...)
 	return EOF;
 }
 
-#if 0	// (svn r370: printf is diag.h's, which prints to the console)
 int printf(const char *format, ...)
 {
 	int result = 0;
-	//va_list ap;
-	//va_start(ap, format);
-	//result = vfprintf(stdout, format, ap);
-	//va_end(ap);
+	va_list ap;
+	va_start(ap, format);
+	result = vfprintf(stdout, format, ap);
+	va_end(ap);
 	return result;
 }
-#endif
 
 int scanf(const char *format, ...)
 {
@@ -981,101 +1061,169 @@ int vsscanf(const char *s, const char *format, va_list arg)
 
 int fgetc(FILE *stream)
 {
-	if (!stream || stream->eof)
+	unsigned char c;
+
+	if (!stream)
 	{
 		return EOF;
 	}
-	if (stream == stdin)
+	if (stream->push_back != EOF)
 	{
-		return __stdio_read_key();
+		c = (unsigned char)stream->push_back;
+		stream->push_back = EOF;
+		stream->pos++;
+		return c;
 	}
-	// There is nothing to read from yet (fread reads through here)
-	errno = EUNSUPP;
-	return EOF;
+	if (stream->eof)
+	{
+		return EOF;
+	}
+	if (!(stream->mode & __FMODE_R))
+	{
+		stream->err = 1;
+		return EOF;
+	}
+
+	if (!is_buffered(stream))
+	{
+		if (thing_read(stream->thing, &c, 1) == 1)
+		{
+			stream->pos++;
+			return c;
+		}
+		stream->eof = 1;
+		return EOF;
+	}
+
+	if (stream->pos < stream->buffer_pos ||
+		stream->pos - stream->buffer_pos >= stream->bufferlen)
+	{
+		// Not in the buffer: read in the part of the file it's in
+		if (flush_buffer(stream) == EOF)
+		{
+			return EOF;
+		}
+		fill_buffer(stream);
+		if (stream->bufferlen == 0)
+		{
+			stream->eof = 1;
+			return EOF;
+		}
+	}
+	return stream->buffer[stream->pos++ - stream->buffer_pos];
 }
 
 char *fgets(char *s, int n, FILE *stream)
 {
 	int i = 0;
-	while (1)
+	int c;
+
+	if (n <= 0)
 	{
-		if (i > n -1)
-		{
-			s[i] = '\0';
-			break;
-		}
-		s[i] = fgetc(stream);
-		if (s[i] == '\n' || s[i] == '\r' || s[i] == '\f' || s[i] == EOF)
-		{
-			if (i == 0 && s[i] == EOF)
-			{
-				s = NULL;
-				break;
-			}
-			s[i] = '\0';
-			break;
-		}
-		i++;
+		return NULL;
 	}
+	while (i < n - 1)
+	{
+		c = fgetc(stream);
+		if (c == EOF)
+		{
+			if (i == 0)
+			{
+				return NULL;
+			}
+			break;
+		}
+		if (c == '\n' || c == '\r' || c == '\f')
+		{
+			break;
+		}
+		s[i++] = (char)c;
+	}
+	s[i] = '\0';
 	return s;
 }
 
 int fputc(int c, FILE *stream)
 {
-	if (__stdio_is_console(stream))
+	unsigned char ch = (unsigned char)c;
+
+	if (!stream)
 	{
-		char s[2] = { (char)c, '\0' };
-		return __stdio_console_write(s) == EOF ? EOF : (unsigned char)c;
+		return EOF;
 	}
-	// There is nothing to write to yet (fwrite writes through here)
-	errno = EUNSUPP;
-	return EOF;
+	if (!(stream->mode & __FMODE_W))
+	{
+		stream->err = 1;
+		return EOF;
+	}
+
+	if (!is_buffered(stream))
+	{
+		if (thing_write(stream->thing, &ch, 1) == 1)
+		{
+			stream->pos++;
+			return ch;
+		}
+		stream->err = 1;
+		return EOF;
+	}
+
+	if (stream->pos < stream->buffer_pos ||
+		stream->pos - stream->buffer_pos >= stream->buffersize ||
+		stream->pos - stream->buffer_pos > stream->bufferlen)
+	{
+		// Not in (or just after) the buffer: read in the part it's in, so
+		// writing it back keeps what's around it
+		if (flush_buffer(stream) == EOF)
+		{
+			return EOF;
+		}
+		fill_buffer(stream);
+	}
+	size_t at = (size_t)(stream->pos - stream->buffer_pos);
+	stream->buffer[at] = ch;
+	if (at + 1 > stream->bufferlen)
+	{
+		stream->bufferlen = at + 1;
+	}
+	stream->dirty = 1;
+	stream->pos++;
+	return ch;
 }
 
 int fputs(const char *s, FILE *stream)
 {
-	char c;
-	int i = 0;
-	if (__stdio_is_console(stream))
+	size_t len = strlen(s);
+	if (fwrite(s, 1, len, stream) < len)
 	{
-		return __stdio_console_write(s);
+		return EOF;
 	}
-	while (s[i] != '\0')
-	{
-		c = s[i];
-		if (fputc(c, stream) == EOF)
-		{
-			return EOF;
-		}
-		i++;
-	}
-	return i;
+	return (int)len;
 }
 
 int getc(FILE *stream)
 {
 	return fgetc(stream);
 }
-/* disabled till all the file interface is ready
+
 int getchar(void)
 {
 	return fgetc(stdin);
 }
-*/
+
 char *gets(char *s)
 {
 	int i = 0;
-	char c;
+	int c;
 	while (1)
 	{
 		c = fgetc(stdin);
-		s[i] = c;
 		if (c == EOF || c == '\n' || c == '\r' || c == '\f')
 		{
 			s[i] = '\0';
 			break;
 		}
-		i++;
+		s[i++] = (char)c;
 	}
 	return s;
 }
@@ -1102,11 +1250,12 @@ int puts(const char *s)
 
 int ungetc(int c, FILE *stream)
 {
-	if (c == EOF)
+	if (c == EOF || !stream || stream->push_back != EOF)
 	{
 		return EOF;
 	}
 	stream->push_back = (unsigned char)c;
+	stream->pos--;
 	stream->eof = 0;
 	return (unsigned char)c;
 }
@@ -1115,9 +1264,8 @@ size_t fread(void *ptr, size_t size, size_t nmemb, FILE *stream)
 {
 	unsigned char *p = (unsigned char*)ptr;
 	int c;
-	size_t i = 0;
-	size_t j = 0;
-	size_t k = 0;
+	size_t i, j;
+
 	for (i = 0; i < nmemb; i++)
 	{
 		for (j = 0; j < size; j++)
@@ -1125,30 +1273,52 @@ size_t fread(void *ptr, size_t size, size_t nmemb, FILE *stream)
 			c = fgetc(stream);
 			if (c == EOF)
 			{
-				return i;	// only whole items count
+				return i;
 			}
-			p[k] = (unsigned char)c;
-			k++;
+			*p++ = (unsigned char)c;
 		}
 	}
 	return i;
 }
 
-size_t fwrite(void *ptr, size_t size, size_t nmemb, FILE *stream)
+size_t fwrite(const void *ptr, size_t size, size_t nmemb, FILE *stream)
 {
-	unsigned char *p = (unsigned char*)ptr;
-	size_t i = 0;
-	size_t j = 0;
-	size_t k = 0;
+	const unsigned char *p = (const unsigned char*)ptr;
+	size_t i, j;
+
+	if (!stream || size == 0 || nmemb == 0)
+	{
+		return 0;
+	}
+	if (!is_buffered(stream))
+	{
+		// In one go: a printf to the console is one message
+		if (!(stream->mode & __FMODE_W))
+		{
+			stream->err = 1;
+			return 0;
+		}
+		size_t written = thing_write(stream->thing, ptr, size * nmemb);
+		if (written > size * nmemb)
+		{
+			written = 0;	// (a write that failed)
+		}
+		if (written < size * nmemb)
+		{
+			stream->err = 1;
+		}
+		stream->pos += written;
+		return written / size;
+	}
+
 	for (i = 0; i < nmemb; i++)
 	{
 		for (j = 0; j < size; j++)
 		{
-			if (fputc((unsigned char)p[k], stream) == EOF)
+			if (fputc(*p++, stream) == EOF)
 			{
-				return i;	// only whole items count
+				return i;
 			}
-			k++;
 		}
 	}
 	return i;
@@ -1167,38 +1337,60 @@ int fgetpos(FILE *stream, fpos_t *pos)
 
 int fseek(FILE *stream, long int offset, int whence)
 {
-	if (whence == SEEK_CUR)
-	{
-		stream->pos += offset;
-	}
-	else if (whence == SEEK_END)
-	{
-		// get the file length from the vfs
-		// stream->pos = vfs_get_file_length(...)
-		//stream->pos += offset;
-		errno = EUNSUPP;
-		return 1;
-	}
-	else if (whence == SEEK_SET)
-	{
-		stream->pos = offset;
-	}
-	stream->eof = 0;
-	stream->bufferptr = 16;
-	return 0;
-}
+	s64 base;
 
-int fsetpos(FILE *stream, const fpos_t *pos)
-{
 	if (!stream)
 	{
 		errno = EBADF;
 		return 1;
 	}
-	stream->pos = *pos;
+	if (whence == SEEK_SET)
+	{
+		base = 0;
+	}
+	else if (whence == SEEK_CUR)
+	{
+		base = (s64)stream->pos;
+	}
+	else if (whence == SEEK_END)
+	{
+		size_t size = thing_size(stream->thing);
+		if (size == (size_t)-1)
+		{
+			errno = EUNSUPP;
+			return 1;
+		}
+		base = (s64)size;	// (svn added whence rather than offset)
+	}
+	else
+	{
+		errno = EINVAL;
+		return 1;
+	}
+	if (base + offset < 0)
+	{
+		errno = EINVAL;
+		return 1;
+	}
+
+	if (fflush(stream) == EOF)
+	{
+		return 1;
+	}
+	// Buffered streams seek as they next read or write; others now
+	if (!is_buffered(stream) && !thing_seek(stream->thing, (off_t)(base + offset)))
+	{
+		errno = EUNSUPP;
+		return 1;
+	}
+	stream->pos = (fpos_t)(base + offset);
 	stream->eof = 0;
-	stream->bufferptr = 16;
 	return 0;
+}
+
+int fsetpos(FILE *stream, const fpos_t *pos)
+{
+	return fseek(stream, (long int)*pos, SEEK_SET);
 }
 
 long int ftell(FILE *stream)
@@ -1214,6 +1406,10 @@ long int ftell(FILE *stream)
 void rewind(FILE *stream)
 {
 	fseek(stream, 0L, SEEK_SET);
+	if (stream)
+	{
+		stream->err = 0;
+	}
 }
 
 void clearerr(FILE *stream)
@@ -1234,18 +1430,34 @@ int ferror(FILE *stream)
 
 void perror(const char *s)
 {
-	fprintf(stderr, "%s: %s", s, strerror(errno));
+	fprintf(stderr, "%s: %s\n", s, strerror(errno));
 }
 
-void __stdio_cleanup_handles(void)
-{
-	int i;
-	for (i = 0; i < FOPEN_MAX; i++)
-	{
-		if (__desc[i].buffermode)	// buffermode == 0 only if the handle is open
-		{
-			fflush(&__desc[i]);
-			fclose(&__desc[i]);
-		}
+// The port is claimed on first use: most modules never print here (svn r696
+// moved these from print.c, which went to libconsole)
+int e9_print(const char *string){
+	static bool grabbed = false;
+	if(!grabbed){
+		grab_ioports(0xe9, 1);
+		grabbed = true;
 	}
+	while(*string) {
+		outportb(0xe9,*string);
+		string++;
+	}
+	return 0;
+}
+
+/* Only for debugging purpose */
+void printf_bochs (const char *format, ...) {
+
+	char *buf = malloc(1024);
+	if (buf == NULL) return;
+
+	va_list args;
+	va_start(args, format);
+	vsnprintf(buf, 1024, format , args);
+	e9_print(buf);
+	va_end(args);
+	free(buf);
 }

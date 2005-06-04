@@ -1,6 +1,7 @@
 // console controls
 
 #include "types.h"
+#include "thing/libthing.h"
 
 #ifndef user_console_h
 #define user_console_h
@@ -122,8 +123,18 @@ typedef struct console_cursor_move_s { // tells console where to place the curso
 
 // new vconsoles (the good and advanced ver) functions
 console *console_create(size_2d c_size, const char *c_name);
-// sets the console print and printf use (NULL: make a new one)
+// sets the console print and stdio use (NULL: make a new one)
 bool set_default_console(console *d_console);
+console * get_default_console(void);	// made the first time it's needed; NULL if it can't be
+thread_num get_console(void) __attribute__((pure));	// the console process
+
+void print(console *con, const char *string);	// cut to fit one message
+int getchar_console(console * c);	// waits for a key
+
+// The console as a libthing thing (svn r696), which stdio's stdin, stdout and
+// stderr are: c can be NULL here, to use the default console.
+thing * console_to_thing(console * c);
+console * thing_to_console(thing * t);
 
 #ifdef __cplusplus
 };

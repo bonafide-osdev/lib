@@ -13,8 +13,12 @@ ifndef START_BIN_FILE
 START_BIN_FILE=$(STAGING)/lib/startbin.o
 endif
 
-LDOPTS+=$(STAGING)/lib/libuser.a
-ALL_OBJS+=$(STAGING)/lib/libuser.a
+# libc: libuser.a with libconsole, libvfs and libthing, which stdio's streams
+# are made of (svn r696 built them into its libc). They need each other, so
+# they're linked as a group
+LIBC = $(STAGING)/lib/libuser.a $(STAGING)/lib/libconsole.a $(STAGING)/lib/libvfs.a $(STAGING)/lib/libthing.a
+LDOPTS+=--start-group $(LIBC) --end-group
+ALL_OBJS+=$(LIBC)
 ALL_OBJS+=$(START_FILE)
 ifdef BINARY_MODULE
 ALL_OBJS+=$(START_BIN_FILE)
