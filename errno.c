@@ -80,7 +80,10 @@ const char *__errstr[ENUMERRS] = {
 	"Connection timed out",
 	"Text file busy",
 	"Cross-device link",
-	"Unknown Error"
+	"Unknown Error",
+	// end of standard errors
+	"No such mountpoint",
+	"Invalid path form"
 };
 
 int __errno = 0;
