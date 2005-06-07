@@ -13,6 +13,7 @@
 
 struct shared_page {
 	time_t time;
+	time_t boot_time;
 
 	thread_num current_thread;
 	size_t mem_total;
