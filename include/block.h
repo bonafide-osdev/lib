@@ -16,7 +16,19 @@ struct block_request{
 	char						*buffer;		/* Where we are going to store data */
 };
 
+#include "os.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
 
+// Wrapper for IPC functions that ask the selected device to read or write
+// (true if it did: svn r719 moved them here from diskio.h)
+bool disk_read(char *buffer, thread_num device_handler, u32 did, unsigned long long sector, u32 numsects);
+bool disk_write(char *buffer, thread_num device_handler, u32 did, unsigned long long sector, u32 numsects);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
