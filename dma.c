@@ -119,6 +119,10 @@ void destroy_dma_area(dma_area a) {
 	
 	do {
 		code = simple_dma_operation(a, DMA_CLIENT_RELEASE_REGION, "destroy");
-		if (code == DMA_SERVER_WAIT) yield();
+		if (code == DMA_SERVER_WAIT)
+		{
+			dprintf("DMA server said to wait. Can't destroy yet\n");
+			yield();
+		}
 	} while (code == DMA_SERVER_WAIT);
 }
