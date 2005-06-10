@@ -60,7 +60,8 @@ tid_t create_thread(thread_func func, size_t stack_size,
 			default:
 				free(stack);
 				va_end(args);
-				warning("Unknown format %c\n", *format);
+				// (libc reports through printf_bochs: svn r731 commented it out)
+				printf_bochs("Unknown format %c\n", *format);
 				return INVALID_TID;
 		}
 

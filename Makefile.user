@@ -13,10 +13,11 @@ ifndef START_BIN_FILE
 START_BIN_FILE=$(STAGING)/lib/startbin.o
 endif
 
-# libc: libuser.a with libconsole, libvfs and libthing, which stdio's streams
+# libc: libuser.a and libcfileio (stdio's streams, svn r731) with libconsole,
+# libvfs and libthing, which the streams
 # are made of (svn r696 built them into its libc). They need each other, so
 # they're linked as a group
-LIBC = $(STAGING)/lib/libuser.a $(STAGING)/lib/libconsole.a $(STAGING)/lib/libvfs.a $(STAGING)/lib/libthing.a
+LIBC = $(STAGING)/lib/libcfileio.a $(STAGING)/lib/libuser.a $(STAGING)/lib/libconsole.a $(STAGING)/lib/libvfs.a $(STAGING)/lib/libthing.a
 LDOPTS+=--start-group $(LIBC) --end-group
 ALL_OBJS+=$(LIBC)
 ALL_OBJS+=$(START_FILE)
