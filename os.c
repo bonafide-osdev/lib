@@ -239,24 +239,17 @@ int virt_copy(pointer src, pointer dest, size_t len)
 // mapped has an empty name and size 0.
 bool get_module_name(u32 index, char * name, size_t name_length, size_t * module_size)
 {
-	syscall_ipc_name iname;
-	size_t i;
 	u32 result;
 	u32 size;
 	
-	__asm__ volatile("int $0x48" : "=a"(iname.regs.n1), "=b"(iname.regs.n2),
-		"=c"(iname.regs.n3), "=d"(iname.regs.n4), "=S"(result),
-		"=D"(size) : "a"(index) : "memory");
+	// (the kernel copies the name in, as long as it is, svn r735; a NULL or
+	// empty name only asks for the size)
+	if (!name) name_length = 0;
+	__asm__ volatile("int $0x48" : "=S"(result), "=D"(size) :
+		"a"(index), "c"(name), "d"(name_length) : "memory");
 		
 	if (result && module_size)
 		*module_size = size;
-	if (result && name && name_length > 0) {
-		for (i = 0; i < 16 && i < name_length; i++)
-			name[i] = iname.name[i];
-			
-		if (i == name_length) i--;
-		name[i] = 0;
-	}
 	
 	return result != 0;
 }
