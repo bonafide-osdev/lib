@@ -77,7 +77,7 @@ bool start_dma(dma_area a, u8 channel, u8 mode, size_t size)
 // This helps with pause, resume, stop, is_finished and destroy
 static u32 simple_dma_operation(dma_area a, u32 code, const char * error) {
 	if (a.buffer == NULL) {
-		warning("DMA client: Tried to %s invalid DMA area\n", error);
+		printf_bochs("DMA client: Tried to %s invalid DMA area\n", error);
 		return DMA_SERVER_BAD;
 	}
 	
@@ -121,7 +121,7 @@ void destroy_dma_area(dma_area a) {
 		code = simple_dma_operation(a, DMA_CLIENT_RELEASE_REGION, "destroy");
 		if (code == DMA_SERVER_WAIT)
 		{
-			dprintf("DMA server said to wait. Can't destroy yet\n");
+			printf_bochs("DMA server said to wait. Can't destroy yet\n");
 			yield();
 		}
 	} while (code == DMA_SERVER_WAIT);

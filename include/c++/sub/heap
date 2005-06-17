@@ -129,40 +129,44 @@ template<typename iter, typename ord, typename T, typename diff>
 void __heapify(iter first, diff size, ord order, diff pos)
 {
 	typedef typename iterator_traits<iter>::difference_type diff_t;
-	
-	const diff_t left = pos * 2 + 1;
-	const diff_t right = pos * 2 + 2;
 
-	// Is parent in the right place relative to left?
-	bool pl = (left >= size) ? true : !order(first[pos], first[left]);
+	// Carry on until we reach the end of the heap
+	while (pos < size) {
 	
-	// Is parent in the right place relative to right?
-	bool pr = (right >= size) ? true : !order(first[pos], first[right]);
-	
-	// If the parent is in the wrong place relative to *both*,
-	// pretend it's in the wrong place relative only to the smallest one
-	if (!pl && !pr) {
-		if (order(first[left], first[right]))
-			pl = true;
-		else
-			pr = true;
-	}
-	
-	// Now either:
-	// pl && pr  - everything is OK
-	// !pl && pr - swap left and parent
-	// pl && !pr - swap right and parent
+		const diff_t left = pos * 2 + 1;
+		const diff_t right = pos * 2 + 2;
 
-	if (!pl) {
-		T temp = first[pos];
-		first[pos] = first[left];
-		first[left] = temp;
-		__heapify<iter,ord,T,diff>(first, size, order, left);
-	} else if (!pr) {
-		T temp = first[pos];
-		first[pos] = first[right];
-		first[right] = temp;
-		__heapify<iter,ord,T,diff>(first, size, order, right);
+		// Is parent in the right place relative to left?
+		bool pl = (left >= size) ? true : !order(first[pos], first[left]);
+		
+		// Is parent in the right place relative to right?
+		bool pr = (right >= size) ? true : !order(first[pos], first[right]);
+	
+		// If the parent is in the wrong place relative to *both*,
+		// pretend it's in the wrong place relative only to the smallest one
+		if (!pl && !pr) {
+			if (order(first[left], first[right]))
+				pl = true;
+			else
+				pr = true;
+		}
+	
+		// Now either:
+		// pl && pr  - everything is OK
+		// !pl && pr - swap left and parent
+		// pl && !pr - swap right and parent
+
+		if (!pl) {
+			T temp = first[pos];
+			first[pos] = first[left];
+			first[left] = temp;
+			pos = left;
+		} else if (!pr) {
+			T temp = first[pos];
+			first[pos] = first[right];
+			first[right] = temp;
+			pos = right;
+		} else break;
 	}
 }
 
