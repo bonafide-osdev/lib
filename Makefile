@@ -2,7 +2,7 @@ C_CODE = os.c string.c strdup.c malloc.c locks.c threads.c auth.c vfs.c dma.c st
 
 # start.o and startbin.o are not in libuser.a: programs, C and C++, link
 # them first (startbin.o has the header for programs the kernel starts)
-ASM_CODE = threads_helper.s setjmp.s ipc.s
+ASM_CODE = threads_helper.s setjmp.s
 ALL_OBJS += start.o startbin.o
 CLEAN = libuser.a start.o startbin.o
 

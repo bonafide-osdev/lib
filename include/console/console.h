@@ -126,7 +126,7 @@ console *console_create(size_2d c_size, const char *c_name);
 // sets the console print and stdio use (NULL: make a new one)
 bool set_default_console(console *d_console);
 console * get_default_console(void);	// made the first time it's needed; NULL if it can't be
-thread_num get_console(void) __attribute__((pure));	// the console process
+pid_t get_console(void) __attribute__((pure));	// the console process
 void grab_console(void);	// (they do nothing: svn r698)
 void release_console(void);
 

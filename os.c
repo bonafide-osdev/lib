@@ -1,19 +1,105 @@
 #include "os.h"
-#include "unistd.h"
 #include "types.h"
-#include "string.h" // for strlen() in enter_kdb()
 
 void yield(void)
 {
-	__asm__ volatile("int $0x30" : : : "memory");
+	__asm__ volatile("int $0x30" :: "a"(0) : "memory");
+}
+
+void thread_sleep(u32 n) {
+	__asm__ volatile("int $0x30" : : "a"(1), "b"(n) : "memory");
+}
+
+void wait_for_irq(int irq)
+{
+	__asm__ volatile("int $0x30\n" : : "a"(2), "b"(irq) : "memory");
 }
 
 void exit_thread_sys(void)
 {
-	__asm__ volatile("int $0x3a" : : : "memory");
+	__asm__ volatile("int $0x30" :: "a"(3) : "memory");
 	while(1);
 }
 
+void exit_process(void) {
+	while(1) __asm__ volatile("int $0x30" :: "a"(4) : "memory");
+}
+
+void * virt_alloc(size_t size)	{
+	void * result;
+	
+	__asm__ volatile("int $0x31" : "=a"(result) : "a"(0), "b"(size) : "memory");
+	
+	if (result == (void *)kern_null)
+		result = NULL;
+	
+	return result;
+}
+
+void * grab_physical(pointer start, pointer length)
+{
+	pointer result;
+	__asm__ volatile("int $0x31\n" : "=a"(result) : "a"(1), "c"(start), "b"(length) : "memory");
+	if (result == kern_null) result = (pointer)NULL;
+	return (void *) result;
+}
+
+int virt_copy(pointer src, pointer dest, size_t len)
+{
+	int result;
+	__asm__ volatile("int $0x31": "=a"(result) : "a"(2), "c"(src), "d"(dest), "b"(len) : "memory");
+	return result;
+}
+
+int send_ipc(struct ipc_mesg *out, struct ipc_mesg *in){
+	int result;
+	__asm__ volatile("int $0x32": "=a"(result) : "a"(3), "b"(out), "c"(in) : "memory");
+	return result;
+}
+
+void receive_ipc(struct ipc_mesg *in){
+	__asm__ volatile("int $0x32":: "a"(4), "b"(in) : "memory");
+}
+
+int reply_ipc(struct ipc_mesg *out){
+	int result;
+	__asm__ volatile("int $0x32": "=a"(result) : "a"(5), "b"(out) : "memory");
+	return result;
+}
+
+void set_ipc_name(const char * name){
+	__asm__ volatile("int $0x32":: "a"(1), "b"(name) : "memory");
+}
+
+pid_t find_ipc_name(const char * name){
+	pid_t result;
+	__asm__ volatile("int $0x32": "=a"(result) : "a"(2), "b"(name) : "memory");
+	return result;
+}
+
+tid_t create_thread_sys(void * initial_eip, void * initial_esp) {
+	tid_t result;
+	__asm__ volatile("int $0x33" : "=a"(result) :
+		"a"(0), "b"(initial_eip), "c"(initial_esp) : "memory");
+	return result;
+}
+
+
+
+void grab_ioports(pointer start, pointer length)
+{
+	__asm__ volatile("int $0x34\n" : : "a"(0), "b"(start), "c"(length) : "memory");
+}
+
+void release_ioports(pointer start, pointer length)
+{
+	__asm__ volatile("int $0x34\n" :: "a"(1), "b"(start), "c"(length) : "memory");
+	return;
+}
+
+
+
+/*
 size_t thread_count(void)
 {
 	size_t result;
@@ -21,26 +107,18 @@ size_t thread_count(void)
 	return result;
 }
 
-thread_num create_process(section_t * sections, pointer start, unsigned int initial_eax) {
-	thread_num result;
+proc_thread_id create_process(section_t * sections, pointer start, unsigned int initial_eax) {
+	proc_thread_id result;
 
 	__asm__ volatile("int $0x36" : "=a"(result.pid), "=c"(result.tid) :
 		"a"(sections), "c"(start), "d"(initial_eax) : "memory");
 
 	return result;
 }
-
-tid_t create_thread_sys(void * initial_eip, void * initial_esp) {
-	tid_t result;
-	
-	__asm__ volatile("int $0x37" : "=a"(result) :
-		"a"(initial_eip), "c"(initial_esp) : "memory");
-
-	return result;
-}
-
-thread_num who_am_i(void) {
-	thread_num result;
+*/
+/*
+proc_thread_id who_am_i(void) {
+	proc_thread_id result;
 	
 	__asm__ volatile("int $0x3B" : "=a"(result.pid), "=c"(result.tid) : : "memory");
 	
@@ -52,22 +130,8 @@ pid_t getpid(void) {
 	__asm__ volatile("int $0x3B" : "=a"(pid) :: "ecx", "memory");
 	return pid;
 }
-
-void thread_sleep(u32 n) {
-	__asm__ volatile("int $0x42" : : "a"(n) : "memory");
-}
-
-void * virt_alloc(size_t size)	{
-	void * result;
-	
-	__asm__ volatile("int $0x38" : "=a"(result) : "a"(size) : "memory");
-	
-	if (result == (void *)kern_null)
-		result = NULL;
-	
-	return result;
-}
-
+*/
+/*
 bool virt_reserve(void * ptr, size_t size) {
 	u32 result;
 
@@ -78,143 +142,10 @@ bool virt_reserve(void * ptr, size_t size) {
 void virt_free(void * p, size_t size) {
 	__asm__ volatile("int $0x39" : : "a"(p), "c"(size) : "memory");
 }
-
-// send_ipc is in ipc.s (svn r658)
-
-// In ipc.s (svn r658): the thread's pid and tid are passed separately
-void receive_ipc_basic(pid_t * pid, tid_t * tid, u32 * code, void * data,
-	size_t size, void * shared_data, size_t shared_size);
-
-void receive_ipc(thread_num * from, u32 * code, void * data, size_t size,
-	void * shared_data, size_t shared_size) {
-		
-	thread_num my_from = { INVALID_PID, INVALID_TID };
-	u32 my_code = -1;
-	
-	if (!from) from = &my_from;
-	if (!code) code = &my_code;
-	from->pid = INVALID_PID;
-	from->tid = INVALID_TID;
-	*code = -1;
-
-	receive_ipc_basic(&from->pid, &from->tid, code, data, size, shared_data, shared_size);
-}
-
-void receive_ipc_from(thread_num from, u32 * code, void * data, size_t size,
-	void * shared_data, size_t shared_size) {
-
-	u32 my_code;
-	thread_num t = from;
-
-	if (!code) code = &my_code;
-	*code = -1; // any code: the kernel takes *code as a filter
-	
-	receive_ipc_basic(&t.pid, &t.tid, code, data, size, shared_data, shared_size);
-}
-
-void receive_ipc_code(thread_num * from, u32 code, void * data, size_t size,
-	void * shared_data, size_t shared_size) {
-
-	thread_num my_from = { INVALID_PID, INVALID_TID };
-	if (!from) from = &my_from;
-	from->pid = INVALID_PID;
-	from->tid = INVALID_TID;
-	
-	receive_ipc_basic(&from->pid, &from->tid, &code, data, size, shared_data, shared_size);
-}
-
-void receive_ipc_from_code(thread_num from, u32 code, void * data, size_t size,
-	void * shared_data, size_t shared_size) {
-
-	receive_ipc_basic(&from.pid, &from.tid, &code, data, size, shared_data, shared_size);
-}
-
-typedef union {
-	struct {
-		u32 n1, n2, n3, n4;
-	} regs;
-	char name[16];
-} syscall_ipc_name;
-
-void set_ipc_name(const char * name) {
-	syscall_ipc_name un;
-	int i;
-
-	for (i = 0; i < 16 && name[i]; i++) un.name[i] = name[i];
-	if (i < 16) un.name[i] = 0;
-		
-	__asm__ volatile("int $0x33" : :
-		"a"(un.regs.n1), "b"(un.regs.n2), "c"(un.regs.n3), "d"(un.regs.n4) : "memory");
-}
-
-thread_num find_ipc_name(const char * name) {
-	syscall_ipc_name un;
-	int i;
-	thread_num result;
-
-	for (i = 0; i < 16 && name[i]; i++) un.name[i] = name[i];
-	if (i < 16) un.name[i] = 0;
-		
-	__asm__ volatile("int $0x34" : "=a"(result.pid), "=c"(result.tid) :
-		"a"(un.regs.n1), "b"(un.regs.n2), "c"(un.regs.n3), "d"(un.regs.n4) : "memory");
-	
-	return result;
-}
-
-void get_thread_name(thread_num thread, char * name, size_t size) {
-	syscall_ipc_name un;
-	
-	if (size == 0) return;
-
-	__asm__ volatile("int $0x41" : 
-		"=a"(un.regs.n1), "=b"(un.regs.n2), "=c"(un.regs.n3), "=d"(un.regs.n4) :
-		"a"(thread.pid), "c"(thread.tid) : "memory");
-	
-	if (size <= 16) un.name[size - 1] = 0;
-	strcpy(name, un.name);
-}	
-
-void wait_for_irq(int irq)
-{
-	__asm__ volatile("int $0x35\n" : : "a"(irq) : "memory");
-}
-
-void * grab_physical(pointer start, pointer length)
-{
-	pointer result;
-	__asm__ volatile("int $0x3C\n" : "=a"(result) : "a"(start), "c"(length) : "memory");
-	if (result == kern_null) result = (pointer)NULL;
-	return (void *) result;
-}
-
-void grab_ioports(pointer start, pointer length)
-{
-	__asm__ volatile("int $0x3D\n" : : "a"(start), "c"(length) : "memory");
-}
-
-void release_ioports(pointer start, pointer length)
-{
-	__asm__ volatile("int $0x3E\n" :: "a"(start), "c"(length) : "memory");
-	return;
-}
-
-void enter_kdb(const char * message) 
-{
-	size_t length = strlen(message) + 1;
-
-	__asm__ volatile("int $0x40\n" :: "a"(message), "c"(length) : "memory");
-}
-
-void reset_cpu(void) {
-	while(1) __asm__ volatile("int $0x43" : : : "memory");
-}
-
-void print_mem_info(void) {
-	__asm__ volatile("int $0x44" : : : "memory");
-}
-
-int kfork(thread_num * thread) {
-	thread_num out;
+*/
+/*
+int kfork(proc_thread_id * thread) {
+	proc_thread_id out;
 	int result;
 
 	if (!thread) thread = &out;
@@ -223,42 +154,22 @@ int kfork(thread_num * thread) {
 	return result;
 }
 
-void exit_process(void) {
-	while(1) __asm__ volatile("int $0x46" : : : "memory");
-}
-
-int virt_copy(pointer src, pointer dest, size_t len)
-{
-	int result;
-	__asm__ volatile("int $0x47": "=a"(result) : "a"(src), "b"(dest), "c"(len) : "memory");
-	return result;
-}
-
-// The name (up to name_length bytes, ended) and size of multiboot module
-// index: false when there's no such module. A module that's been loaded or
-// mapped has an empty name and size 0.
+*/
+/*
 bool get_module_name(u32 index, char * name, size_t name_length, size_t * module_size)
 {
-	u32 result;
-	u32 size;
+	int result;
 	
-	// (the kernel copies the name in, as long as it is, svn r735; a NULL or
-	// empty name only asks for the size)
-	if (!name) name_length = 0;
-	__asm__ volatile("int $0x48" : "=S"(result), "=D"(size) :
+	__asm__ volatile("int $0x48" : "=S"(result), "=D"(*module_size) : 
 		"a"(index), "c"(name), "d"(name_length) : "memory");
-		
-	if (result && module_size)
-		*module_size = size;
 	
-	return result != 0;
+	return (bool)result;
 }
 
-// Maps up to size bytes of module index at address (page-aligned, from
-// virt_alloc): it's the caller's from then on
 bool map_module(u32 index, void * address, size_t size) {
-	u32 result;
+	bool result;
 	
 	__asm__ volatile("int $0x49" : "=a"(result) : "a"(index), "b"(address), "c"(size) : "memory");
-	return result != 0;
+	return result;
 }
+*/

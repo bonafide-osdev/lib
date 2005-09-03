@@ -74,12 +74,10 @@ void __BFOS_start(void)
 
 	main(0, NULL);
 
-	// The last thread shuts the program down; others leave it running
-	if (thread_count() == 1) {
-		__BFOS_fini();
-		exit_process();
-	}
-	exit_thread_sys();
+	// (this shuts the program down whether or not it has other threads: the
+	// kernel can't say how many there are yet)
+	__BFOS_fini();
+	exit_process();
 }
 
 // Called for a pure virtual function that wasn't overridden: dies

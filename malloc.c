@@ -3884,7 +3884,7 @@ void fREe(mem) Void_t* mem;
       INTERNAL_SIZE_T offset = p->prev_size;
       av->n_mmaps--;
       av->mmapped_mem -= (size + offset);
-      virt_free((char*)p - offset, size + offset);
+      //virt_free((char*)p - offset, size + offset);
       /* munmap returns non-zero on failure */
 //      assert(ret == 0);
 #endif

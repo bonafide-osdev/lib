@@ -22,7 +22,7 @@ void release_lock(lock * l) {
 	// Map in the lock as shared memory
 	if (!startup_lock) {
 		// Find the lock process
-		thread_num lock_process;
+		proc_thread_id lock_process;
 
 		do lock_process = find_ipc_name("lock");
 		while (lock_process.pid == INVALID_PID);
@@ -49,13 +49,13 @@ void release_startup_lock(void) {
 		release_lock(startup_lock);
 } */
 
-thread_num find_ipc_threadsafe(const char * name, lock * l, thread_num * store) {
+pid_t find_ipc_threadsafe(const char * name, lock * l, pid_t * store) {
 	grab_lock(l);
 	
-	while(store->pid == INVALID_PID) {
+	while(*store == INVALID_PID) {
 		*store = find_ipc_name(name);
 		
-		if(store->pid == INVALID_PID) yield();
+		if(*store == INVALID_PID) yield();
 	}
 	
 	release_lock(l);

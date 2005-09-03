@@ -21,8 +21,8 @@
 extern "C" {
 #endif
 
-int elfload_ipc(const char *image, unsigned int size, thread_num *new_process);
-int elfload_disk(const char *fname, thread_num *new_process);
+int elfload_ipc(const char *image, unsigned int size, pid_t *new_process);
+int elfload_disk(const char *fname, pid_t *new_process);
 
 #ifdef __cplusplus
 };

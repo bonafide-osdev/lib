@@ -36,13 +36,13 @@ thing * thing_duplicate(thing * thing);
 // The receiving process should be expecting to call thing_receive
 // (so send an IPC beforehand that will tell it to receive it)
 // If it fails, thing_receive should fail gracefully as well
-bool thing_send(thing * thing, thread_num receiver);
+bool thing_send(thing * thing, pid_t receiver);
 
 // Receive a thing from another process.
 // You need to be sure that the next IPC you get from that process will be
 // from thing_send. So have the sender send an IPC that tells you it's about
 // to call thing_send. Then call this when you get that IPC.
 // Returns NULL if it failed
-thing * thing_receive(thread_num sender);
+thing * thing_receive(pid_t sender);
 
 #endif

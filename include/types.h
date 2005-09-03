@@ -50,7 +50,7 @@ typedef unsigned long off_t;
 typedef unsigned pid_t;
 typedef unsigned tid_t;
 
-typedef struct { pid_t pid; tid_t tid; } thread_num;
+typedef struct { pid_t pid; tid_t tid; } proc_thread_id;
 
 #define INVALID_PID ((pid_t) -1)
 #define INVALID_TID ((tid_t) -1)

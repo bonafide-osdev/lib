@@ -36,10 +36,11 @@ start:
 	rep stosb
 
 	; A 16MB stack (virt_alloc), from its top: the stack grows down
-	mov eax, 0x1000000
-	int 0x38
+	mov eax, 0		; alloc
+	mov ebx, 0x1000000
+	int 0x31
 
-	cmp eax, -1		; kern_null: no memory
+	cmp eax, 0		; no memory
 	je .small_stack
 	lea esp, [eax + 0x1000000]
 	jmp .have_stack

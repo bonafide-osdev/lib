@@ -38,19 +38,19 @@
 #define VFS_VERSION	"0.1-Scott"
 #define VFS_IVERSION	0x0001		// high byte is major version, low byte is minor version
 
-thread_num get_vfs(void);
+pid_t get_vfs(void);
 
 // What a disk driver asks the VFS to look for a file system with
 typedef struct
 {
-	thread_num device_handler;
+	pid_t device_handler;
 	u32 did;
 	u8 ownfs;
 } drivereg_request;
 
 typedef struct
 {
-	thread_num handler;
+	pid_t handler;
 	u32 did;
 } device_details_t;
 
