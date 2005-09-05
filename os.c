@@ -1,5 +1,6 @@
 #include "os.h"
 #include "types.h"
+#include "malloc.h"
 
 void yield(void)
 {
@@ -51,6 +52,10 @@ int virt_copy(pointer src, pointer dest, size_t len)
 	return result;
 }
 
+void virt_free(void * p, size_t size) {
+	__asm__ volatile("int $0x31" : : "a"(3), "c"(p), "b"(size) : "memory");
+}
+
 int send_ipc(struct ipc_mesg *out, struct ipc_mesg *in){
 	int result;
 	__asm__ volatile("int $0x32": "=a"(result) : "a"(3), "b"(out), "c"(in) : "memory");
@@ -65,6 +70,25 @@ int reply_ipc(struct ipc_mesg *out){
 	int result;
 	__asm__ volatile("int $0x32": "=a"(result) : "a"(5), "b"(out) : "memory");
 	return result;
+}
+
+int post_ipc(pid_t to, u32 message, const void *data, size_t size, void *shared, size_t shared_size){
+	struct ipc_mesg out = {
+		.to = to,
+		.message = message,
+		.copy_data = (void *)data, // (only read)
+		.copy_length = size,
+		.map_data = shared,
+		.map_length = shared_size,
+	};
+	return reply_ipc(&out);
+}
+
+struct ipc_mesg *create_mesg(void){
+	struct ipc_mesg *ipc = malloc(sizeof(struct ipc_mesg));
+	if (ipc != NULL)
+		*ipc = (struct ipc_mesg){ .to = INVALID_PID };
+	return ipc;
 }
 
 void set_ipc_name(const char * name){
@@ -137,10 +161,6 @@ bool virt_reserve(void * ptr, size_t size) {
 
 	__asm__ volatile("int $0x4a" : "=a"(result) : "a"(ptr), "c"(size) : "memory");
 	return result;
-}
-
-void virt_free(void * p, size_t size) {
-	__asm__ volatile("int $0x39" : : "a"(p), "c"(size) : "memory");
 }
 */
 /*

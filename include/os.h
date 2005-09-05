@@ -108,6 +108,13 @@ void receive_ipc(struct ipc_mesg *in);
 // this is also an async send (it wont wait for the other end to reply)
 int reply_ipc(struct ipc_mesg *out);
 
+// Send a message without waiting for an answer: reply_ipc, with the message
+// made from what's given (NULL and 0 for no data, or no shared data)
+int post_ipc(pid_t to, u32 message, const void *data, size_t size, void *shared, size_t shared_size);
+
+// Allocate an empty message, to INVALID_PID (NULL if there's no memory)
+struct ipc_mesg *create_mesg(void);
+
 // Set your name for IPC - maximum of 15 bytes currently
 void set_ipc_name(const char * name);
 
