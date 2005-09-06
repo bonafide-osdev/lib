@@ -108,7 +108,12 @@ tid_t create_thread_sys(void * initial_eip, void * initial_esp) {
 	return result;
 }
 
-
+pid_t create_process(section_t * sections, pointer start, unsigned int initial_eax) {
+	pid_t result;
+	__asm__ volatile("int $0x33" : "=a"(result) :
+		"a"(1), "b"(sections), "c"(start), "d"(initial_eax) : "memory");
+	return result;
+}
 
 void grab_ioports(pointer start, pointer length)
 {
@@ -128,15 +133,6 @@ size_t thread_count(void)
 {
 	size_t result;
 	__asm__ volatile("int $0x3f" : "=a"(result) : : "memory");
-	return result;
-}
-
-proc_thread_id create_process(section_t * sections, pointer start, unsigned int initial_eax) {
-	proc_thread_id result;
-
-	__asm__ volatile("int $0x36" : "=a"(result.pid), "=c"(result.tid) :
-		"a"(sections), "c"(start), "d"(initial_eax) : "memory");
-
 	return result;
 }
 */

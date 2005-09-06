@@ -4,7 +4,7 @@
 #include "types.h"
 #include "devmgr.h"
 
-thread_num find_devmgr_thread(void);
+pid_t find_devmgr(void);
 
 // Low-level IPC structures and codes
 // as used by libdevmgr and devmgr

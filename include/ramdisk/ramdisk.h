@@ -20,7 +20,7 @@ typedef struct
 } ramdisk_request_header;
 
 // (static inline: every program that includes this gets its own copy)
-static inline void ramdisk_send_request(thread_num target, u32 code, ramdisk_request_header header, const void *data, u32 length)
+static inline void ramdisk_send_request(pid_t target, u32 code, ramdisk_request_header header, const void *data, u32 length)
 {
 	u8 *packet = (u8*)malloc(sizeof(ramdisk_request_header) + length);
 	if (packet == NULL)
@@ -29,7 +29,7 @@ static inline void ramdisk_send_request(thread_num target, u32 code, ramdisk_req
 	}
 	memcpy(packet, &header, sizeof(ramdisk_request_header));
 	memcpy(&packet[sizeof(ramdisk_request_header)], data, length);
-	send_ipc(target, code, packet, length + sizeof(ramdisk_request_header), NULL, 0);
+	post_ipc(target, code, packet, length + sizeof(ramdisk_request_header), NULL, 0);
 	free(packet);
 }
 

@@ -12,7 +12,7 @@
 #include "types.h"
 
 typedef u32 hash_t;
-typedef thread_num device_t;
+typedef pid_t device_t;
 
 #ifdef __cplusplus
 extern "C" {
@@ -39,7 +39,7 @@ device_t new_device(device_t parent, hash_t driver, void * data, size_t size);
 // Tries to dispatch an IPC from the device manager.
 // Returns true if it was a device manager message.
 // It can call the callbacks given below
-bool dispatch_devmgr_ipc(thread_num from, u32 code, void * data, size_t size);
+bool dispatch_devmgr_ipc(pid_t from, u32 code, void * data, size_t size);
 
 // Callbacks which dispatch_devmgr_ipc can call.
 

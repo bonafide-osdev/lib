@@ -12,7 +12,7 @@
 #define user_os_h
 
 #include "types.h"
-//#include "section_t.h"
+#include "section_t.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -38,8 +38,9 @@ void exit_thread_sys(void) __attribute__((noreturn));
 size_t thread_count(void);
 
 // Create a new process, from the section_t given.
-// Also create a new thread with initial EIP start.
-//proc_thread_id create_process(section_t * sections, pointer start, unsigned int initial_eax);
+// Also create a new thread with initial EIP start and EAX initial_eax (for
+// passing it arguments). INVALID_PID if it fails.
+pid_t create_process(section_t * sections, pointer start, unsigned int initial_eax);
 
 // Create a new thread in the current process
 // If it fails it returns INVALID_TID
@@ -171,7 +172,8 @@ int kfork(proc_thread_id * thread);
 // Exits the current process
 void exit_process(void) __attribute__((noreturn));
 
-// Maps physical mem at src to dest
+// Maps physical mem at src to dest (len bytes, from page-aligned addresses
+// virt_alloc gave): 0 when done, -1 when not
 int virt_copy(pointer src, pointer dest, size_t len);
 
 // Find out the name of a multiboot module
@@ -189,14 +191,14 @@ bool map_module(u32 index, void * address, size_t size);
 template<typename T> class block_ptr {
 	private:
 		// No reference counting, so a copy constructor is out
-		block_ptr(const block_ptr &b);
-		void operator=(const block_ptr &b);
+		block_ptr(const block_ptr &b) = delete;
+		void operator=(const block_ptr &b) = delete;
 		
 		size_t size;
 		T * a;
 	public:
-		explicit block_ptr(size_t size) : size(size) {
-			a = (T *)virt_alloc(size);
+		explicit block_ptr(size_t length) : size(length) {
+			a = (T *)virt_alloc(length);
 		}
 		
 		~block_ptr() { virt_free((void *)a, size); }

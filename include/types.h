@@ -47,8 +47,8 @@ typedef __PTRDIFF_TYPE__ ptrdiff_t;
 
 typedef unsigned long off_t;
 
-typedef unsigned pid_t;
-typedef unsigned tid_t;
+typedef int pid_t;
+typedef int tid_t;
 
 typedef struct { pid_t pid; tid_t tid; } proc_thread_id;
 

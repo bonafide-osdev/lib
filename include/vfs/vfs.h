@@ -43,7 +43,6 @@ pid_t get_vfs(void);
 // What a disk driver asks the VFS to look for a file system with
 typedef struct
 {
-	pid_t device_handler;
 	u32 did;
 	u8 ownfs;
 } drivereg_request;
