@@ -4,6 +4,11 @@
 # constructors). Programs are ELF, which devmgr starts through elfload, unless
 # they set BINARY_MODULE: then they're flat binaries with the header the
 # kernel reads, for the ones it starts itself (svn r677)
+#
+# Since svn r799 they're all flat binaries: the new kernel starts them itself,
+# as devmgr doesn't work with it yet
+BINARY_MODULE ?= true
+
 ifndef START_FILE
 START_FILE=$(STAGING)/lib/start.o
 endif

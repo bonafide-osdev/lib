@@ -13,7 +13,10 @@ extern void create_thread_helper(void);
 // thread local storage or anything yet
 #define MAX_TASKS 100
 static lock stacks_lock;
-static void * thread_stacks[MAX_TASKS];
+static struct {
+	pointer start;	// (0 when it isn't used)
+	size_t size;
+} thread_stacks[MAX_TASKS];
 
 tid_t create_thread(thread_func func, size_t stack_size,
 	const char * format, ...)
@@ -83,22 +86,26 @@ tid_t create_thread(thread_func func, size_t stack_size,
 	// We need this lock now so if the thread suddenly exits, it won't
 	// do something horrible
 	grab_lock(&stacks_lock);
-	tid_t result = create_thread_sys(create_thread_helper, (void *) top_of_stack);
+	unsigned slot = 0;
+	while (slot < MAX_TASKS && thread_stacks[slot].start != 0) slot++;
+	
+	tid_t result = INVALID_TID;
+	if (slot < MAX_TASKS)
+		result = create_thread_sys(create_thread_helper, (void *) top_of_stack);
 	
 	if (result == INVALID_TID) {
 		free(stack);
-		release_lock(&stacks_lock);
-		return INVALID_TID;
 	} else {
-		thread_stacks[result >> 12] = stack;
-		release_lock(&stacks_lock);
-		return result;
+		thread_stacks[slot].start = (pointer)stack;
+		thread_stacks[slot].size = stack_size;
 	}
+	release_lock(&stacks_lock);
+	return result;
 }
 
-// threads_helper.s: frees the thread's stack (from the lock-held list) on the
-// spare stack, then ends the thread
-extern void exit_thread_helper(lock * stack_lock, void ** stacks, void * spare_stack_top)
+// threads_helper.s: frees the thread's stack (NULL for the main thread's) on
+// the spare stack, releases the lock, then ends the thread
+extern void exit_thread_helper(lock * stack_lock, void * stack, void * spare_stack_top)
 	__attribute__((noreturn));
 
 // The stack a thread exits on, while its own is freed; stacks_lock is held
@@ -106,5 +113,17 @@ extern void exit_thread_helper(lock * stack_lock, void ** stacks, void * spare_s
 static u32 free_stack[1024];
 
 void exit_thread(void) {
-	exit_thread_helper(&stacks_lock, thread_stacks, free_stack + 1023);
+	// Which stack is this on? (the kernel can't say which thread this is)
+	pointer here = (pointer)__builtin_frame_address(0);
+	void * stack = NULL;
+
+	grab_lock(&stacks_lock);
+	for (unsigned i = 0; i < MAX_TASKS; i++) {
+		if (thread_stacks[i].start != 0 && here - thread_stacks[i].start < thread_stacks[i].size) {
+			stack = (void *)thread_stacks[i].start;
+			thread_stacks[i].start = 0;
+			break;
+		}
+	}
+	exit_thread_helper(&stacks_lock, stack, free_stack + 1023);
 }
