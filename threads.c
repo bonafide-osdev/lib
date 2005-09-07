@@ -12,7 +12,7 @@ extern void create_thread_helper(void);
 // This is only temporary - we don't have
 // thread local storage or anything yet
 #define MAX_TASKS 100
-static lock stacks_lock;
+static lock stacks_lock = initial_lock;
 static struct {
 	pointer start;	// (0 when it isn't used)
 	size_t size;
