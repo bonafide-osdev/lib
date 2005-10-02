@@ -14,7 +14,6 @@ typedef signed long s32;
 typedef signed long long s64;
 
 typedef u32 pointer;
-#define kern_null ((pointer) -1)
 
 #ifndef NULL
 #ifdef __cplusplus

@@ -31,9 +31,6 @@ void * virt_alloc(size_t size)	{
 	
 	__asm__ volatile("int $0x31" : "=a"(result) : "a"(0), "b"(size) : "memory");
 	
-	if (result == (void *)kern_null)
-		result = NULL;
-	
 	return result;
 }
 
@@ -41,7 +38,6 @@ void * grab_physical(pointer start, pointer length)
 {
 	pointer result;
 	__asm__ volatile("int $0x31\n" : "=a"(result) : "a"(1), "c"(start), "b"(length) : "memory");
-	if (result == kern_null) result = (pointer)NULL;
 	return (void *) result;
 }
 
