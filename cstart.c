@@ -2,10 +2,6 @@
  * The C side of starting a program (svn r688): start.s sets up the stack and
  * calls __BFOS_start, which starts libc, runs the C++ constructors, runs the
  * program and shuts it all down again.
- *
- * The constructor list walk is from http://www.invalidsoftware.net/os/?the_id=11
- * Note - The list is not sorted into order of precedence, in a complex
- * hierarchy the constructors could be called in an incorrect order!
  */
 
 #include <stddef.h>
@@ -43,13 +39,26 @@ weak_alias(__BFOS_stub, void __stdio_shutdown(void));
 extern void (*__CTOR_LIST__)(void);
 extern void (*__DTOR_LIST__)(void);
 
-static void call_list(void (**list)(void))
+static void call_constructors(void)
 {
 	// the first word is the number of functions
+	void (**list)(void) = &__CTOR_LIST__;
+
+	// A library that uses another is linked before it, so its constructors
+	// are before the other's in the list. They're called from the end, as
+	// they may use what the other library's set up.
+	for (int i = *(int *)list; i > 0; i--)
+		list[i]();
+}
+
+static void call_destructors(void)
+{
+	void (**list)(void) = &__DTOR_LIST__;
 	int total = *(int *)list;
 
-	for (list++; total > 0; total--, list++)
-		(*list)();
+	// (in the opposite order)
+	for (int i = 1; i <= total; i++)
+		list[i]();
 }
 
 // The end of the program: the destructors (stdlib's runs the atexit
@@ -57,7 +66,7 @@ static void call_list(void (**list)(void))
 void __BFOS_fini(void);
 void __BFOS_fini(void)
 {
-	call_list(&__DTOR_LIST__);
+	call_destructors();
 	__stdio_shutdown();
 }
 
@@ -70,7 +79,7 @@ void __BFOS_start(void)
 	__stdio_startup();
 	__fenv_startup();
 
-	call_list(&__CTOR_LIST__);	// C++ constructors
+	call_constructors();	// C++ constructors
 
 	main(0, NULL);
 
