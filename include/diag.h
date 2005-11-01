@@ -14,7 +14,7 @@ extern "C" {
 //    writes to stdout, the process's console (console/console.h has print)
 //  debug(x, ...) - prints if debug mode is on
 //  warning(x, ...) - just like print at the moment
-//  error(x, ...) - prints the message and then exits the thread
+//  error(x, ...) - prints the message (on the debug port too) and then exits the thread
 //  assert(b) - in debug mode, prints an error if b is false
 
 // These functions actually send an IPC to console.bin.
@@ -36,7 +36,7 @@ int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
 int e9_print(const char *string); // straight to the debug port (bochs/qemu port 0xe9)
 void printf_bochs(const char *format, ...) __attribute__((format(printf, 1, 2))); // printf to the debug port
 
-#define error(str, ...) ({dprintf(str, ##__VA_ARGS__); exit_thread_sys(); })
+#define error(str, ...) ({printf_bochs(str, ##__VA_ARGS__); dprintf(str, ##__VA_ARGS__); exit_thread_sys(); })
 #define warning dprintf
 
 #ifdef __cplusplus
