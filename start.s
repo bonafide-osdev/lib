@@ -50,6 +50,7 @@ start:
 	and esp, 0xfffffff0
 	mov [tos_addr], esp
 
+	xor ebp, ebp		; the end of backtraces
 	call __BFOS_start	; starts libc and the program; never returns
 
 ; 4KB stack, used if the big one can't be allocated
