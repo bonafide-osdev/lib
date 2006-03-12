@@ -43,5 +43,6 @@ exit_thread_helper:
 	mov dword [ebx], 0
 
 	; Now we can exit the thread
-	mov eax, 3
-	int 0x30
+.exit:
+	int 0x44 ; thread_destroy_self
+	jmp .exit

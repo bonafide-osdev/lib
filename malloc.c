@@ -2947,7 +2947,7 @@ static Void_t* sYSMALLOc(nb, av) INTERNAL_SIZE_T nb; mstate av;
 
 // Replace with stuff from os.h
 //      mm = (char*)(MMAP(0, size, PROT_READ|PROT_WRITE, MAP_PRIVATE));
-    mm = virt_alloc(size); // w00t ;-)
+    mm = balloc(size); // w00t ;-)
       
       if (mm != (char*)(MORECORE_FAILURE)) {
         
@@ -3073,7 +3073,7 @@ static Void_t* sYSMALLOc(nb, av) INTERNAL_SIZE_T nb; mstate av;
 
 //      brk = (char*)(MMAP(0, size, PROT_READ|PROT_WRITE, MAP_PRIVATE));
       
-	brk = virt_alloc(size);
+	brk = balloc(size);
 
       if (brk != (char*)(MORECORE_FAILURE)) {
         
@@ -3884,7 +3884,7 @@ void fREe(mem) Void_t* mem;
       INTERNAL_SIZE_T offset = p->prev_size;
       av->n_mmaps--;
       av->mmapped_mem -= (size + offset);
-      virt_free((char*)p - offset, size + offset);
+      bunalloc((pointer)p - offset, size + offset);
       /* munmap returns non-zero on failure */
 //      assert(ret == 0);
 #endif

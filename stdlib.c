@@ -473,7 +473,7 @@ void srand(unsigned int seed)
 
 void abort(void)
 {
-	exit_process();
+	_Exit(EXIT_FAILURE);
 //	raise(SIGABRT);
 }
 
@@ -496,15 +496,18 @@ void __BFOS_fini(void);
 
 void exit(int status)
 {
-	(void)status; // nothing to hand it to yet
 	__BFOS_fini();	// destructors (and so atexit's handlers), then stdio
-	exit_process();
+	_Exit(status);
 }
 
 void _Exit(int status)
 {
 	(void)status;	// (no atexit handlers or flushing: svn's ran them)
-	exit_process();
+	// (the kernel can't end a process yet, only a thread)
+	while (1) {
+		thread_destroy_self();
+		yield();
+	}
 }
 
 char *getenv(const char *name)

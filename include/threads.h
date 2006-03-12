@@ -2,6 +2,7 @@
 #define user_threads_h
 
 #include "types.h"
+#include "cap.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -15,9 +16,9 @@ typedef void (*thread_func)();
 
 // This function creates a thread :-P
 // It's a higher-level wrapper on top of the system call
-// It either returns the thread number, or INVALID_TID if
+// It either returns a capability for the thread, or 0 if
 // the thread couldn't be created for some reason
-tid_t create_thread(thread_func func, size_t stack_size, const char * format, ...);
+cap_id create_thread(thread_func func, size_t stack_size, const char * format, ...);
 
 // format is used to find out what parameters to give to the thread
 // - use "i" for integer (signed/unsigned) or "p" for pointer.

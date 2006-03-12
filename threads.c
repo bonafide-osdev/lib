@@ -18,7 +18,7 @@ static struct {
 	size_t size;
 } thread_stacks[MAX_TASKS];
 
-tid_t create_thread(thread_func func, size_t stack_size,
+cap_id create_thread(thread_func func, size_t stack_size,
 	const char * format, ...)
 {
 	if (!format) format = "";
@@ -48,7 +48,7 @@ tid_t create_thread(thread_func func, size_t stack_size,
 			free(stack);
 			va_end(args);
 			warning("Too many parameters for a thread\n");
-			return INVALID_TID;
+			return 0;
 		}
 
 		switch(*format) {
@@ -65,7 +65,7 @@ tid_t create_thread(thread_func func, size_t stack_size,
 				va_end(args);
 				// (libc reports through printf_bochs: svn r731 commented it out)
 				printf_bochs("Unknown format %c\n", *format);
-				return INVALID_TID;
+				return 0;
 		}
 
 		format ++ ;
@@ -89,11 +89,11 @@ tid_t create_thread(thread_func func, size_t stack_size,
 	unsigned slot = 0;
 	while (slot < MAX_TASKS && thread_stacks[slot].start != 0) slot++;
 	
-	tid_t result = INVALID_TID;
+	cap_id result = 0;
 	if (slot < MAX_TASKS)
-		result = create_thread_sys(create_thread_helper, (void *) top_of_stack);
+		result = thread_create((pointer)create_thread_helper, top_of_stack);
 	
-	if (result == INVALID_TID) {
+	if (result == 0) {
 		free(stack);
 	} else {
 		thread_stacks[slot].start = (pointer)stack;

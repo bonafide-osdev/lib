@@ -1,7 +1,5 @@
-C_CODE = os.c string.c strdup.c malloc.c locks.c threads.c auth.c vfs.c dma.c stdio.c errno.c stdlib.c complex.c fenv.c time.c elfload.c unistd.c cstart.c block.c
-
-# start.o and startbin.o are not in libuser.a: programs, C and C++, link
-# them first (startbin.o has the header for programs the kernel starts)
+# (not built: auth.c block.c dma.c elfload.c vfs.c, which need the old IPC)
+C_CODE = syscalls.c string.c strdup.c malloc.c locks.c threads.c stdio.c stdlib.c complex.c fenv.c errno.c time.c unistd.c cstart.c
 ASM_CODE = threads_helper.s setjmp.s
 ALL_OBJS += start.o startbin.o
 CLEAN = libuser.a start.o startbin.o

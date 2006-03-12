@@ -27,7 +27,7 @@ void release_startup_lock(void);
 	
 // This will find a thread given by an IPC name and cache it in the
 // place you store. It will also use locks to make it thread-safe.
-pid_t find_ipc_threadsafe(const char * name, lock * l, pid_t * store);
+//pid_t find_ipc_threadsafe(const char * name, lock * l, pid_t * store);
 
 #ifdef __cplusplus
 };

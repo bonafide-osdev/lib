@@ -5,6 +5,7 @@
  */
 
 #include <stddef.h>
+#include <stdlib.h>
 #include "os.h"
 
 #define weak_alias(aliasTarget, function) function __attribute__((weak, alias(#aliasTarget)))
@@ -86,7 +87,7 @@ void __BFOS_start(void)
 	// (this shuts the program down whether or not it has other threads: the
 	// kernel can't say how many there are yet)
 	__BFOS_fini();
-	exit_process();
+	_Exit(0);
 }
 
 // Called for a pure virtual function that wasn't overridden: dies

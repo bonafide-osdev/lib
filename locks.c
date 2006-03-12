@@ -49,6 +49,7 @@ void release_startup_lock(void) {
 		release_lock(startup_lock);
 } */
 
+/* (the kernel has no IPC names any more)
 pid_t find_ipc_threadsafe(const char * name, lock * l, pid_t * store) {
 	grab_lock(l);
 	
@@ -62,3 +63,4 @@ pid_t find_ipc_threadsafe(const char * name, lock * l, pid_t * store) {
 	
 	return *store;
 }
+*/

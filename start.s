@@ -35,10 +35,9 @@ start:
 	cld
 	rep stosb
 
-	; A 16MB stack (virt_alloc), from its top: the stack grows down
-	mov eax, 0		; alloc
-	mov ebx, 0x1000000
-	int 0x31
+	; A 16MB stack (balloc), from its top: the stack grows down
+	mov eax, 0x1000000
+	int 0x30
 
 	cmp eax, 0		; no memory
 	je .small_stack
