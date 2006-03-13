@@ -51,6 +51,8 @@ SECTIONS
 	edata = . ;
 	end_of_data = . ;
 
+	/* On a page of its own: loader maps each segment's pages */
+	. = ALIGN(0x1000);
 	start_of_bss = . ;
 	.bss :
 	{

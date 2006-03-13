@@ -5,9 +5,7 @@
 # they set BINARY_MODULE: then they're flat binaries with the header the
 # kernel reads, for the ones it starts itself (svn r677)
 #
-# Since svn r799 they're all flat binaries: the new kernel starts them itself,
-# as devmgr doesn't work with it yet
-BINARY_MODULE ?= true
+# From svn r943 they're ELF again: the kernel starts loader, which loads them
 
 ifndef START_FILE
 START_FILE=$(STAGING)/lib/start.o
@@ -18,12 +16,10 @@ ifndef START_BIN_FILE
 START_BIN_FILE=$(STAGING)/lib/startbin.o
 endif
 
-# libc: libuser.a and libcfileio (stdio's streams, svn r731) with libconsole,
-# libvfs and libthing, which the streams
-# are made of (svn r696 built them into its libc). They need each other, so
-# they're linked as a group
-LIBC = $(STAGING)/lib/libcfileio.a $(STAGING)/lib/libuser.a $(STAGING)/lib/libconsole.a $(STAGING)/lib/libvfs.a $(STAGING)/lib/libthing.a
-LDOPTS+=--start-group $(LIBC) --end-group
+# libc: only libuser.a for now, as libcfileio, libconsole, libvfs and libthing
+# still use the old kernel's IPC (svn r940 stopped building them)
+LIBC = $(STAGING)/lib/libuser.a
+LDOPTS+=$(LIBC)
 ALL_OBJS+=$(LIBC)
 ALL_OBJS+=$(START_FILE)
 ifdef BINARY_MODULE

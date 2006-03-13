@@ -63,6 +63,7 @@ typedef struct {
 #define PT_NOTE		4
 #define PT_SHLIB	5
 #define PT_PHDR		6
+#define PT_GNU_STACK	0x6474e551	// (whether the stack is executable)
 
 // p_flags
 #define PF_X		1
