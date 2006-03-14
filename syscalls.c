@@ -56,9 +56,9 @@ bool map_module(u32 index, void * address, size_t size){
 // but we can get other caps from our friends
 // but our friend has to create us caps, by getting the thing we wanna talk to, to give it a cap
 // first we need to create a cap
-// returns a cap_id[2] , the first part is our capid, and the other is our friends id for it
-cap_id *create_cap(cap_id cap){
-	syscall( 6 , cap , 0 , 0 , 0, cap_id * );
+// fills in caps, a cap_id[2] , the first part is our capid, and the other is our friends id for it
+bool create_cap(cap_id cap, cap_id *caps){
+	syscall( 6 , cap , caps , 0 , 0, bool );
 }
 // now we wanna give our caps away (once we have a cloned one)
 // cap = recipeant
