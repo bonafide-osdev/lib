@@ -86,8 +86,8 @@ bool ipc_reply(cap_id cap, void *message, size_t size){
 }
 
 // now we wanna grab some messages
-// set cap = 0 to get ANY message
-size_t ipc_recv(cap_id cap, void *message, size_t size , bool block){
+// set *cap = 0 to get ANY message (and it says who it was from)
+size_t ipc_recv(cap_id *cap, void *message, size_t size , bool block){
 	syscall( 10 , cap , message , size , block , size_t );
 }
 

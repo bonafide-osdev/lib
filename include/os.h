@@ -35,7 +35,7 @@ bool cap_destroy(cap_id cap);
 
 // IPC
 bool ipc_reply(cap_id cap, void *message, size_t size);
-size_t ipc_recv(cap_id cap, void *message, size_t size , bool block);
+size_t ipc_recv(cap_id *cap, void *message, size_t size , bool block);
 size_t ipc_send(cap_id cap, void *message, size_t size);
 
 // IPMM

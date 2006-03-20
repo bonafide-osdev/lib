@@ -1,4 +1,4 @@
-# (not built: auth.c block.c dma.c elfload.c vfs.c, which need the old IPC)
+# (not built: block.c dma.c elfload.c vfs.c, which need the old IPC)
 C_CODE = syscalls.c string.c strdup.c malloc.c locks.c threads.c stdio.c stdlib.c complex.c fenv.c errno.c time.c unistd.c cstart.c
 ASM_CODE = threads_helper.s setjmp.s
 ALL_OBJS += start.o startbin.o

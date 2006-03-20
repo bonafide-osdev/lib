@@ -2,64 +2,33 @@
 #define _AUTH_H
 
 #include "types.h"
-#include "os.h"
-#include "malloc.h"
+#include "cap.h"
 
-#define AUTH_base (0x800)
-#define AUTH_GET_owner (AUTH_base + 0x01)
-#define AUTH_RET_owner (AUTH_base + 0x02)
+#define AUTH_ADD_SERV 0x1000
 
-#define AUTH_MP_get (AUTH_base + 0x10)
-#define AUTH_TOKEN_create (AUTH_base + 0x11)
-#define AUTH_TOKEN_use (AUTH_base + 0x12)
+// What auth is sent. The packets can come one after the other, so the size of
+// the data is a multiple of 4 (AUTH_ROUND)
+#define AUTH_ROUND(X) (((X) + 3) & ~3)
+typedef struct auth_s {
+	u32 type;
+	u16 data_length;
+	char data[] __attribute__((aligned(4)));
+} auth_packet;
 
-typedef struct auth_mp_request_s {
-	pid_t process;
-	char mount[64];
-} auth_mp_request_t;
+// (AUTH_ADD_SERV) a program, and the cap to talk to it with
+typedef struct auth_add_s {
+	cap_id cap;
+	u8 nlength;
+	char name[]; // (ended by a 0, which nlength leaves out)
+} auth_add_service;
 
 typedef struct user_mp_s {
 	u32 device; // device | partition
 	u32 permissions; // CHANGE | WRITE | READ
 	bool valid; // is it valid (did the MP even exist ?) ?
-	char dname[16]; // IPC name of driver
-	char path[3072]; // rest of the path on the device/partition
+	char dname[32]; // global name for the device, from devmgr
+	int path_length; // how long is the rest of the path
+	char path[]; // rest of the path on the device/partition
 } user_mp_t;
-
-pid_t get_auth(void);
-user_mp_t *get_mp(const char *mp_name,pid_t req); // returns the associated MP for the process/mountname
-// returns the pid of the MP's driver (INVALID_PID when there is no such mount point)
-static inline pid_t get_mp_driver_from_MP(user_mp_t *MP){
-	if (MP == NULL || !MP->valid) {
-		return INVALID_PID;
-	}
-	MP->dname[sizeof(MP->dname) - 1] = '\0';
-	return find_ipc_name(MP->dname);
-}
-
-// returns just the pid of the driver
-static inline pid_t get_mp_driver(const char *mp_name, pid_t req){
-	user_mp_t *MP = get_mp(mp_name,req);
-	pid_t driver = get_mp_driver_from_MP(MP);
-	free(MP);
-	return driver;
-}
-
-
-/****************************************************/
-/* token stuff */
-typedef struct auth_token_s {
-	u32 tid;	/* Token ID */
-	u32 rand;	/* Our random "key" */
-	u32 uhash;	/* Hash of the username (oneway) */
-	u32 purpose;
-} auth_token_t;
-
-auth_token_t *get_auth_token(int purpose);
-int use_auth_token(auth_token_t *token);
-char *get_user_pid(pid_t pid);
-
-/* Purposes */
-#define AUTH_TOKEN_GET_PRIVS 1	/* switch to another user's privilige temporarily for creating processes on behalf of that user */
 
 #endif	/*	_AUTH_H	*/
