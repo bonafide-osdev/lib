@@ -2,7 +2,7 @@
 #include "stdarg.h"
 #include "os.h"
 #include "types.h"
-#include "malloc.h"
+#include "stdlib.h"
 #include "diag.h"
 #include "locks.h"
 
@@ -63,8 +63,7 @@ cap_id create_thread(thread_func func, size_t stack_size,
 			default:
 				free(stack);
 				va_end(args);
-				// (libc reports through printf_bochs: svn r731 commented it out)
-				printf_bochs("Unknown format %c\n", *format);
+				debug_printf("Unknown format %c\n", *format);
 				return 0;
 		}
 

@@ -1,7 +1,6 @@
 #ifndef _STDIO_H
 #define _STDIO_H
 
-#include "malloc.h"
 #include "types.h"
 #include "errno.h"
 #include "stdarg.h"
@@ -45,14 +44,14 @@ FILE *fopen(const char *filename, const char *mode);
 FILE *freopen(const char *filename, const char *mode, FILE *stream);
 int setvbuf(FILE *stream, char *buf, int mode, size_t size);
 void setbuf(FILE *stream, char *buf);
-int fprintf(FILE *stream, const char *format, ...);
+int fprintf(FILE *stream, const char *format, ...) __attribute__((format(printf, 2, 3)));
 int fscanf(FILE *stream, const char *format, ...);
 
-//int printf(const char *format, ...);
+int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
 
 int scanf(const char *format, ...);
-int snprintf(char *s, size_t n, const char *format, ...);
-int sprintf(char *s, const char *format, ...);
+int snprintf(char *s, size_t n, const char *format, ...) __attribute__((format(printf, 3, 4)));
+int sprintf(char *s, const char *format, ...) __attribute__((format(printf, 2, 3)));
 int sscanf(const char *s, const char *format, ...);
 int vfprintf(FILE *stream, const char *format, va_list arg);
 int vfscanf(FILE *stream, const char *format, va_list arg);
@@ -84,6 +83,10 @@ void clearerr(FILE *stream);
 int feof(FILE *stream);
 int ferror(FILE *stream);
 void perror(const char *s);
+
+// What the printf functions have in common (doprintf.c): calls fn for each
+// character, until it returns something other than 0
+int __do_printf(const char *fmt, va_list args, int (*fn)(unsigned int c, void **helper), void *ptr, int *error);
 
 // Set up and tear down stdio's streams (the end flushes and closes them all)
 void __stdio_startup(void);

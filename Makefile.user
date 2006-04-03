@@ -16,7 +16,7 @@ ifndef START_BIN_FILE
 START_BIN_FILE=$(STAGING)/lib/startbin.o
 endif
 
-# libc: only libuser.a for now, as libcfileio, libconsole, libvfs and libthing
+# libc: only libuser.a for now, as libconsole, libvfs and libthing
 # still use the old kernel's IPC (svn r940 stopped building them)
 LIBC = $(STAGING)/lib/libuser.a
 LDOPTS+=$(LIBC)

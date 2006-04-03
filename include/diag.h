@@ -9,35 +9,27 @@
 extern "C" {
 #endif
 
-// The functions to use from here are:
-//  printf(x,...) should work nicely (except for missing format codes): it
-//    writes to stdout, the process's console (console/console.h has print)
+// The functions to use from here write to the debug port, which bochs and qemu
+// print (0xe9). They don't need any other program to be running:
+//  debug_printf(x, ...) - printf (stdio.h's writes to the console)
+//  debug_puts(x) - puts, and debug_putchar(c) - putchar
 //  debug(x, ...) - prints if debug mode is on
-//  warning(x, ...) - just like print at the moment
-//  error(x, ...) - prints the message (on the debug port too) and then exits the thread
-//  assert(b) - in debug mode, prints an error if b is false
+//  warning(x, ...) - just like debug_printf at the moment
+//  error(x, ...) - prints the message and then ends the thread
+// (assert is in assert.h)
 
-// These functions actually send an IPC to console.bin.
-// So that needs to be loaded by GRUB (it will wait for it to start).
-// As long as it's not deleted from the SUBDIRS line in user/Makefile,
-// it should be fine.
+int debug_putchar(int c);
+int debug_puts(const char *string);
+int debug_printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
 
 #ifndef NDEBUG
-#define debug printf
-#define assert_strify(x) #x
-#define assert(cond) do{if(!(cond)){ error("Assertion failed at file " __FILE__ " line %d: %s", __LINE__, #cond);}} while(0)
+#define debug debug_printf
 #else
 #define debug(...) do {} while(0)
-#define assert(cond) ((void)0)
 #endif
 
-int printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
-#define dprintf printf
-int e9_print(const char *string); // straight to the debug port (bochs/qemu port 0xe9)
-void printf_bochs(const char *format, ...) __attribute__((format(printf, 1, 2))); // printf to the debug port
-
-#define error(str, ...) ({printf_bochs(str, ##__VA_ARGS__); dprintf(str, ##__VA_ARGS__); thread_destroy_self(); })
-#define warning dprintf
+#define error(str, ...) ({debug_printf(str, ##__VA_ARGS__); thread_destroy_self(); })
+#define warning debug_printf
 
 #ifdef __cplusplus
 };

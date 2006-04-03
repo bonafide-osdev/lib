@@ -3,7 +3,7 @@
 
 #include "types.h"
 #include "os.h"
-#include "malloc.h"
+#include "stdlib.h"
 #include "string.h"
 
 #define CODE_ramdisk_read	0x01

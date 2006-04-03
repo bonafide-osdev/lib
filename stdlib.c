@@ -469,8 +469,6 @@ void srand(unsigned int seed)
 	__rand_next = seed;
 }
 
-#include "malloc.h"
-
 void abort(void)
 {
 	_Exit(EXIT_FAILURE);

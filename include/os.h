@@ -1,6 +1,6 @@
 // These are the raw interfaces to the system calls.
 // You might want to find a higher-level function for some of these:
-// - #include "malloc.h" to get malloc and free instead of balloc and bunalloc.
+// - #include "stdlib.h" to get malloc and free instead of balloc and bunalloc.
 //   malloc and free should be more efficient and easier to use.
 // - #include "threads.h" to get create_thread and exit_thread, which are much
 //   nicer than thread_create and thread_destroy_self.

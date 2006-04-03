@@ -1,5 +1,5 @@
 # (not built: block.c dma.c elfload.c vfs.c, which need the old IPC)
-C_CODE = syscalls.c string.c strdup.c malloc.c locks.c threads.c stdio.c stdlib.c complex.c fenv.c errno.c time.c unistd.c cstart.c
+C_CODE = syscalls.c string.c strdup.c malloc.c locks.c threads.c stdio.c doprintf.c sprintf.c cfileio.c assert.c stdlib.c complex.c fenv.c errno.c time.c unistd.c cstart.c
 ASM_CODE = threads_helper.s setjmp.s
 ALL_OBJS += start.o startbin.o
 CLEAN = libuser.a start.o startbin.o
@@ -19,9 +19,10 @@ INSTALL_LIBS = libuser.a start.o startbin.o
 # malloc.c is Doug Lea's public domain malloc, kept as it was imported: its
 # own DEBUG (internal consistency checks, which need assert.h) is not the
 # system's DEBUG, and the warnings below come from its deliberate
-# fall-through and K&R style rather than from bugs.
+# fall-through and style rather than from bugs.
 MALLOC_CFLAGS = $(filter-out -DDEBUG,$(CFLAGS)) -DDEBUG=0 \
-	-Wno-implicit-fallthrough -Wno-unused-parameter -Wno-sign-compare
+	-Wno-implicit-fallthrough -Wno-unused-parameter -Wno-sign-compare \
+	-Wno-unused-value
 
 malloc.o : malloc.c
 	@echo Compiling $(<)...
