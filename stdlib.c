@@ -503,7 +503,7 @@ void _Exit(int status)
 	(void)status;	// (no atexit handlers or flushing: svn's ran them)
 	// (the kernel can't end a process yet, only a thread)
 	thread_destroy_self();
-	while (1) ; // (and it doesn't end those yet)
+	while (1) ;
 }
 
 char *getenv(const char *name)
