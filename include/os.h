@@ -29,6 +29,7 @@ bool get_module_name(u32 index, char * name, size_t name_length, size_t * module
 bool map_module(u32 index, void * address, size_t size);
 
 // CAPS
+#define IPC_CAP 3 // what the kernel calls ipc_cap_t
 bool create_cap(cap_id cap, cap_id *caps);
 cap_id give_cap(cap_id cap, cap_id donation);
 bool cap_destroy(cap_id cap);
