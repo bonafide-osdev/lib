@@ -19,8 +19,10 @@ endif
 # libc: only libuser.a for now, as libconsole, libvfs and libthing
 # still use the old kernel's IPC (svn r940 stopped building them)
 LIBC = $(STAGING)/lib/libuser.a
-LDOPTS+=$(LIBC)
-ALL_OBJS+=$(LIBC)
+# the system calls (libos)
+LIBOS = $(STAGING)/lib/libbfos.a
+LDOPTS+=$(LIBC) $(LIBOS)
+ALL_OBJS+=$(LIBC) $(LIBOS)
 ALL_OBJS+=$(START_FILE)
 ifdef BINARY_MODULE
 ALL_OBJS+=$(START_BIN_FILE)
