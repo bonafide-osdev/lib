@@ -1,34 +1,22 @@
 # The template user makefile
 
 # The startup code linked first (C++ programs too: it runs their
-# constructors). Programs are ELF, which devmgr starts through elfload, unless
-# they set BINARY_MODULE: then they're flat binaries with the header the
-# kernel reads, for the ones it starts itself (svn r677)
-#
-# From svn r943 they're ELF again: the kernel starts loader, which loads them
+# constructors). Programs are ELF: the kernel starts loader, which loads them
+# (svn r943)
 
 ifndef START_FILE
 START_FILE=$(STAGING)/lib/start.o
 endif
 
-# The header the kernel reads, for programs it starts itself (BINARY_MODULE)
-ifndef START_BIN_FILE
-START_BIN_FILE=$(STAGING)/lib/startbin.o
-endif
-
-# libc: only libuser.a for now, as libconsole, libvfs and libthing
-# still use the old kernel's IPC (svn r940 stopped building them)
+# libc
 LIBC = $(STAGING)/lib/libuser.a
 # the system calls (libos)
 LIBOS = $(STAGING)/lib/libbfos.a
 LDOPTS+=$(LIBC) $(LIBOS)
 ALL_OBJS+=$(LIBC) $(LIBOS)
 ALL_OBJS+=$(START_FILE)
-ifdef BINARY_MODULE
-ALL_OBJS+=$(START_BIN_FILE)
-endif
 CFLAGS+=-I$(STAGING)/include
-CXXFLAGS+=-I$(STAGING)/include/c++ -I$(STAGING)/include
+CXXFLAGS+=-I$(STAGING)/include
 INSTALL_BINS+=$(MODULE_NAME).bin
 
 all: $(MODULE_NAME).bin $(ALL_TARGETS)
@@ -41,8 +29,4 @@ LIBGCC := $(shell $(GCC) -print-libgcc-file-name)
 
 $(MODULE_NAME).bin: $(ALL_OBJS)
 	@echo Linking $(MODULE_NAME) process...
-ifdef BINARY_MODULE
-	$(Q)$(LD) --oformat binary -o $(@) -T $(BUILD_HELPERS)/user-link.ld -Map $(@).map $(START_BIN_FILE) $(START_FILE) $(OBJECTS) $(LDOPTS) $(LIBGCC)
-else
 	$(Q)$(LD) -o $(@) -T $(BUILD_HELPERS)/elf.ld -Map $(@).map $(START_FILE) $(OBJECTS) $(LDOPTS) $(LIBGCC)
-endif

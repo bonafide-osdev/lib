@@ -1,17 +1,16 @@
-# (not built: block.c dma.c elfload.c vfs.c, which need the old IPC)
-C_CODE = string.c strdup.c malloc.c locks.c threads.c stdio.c doprintf.c sprintf.c cfileio.c assert.c stdlib.c complex.c fenv.c errno.c time.c unistd.c cstart.c
+# (not built: cfileio.c, which needs libvfs)
+C_CODE = string.c strdup.c malloc.c locks.c threads.c stdio.c doprintf.c sprintf.c assert.c stdlib.c complex.c fenv.c errno.c time.c unistd.c cstart.c
 ASM_CODE = threads_helper.s setjmp.s
-ALL_OBJS += startbin.o
-CLEAN = libuser.a startbin.o
+CLEAN = libuser.a
 
-all: $(OBJECTS) libuser.a startbin.o
+all: $(OBJECTS) libuser.a
 
 # (the system calls are libos's, from svn r1080)
 CFLAGS += -Iinclude -I$(STAGING)/include
 
 LIB_NAME = libuser
 
-INSTALL_LIBS = libuser.a startbin.o
+INSTALL_LIBS = libuser.a
 
 # This one has special options for the moment
 # (it apparently needs loads of optimisations to
@@ -35,7 +34,7 @@ install-dev-extras:
 	@cp -R include/. $(DESTDIR)/include/
 	@mkdir -p $(DESTDIR)/build/
 	@cp Makefile.user $(DESTDIR)/build/
-	@cp user-link.ld elf.ld $(DESTDIR)/build/
+	@cp elf.ld $(DESTDIR)/build/
 
 install-dev: install-dev-extras
 
