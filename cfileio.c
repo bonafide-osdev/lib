@@ -5,9 +5,9 @@
 #include "thing/libthing.h"
 #include "console/console.h"
 #include "vfs/vfs.h"
-#include "diag.h"
-#include "locks.h"
-#include "os.h"
+#include "extra/diag.h"
+#include "extra/locks.h"
+#include "os/os.h"
 
 // Streams are libthing things (svn r696): stdin, stdout and stderr are the
 // process's console (libconsole), and fopen's files come from the VFS

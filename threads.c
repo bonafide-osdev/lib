@@ -1,10 +1,10 @@
-#include "threads.h"
+#include "extra/threads.h"
 #include "stdarg.h"
-#include "os.h"
-#include "types.h"
+#include "os/os.h"
+#include "os/types.h"
 #include "stdlib.h"
-#include "diag.h"
-#include "locks.h"
+#include "extra/diag.h"
+#include "extra/locks.h"
 
 extern void create_thread_helper(void);
 

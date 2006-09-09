@@ -1,8 +1,8 @@
 #ifndef user_threads_h
 #define user_threads_h
 
-#include "types.h"
-#include "cap.h"
+#include "os/types.h"
+#include "os/cap.h"
 
 #ifdef __cplusplus
 extern "C" {

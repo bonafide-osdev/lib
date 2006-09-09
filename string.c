@@ -1,6 +1,5 @@
 #include "string.h"
 #include "errno.h"
-#include "stdarg.h"
 
 // memcpy, memchr, strcpy, strncpy, memset and memsetw are from Linux's
 // include/asm-i386/string.h (svn r668): "NO Copyright (C) 1991, 1992 Linus
@@ -119,22 +118,6 @@ int strcmp(const char *s, const char *t)
 	return (0);
 }
 
-// Compares, ignoring case
-int strcasecmp(const char *s, const char *t)
-{
-	int i;
-	if (!s || !t)
-	{
-		return 0;
-	}
-	i = 0;
-	while(toupper((unsigned char)s[i]) == toupper((unsigned char)t[i]) && t[i] != '\0' && s[i] != '\0') { i++; }
-	if(s[i] != '\0' || t[i] != '\0'){
-		return toupper((unsigned char)s[i]) - toupper((unsigned char)t[i]);
-	}
-	return (0);
-}
-
 // Compares at most count characters (as unsigned chars)
 int strncmp(const char *cs, const char *ct, size_t count)
 {
@@ -174,10 +157,6 @@ void * memset(void * s, int c, size_t count) {
 	return __memset(s, 0x01010101UL*(unsigned char)c, count);
 }
 
-void * memsetw(void *dest, int val, size_t size) {
-	return __memset(dest, 0x00010001UL*(u16)val, size * 2);
-}
-
 size_t strlen(const char *str){
 	size_t retval;
 
@@ -189,99 +168,6 @@ size_t strlen(const char *str){
 	for(retval = 0; *str != '\0';str++)retval++;
 	return retval;
 }
-
-static int __attribute__((unused)) l2str(unsigned char *dest, unsigned long num,unsigned short base) {
-	unsigned char j=0, i,r;
-	unsigned long temp;
-	unsigned char tmp;
-
-	if(base > 16){
-		base = 16;
-	}
-	if(num >= (unsigned long)base){
-		do {
-			temp = (num%base);
-			if(temp < 10){
-				dest[j++] = '0' + temp; //Get the ascii code of the digit
-			}else{
-				dest[j++] = 'A' + (temp-10); // Get the ascii code of the letter
-			}
-			num = num / base;
-		} while(num);
-		r = j;
-		dest[j--]='\0'; //Null terminate the string
-
-		// But now dest is reversed so reverse it
-		for(i=0; i<=j; --j,i++) {
-			tmp = dest[i];
-			dest[i] = dest[j];
-			dest[j] = tmp;
-		}
-	}else{
-		r = 1;
-		if(num < 10){
-			dest[j++] = '0' + num; //Get the ascii code of the digit
-		}else{
-			dest[j++] = 'A' + (num-10); // Get the ascii code of the letter
-		}
-	}
-	return r;
-}
-
-/*int vsprintf(char *result,const char *frmt,va_list args){
-	int i=0,o=0,i2=0,arg_count=0,v;
-	char *c;
-	while(frmt[i] != '\0'){
-		if(frmt[i] != '%'){
-			result[o] = frmt[i];
-			i++;o++;
-		}else{
-			if(frmt[i+1] == 'i' || frmt[i+1] == 'd'){
-				v = va_arg(args,int);
-				if (v < 0) {
-					result[o++] = '-';
-					v = -v;
-				}
-				i2 = l2str((unsigned char *)&result[o],v,10);
-				o += i2;
-				i += 2;
-			}else if(frmt[i+1] == 'x'){
-				v = va_arg(args,int);
-				i2 = l2str((unsigned char *)&result[o],v,16);
-				o += i2;
-				i += 2;
-			}else if(frmt[i+1] == 'c'){
-				result[o] = va_arg(args, int);
-				o++;
-				i += 2;
-			}else if(frmt[i+1] == 's'){
-				i2 = 0;
-				c = va_arg(args,char *);
-				while(c[i2] != '\0'){
-					result[o] = c[i2];
-					o++; i2++;
-				}
-				i += 2;
-			}else{
-				result[o] = frmt[i];
-				i++;o++;
-			}
-		}
-	}
-	result[o] = '\0';
-	return o;
-}
-
-int sprintf(char * result, const char * format, ...) {
-
-	int res;
-
-	va_list args;
-	va_start(args,format);
-	res = vsprintf(result, format, args);
-	va_end(args);
-	return res;
-}*/
 
 char * strcat (char *restrict to, const char *restrict from) {
 	if (!to || !from)
@@ -299,26 +185,6 @@ char *strerror(int errnum)
 		return (char *)__errstr[errnum];
 	}
 	return (char *)"Unknown Error";
-}
-
-char *strlwr(char *s)
-{
-	size_t i;
-	for (i = 0; s[i] != '\0'; i++)
-	{
-		s[i] = tolower((unsigned char)s[i]);
-	}
-	return s;
-}
-
-char *strupr(char *s)
-{
-	size_t i;
-	for (i = 0; s[i] != '\0'; i++)
-	{
-		s[i] = toupper((unsigned char)s[i]);
-	}
-	return s;
 }
 
 // Whether c is one of set's characters
@@ -420,4 +286,48 @@ char *strstr(const char *s, const char *find)
 		s--;
 	}
 	return ((char *)s);
+}
+
+// The next of str's parts that are separated by characters in sep, or NULL
+// when there are no more. It's given NULL for str after the first, and
+// overwrites the separator after the part.
+char *strtok(char *restrict str, const char *restrict sep)
+{
+	static char *next; // (one for all the threads)
+	if (str == NULL) {
+		str = next;
+	}
+	if (str == NULL) {
+		return NULL;
+	}
+	str += strspn(str, sep);
+	if (*str == '\0') {
+		next = NULL;
+		return NULL;
+	}
+	char *end = str + strcspn(str, sep);
+	if (*end != '\0') {
+		*end = '\0';
+		next = end + 1;
+	} else {
+		next = NULL;
+	}
+	return str;
+}
+
+// There's only the C locale
+int strcoll(const char *str1, const char *str2)
+{
+	return strcmp(str1, str2);
+}
+
+size_t strxfrm(char *restrict str1, const char *restrict str2, size_t count)
+{
+	size_t length = strlen(str2);
+	if (count > 0) {
+		size_t n = length < count ? length : count - 1;
+		memcpy(str1, str2, n);
+		str1[n] = '\0';
+	}
+	return length;
 }

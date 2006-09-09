@@ -1,5 +1,5 @@
 # (not built: cfileio.c, which needs libvfs)
-C_CODE = string.c strdup.c malloc.c locks.c threads.c stdio.c doprintf.c sprintf.c assert.c stdlib.c complex.c fenv.c errno.c time.c unistd.c cstart.c
+C_CODE = string.c strdup.c malloc.c locks.c threads.c stdio.c doprintf.c sprintf.c assert.c stdlib.c complex.c fenv.c errno.c time.c unistd.c cstart.c extra.c
 ASM_CODE = threads_helper.s setjmp.s
 CLEAN = libuser.a
 

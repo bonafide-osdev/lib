@@ -1,7 +1,7 @@
 #ifndef _STDLIB_H
 #define _STDLIB_H
 
-#include "types.h"
+#include "os/types.h"
 #include "errno.h"
 #include "ctype.h"
 #include "stdio.h"
@@ -26,17 +26,6 @@ typedef short wchar_t;
 #define _MAX_EXIT_HANDLERS	32
 typedef void(*_exithandler)(void);
 typedef int(*_searchfunc)(const void *, const void *);
-
-#ifndef NAN
-#define NAN	(0.0 / 0.0)
-#endif
-
-#ifndef INFINITY
-#define INFINITY	(1.0 / 0.0)
-#ifndef INF
-#define INF INFINITY
-#endif
-#endif
 
 #ifndef NULL
 #define NULL	0

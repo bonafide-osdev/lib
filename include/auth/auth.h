@@ -1,8 +1,8 @@
 #ifndef _AUTH_H
 #define _AUTH_H
 
-#include "types.h"
-#include "cap.h"
+#include "os/types.h"
+#include "os/cap.h"
 
 #define AUTH_ADD_SERV 0x1000
 

@@ -1,37 +1,57 @@
 #ifndef _MATH_H
 #define _MATH_H
 
-#if FLT_EVAL_METHOD == 0
-#define double_t double
+#include "errno.h" // for EDOM and ERANGE
+
+// (what the compiler uses to work out a float or a double)
+#if __FLT_EVAL_METHOD__ == 0
 #define float_t	float
-#elif FLT_EVAL_METHOD == 1
 #define double_t double
+#elif __FLT_EVAL_METHOD__ == 1
 #define float_t double
-#else
 #define double_t double
-#define float_t float
+#else
+#define float_t long double
+#define double_t long double
 #endif
 
-#ifndef INFINITY
-#define INFINITY        (1.0 / 0.0)
-#ifndef INF
-#define INF INFINITY
-#endif
-#endif
+// the biggest values (really they're overflows)
+#define HUGE_VAL	(__builtin_huge_val())
+#define HUGE_VALF	(__builtin_huge_valf())
+#define HUGE_VALL	(__builtin_huge_vall())
+// a value thats represents infinity
+#define INFINITY	(__builtin_inff())
+// Not a number
+#define NAN	(__builtin_nanf(""))
 
-#ifndef HUGE_VAL
-#define HUGE_VAL        (__builtin_huge_val())
-#endif
-#ifndef HUGE_VALF
-#define HUGE_VALF       (__builtin_huge_valf())
-#endif
-#ifndef HUGE_VALL
-#define HUGE_VALL       (__builtin_huge_vall())
-#endif
-
-#ifndef NAN
-#define NAN	(0.0 / 0.0)
-#endif
+// some vital constants
+#define M_E	2.7182818284590452354	// natural logarithm base
+#define M_LOG2E	1.4426950408889634074	// log base 2 of e
+#define M_LOG10E	0.43429448190325182765	// log base 10 of e
+#define M_LN2	0.69314718055994530942	// natural log of 2
+#define M_LN10	2.30258509299404568402	// natural log of 10
+#define M_PI	3.14159265358979323846	// pi
+#define M_PI_2	1.57079632679489661923	// pi/2
+#define M_PI_4	0.78539816339744830962	// pi/4
+#define M_1_PI	0.31830988618379067154	// 1/pi
+#define M_2_PI	0.63661977236758134308	// 2/pi
+#define M_2_SQRTPI	1.12837916709551257390	// 2/sqrt(pi)
+#define M_SQRT2	1.41421356237309504880	// sqrt(2)
+#define M_SQRT1_2	0.70710678118654752440	// 1/sqrt(2)
+// and the extra long values for long double
+#define M_El	2.7182818284590452353602874713526625L
+#define M_LOG2El	1.4426950408889634073599246810018921L
+#define M_LOG10El	0.4342944819032518276511289189166051L
+#define M_LN2l	0.6931471805599453094172321214581766L
+#define M_LN10l	2.3025850929940456840179914546843642L
+#define M_PIl	3.1415926535897932384626433832795029L
+#define M_PI_2l	1.5707963267948966192313216916397514L
+#define M_PI_4l	0.7853981633974483096156608458198757L
+#define M_1_PIl	0.3183098861837906715377675267450287L
+#define M_2_PIl	0.6366197723675813430755350534900574L
+#define M_2_SQRTPIl	1.1283791670955125738961589031215452L
+#define M_SQRT2l	1.4142135623730950488016887242096981L
+#define M_SQRT1_2l	0.7071067811865475244008443621048490L
 
 #define FP_ILOGB0	INT_MIN
 #define FP_ILOGBNAN	INT_MAX
@@ -39,14 +59,22 @@
 #define MATH_ERRNO	1
 #define MATH_ERREXCEPT	2
 
-#define math_errhandling	(int)(MATH_ERRNO | MATH_ERREXCEPT)
+// (only errno's used so far)
+#define math_errhandling	MATH_ERRNO
 
-#define fpclassify(x)	((sizeof(x) == sizeof(float)) ? __fpclassify_f(x) : (sizeof(x) == sizeof(double)) ? __fpclassify_d(x) : __fpclassify_ld(x))
-#define isinfinite(x)	((sizeof(x) == sizeof(float)) ? __isinfinite_f(x) : (sizeof(x) == sizeof(double)) ? __isinfinite_d(x) : __isinfinite_ld(x))
-#define isinf(x)	((sizeof(x) == sizeof(float)) ? __isinf_f(x) : (sizeof(x) == sizeof(double)) ? __isinf_d(x) : __isinf_ld(x))
-#define isnan(x)	__isnan(x)
-#define isnormal(x)	((sizeof(x) == sizeof(float)) ? __isnormal_f(x) : (sizeof(x) == sizeof(double)) ? __isnormal_d(x) : __isnormal_ld(x))
-#define signbit(x)	__signbit(x)
+enum { FP_NAN, FP_INFINITE, FP_ZERO, FP_SUBNORMAL, FP_NORMAL };
+#define FP_NAN	FP_NAN
+#define FP_INFINITE	FP_INFINITE
+#define FP_ZERO	FP_ZERO
+#define FP_SUBNORMAL	FP_SUBNORMAL
+#define FP_NORMAL	FP_NORMAL
+
+#define fpclassify(x)	__builtin_fpclassify(FP_NAN, FP_INFINITE, FP_NORMAL, FP_SUBNORMAL, FP_ZERO, x)
+#define isfinite(x)	__builtin_isfinite(x)
+#define isinf(x)	__builtin_isinf(x)
+#define isnan(x)	__builtin_isnan(x)
+#define isnormal(x)	__builtin_isnormal(x)
+#define signbit(x)	__builtin_signbit(x)
 
 double acos(double x);
 float acosf(float x);
@@ -269,13 +297,13 @@ double fma(double x, double y, double z);
 float fmaf(float x, float y, float z);
 long double fmal(long double x, long double y, long double z);
 
-// bah, what the heck... close enough for now
-#define isgreater(x, y)		(x > y)
-#define isgreaterequal(x, y)	(x >= y)
-#define isless(x, y)		(x < y)
-#define islessequal(x, y)	(x <= y)
-#define islessgreater(x, y)	((x > y) || (y > x))
-// what the heck does 'unordered" mean?
-#define isunordered(x, y)	0
+// (none of these raise an exception for something that's not a number)
+#define isgreater(x, y)		__builtin_isgreater(x, y)
+#define isgreaterequal(x, y)	__builtin_isgreaterequal(x, y)
+#define isless(x, y)		__builtin_isless(x, y)
+#define islessequal(x, y)	__builtin_islessequal(x, y)
+#define islessgreater(x, y)	__builtin_islessgreater(x, y)
+// if either's not a number
+#define isunordered(x, y)	__builtin_isunordered(x, y)
 
 #endif	/*	_MATH_H	*/

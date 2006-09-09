@@ -2,8 +2,8 @@
  * sprintf functions are in sprintf.c) */
 
 #include "stdio.h"
-#include "diag.h"
-#include "io.h"
+#include "extra/diag.h"
+#include "extra/io.h"
 
 int sscanf(const char *s, const char *format, ...)
 {

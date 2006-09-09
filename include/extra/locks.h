@@ -3,7 +3,7 @@
 #ifndef user_locks_h
 #define user_locks_h
 
-#include "types.h"
+#include "os/types.h"
 
 #ifdef __cplusplus
 extern "C" {

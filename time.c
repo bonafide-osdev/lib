@@ -1,6 +1,6 @@
 #include "time.h"
-#include "types.h"
-#include "shared.h"
+#include "os/types.h"
+#include "extra/shared.h"
 #include "stdio.h"
 
 // The kernel counts hundredths of a second from the start of year 0 (in the

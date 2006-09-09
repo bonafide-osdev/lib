@@ -1,7 +1,7 @@
 // The system's settings for Doug Lea's malloc, which follows as it was
 // released, apart from the locks (BFOS_LOCKS)
-#include "os.h"
-#include "locks.h"
+#include "os/os.h"
+#include "extra/locks.h"
 
 #undef linux
 #define USE_LOCKS 1

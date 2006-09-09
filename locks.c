@@ -1,6 +1,6 @@
-#include "locks.h"
-#include "os.h"
-#include "diag.h"
+#include "extra/locks.h"
+#include "os/os.h"
+#include "extra/diag.h"
 #include <string.h>
 
 void grab_lock(lock * l) {

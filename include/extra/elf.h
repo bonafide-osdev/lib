@@ -3,7 +3,7 @@
 #ifndef elf_h
 #define elf_h
 
-#include "types.h"
+#include "os/types.h"
 
 typedef u32 Elf32_Addr;
 typedef u16 Elf32_Half;

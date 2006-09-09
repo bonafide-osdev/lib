@@ -1,7 +1,7 @@
 #ifndef kernel_io_h
 #define kernel_io_h
 
-#include "types.h"
+#include "os/types.h"
 
 // Some I/O functions
 

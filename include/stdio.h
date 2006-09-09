@@ -1,14 +1,14 @@
 #ifndef _STDIO_H
 #define _STDIO_H
 
-#include "types.h"
+#include "os/types.h"
 #include "errno.h"
 #include "stdarg.h"
 #include "limits.h"
 #include "string.h"
 #include "stdlib.h"
 #include "ctype.h"
-#include "diag.h"
+#include "extra/diag.h"
 
 #ifdef __cplusplus
 extern "C" {
