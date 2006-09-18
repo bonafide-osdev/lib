@@ -1,5 +1,6 @@
 // this is where extra functions (that dont really have a home) live
-#include "string.h"
+#include "extra/extra.h"
+#include "ctype.h"
 
 // Compares, ignoring case
 int strcasecmp(const char *s, const char *t)

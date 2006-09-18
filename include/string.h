@@ -49,13 +49,8 @@ char *strstr(const char *str1, const char *str2);
 char *strtok(char *restrict str, const char *restrict sep);
 char *strerror(int errnum);
 
-// These aren't in the standard (all but strdup are in extra.c)
+// (not in the standard)
 char *strdup(const char *str);
-int strcasecmp(const char *str1, const char *str2);
-char *strlwr(char *s);
-char *strupr(char *s);
-// size 16-bit values
-void *memsetw(void *dest, int val, size_t size);
 
 #ifdef __cplusplus
 };
