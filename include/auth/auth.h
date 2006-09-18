@@ -6,18 +6,16 @@
 
 #define AUTH_ADD_SERV 0x1000
 
-// What auth is sent. The packets can come one after the other, so the size of
-// the data is a multiple of 4 (AUTH_ROUND)
-#define AUTH_ROUND(X) (((X) + 3) & ~3)
+// What auth is sent
 typedef struct auth_s {
 	u32 type;
 	u16 data_length;
 	char data[] __attribute__((aligned(4)));
 } auth_packet;
 
-// (AUTH_ADD_SERV) a program, and the cap to talk to it with
+// (AUTH_ADD_SERV) a program. The cap to talk to it with is sent with the message
 typedef struct auth_add_s {
-	cap_id cap;
+	cap_id cap; // (auth fills it in)
 	u8 nlength;
 	char name[]; // (ended by a 0, which nlength leaves out)
 } auth_add_service;
