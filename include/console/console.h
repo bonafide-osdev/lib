@@ -1,0 +1,10 @@
+#ifndef _CONSOLE_H
+#define _CONSOLE_H
+
+#include "os/types.h"
+
+typedef struct console_s {
+	u64 id;
+} console;
+
+#endif

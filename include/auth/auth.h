@@ -6,6 +6,10 @@
 
 #define AUTH_ADD_SERV 0x1000
 
+typedef struct user_s {
+	u64 uid;
+} user_t;
+
 // What auth is sent
 typedef struct auth_s {
 	u32 type;
@@ -28,5 +32,8 @@ typedef struct user_mp_s {
 	int path_length; // how long is the rest of the path
 	char path[]; // rest of the path on the device/partition
 } user_mp_t;
+
+// (in libauth)
+bool user_compare(user_t u1, user_t u2); // are they the same user?
 
 #endif	/*	_AUTH_H	*/
