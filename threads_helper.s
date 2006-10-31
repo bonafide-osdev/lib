@@ -44,5 +44,5 @@ exit_thread_helper:
 
 	; Now we can exit the thread
 .exit:
-	int 0x44 ; thread_destroy_self
+	int 0x54 ; thread_destroy_self
 	jmp .exit
