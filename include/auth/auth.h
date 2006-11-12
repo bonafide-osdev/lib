@@ -4,7 +4,7 @@
 #include "os/types.h"
 #include "os/cap.h"
 
-#define AUTH_ADD_SERV 0x1000
+#define AUTH_ADD_SERV 0xAA5
 
 typedef struct user_s {
 	u64 uid;
