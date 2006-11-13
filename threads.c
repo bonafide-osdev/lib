@@ -48,7 +48,7 @@ cap_id create_thread(thread_func func, size_t stack_size,
 			free(stack);
 			va_end(args);
 			warning("Too many parameters for a thread\n");
-			return 0;
+			return (cap_id){ CAP_ALL };
 		}
 
 		switch(*format) {
@@ -64,7 +64,7 @@ cap_id create_thread(thread_func func, size_t stack_size,
 				free(stack);
 				va_end(args);
 				debug_printf("Unknown format %c\n", *format);
-				return 0;
+				return (cap_id){ CAP_ALL };
 		}
 
 		format ++ ;
@@ -88,11 +88,11 @@ cap_id create_thread(thread_func func, size_t stack_size,
 	unsigned slot = 0;
 	while (slot < MAX_TASKS && thread_stacks[slot].start != 0) slot++;
 	
-	cap_id result = 0;
+	cap_id result = { CAP_ALL };
 	if (slot < MAX_TASKS)
 		result = thread_create((pointer)create_thread_helper, top_of_stack);
 	
-	if (result == 0) {
+	if (result.id == CAP_ALL) {
 		free(stack);
 	} else {
 		thread_stacks[slot].start = (pointer)stack;
