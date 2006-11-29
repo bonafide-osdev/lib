@@ -20,9 +20,11 @@ typedef struct devmgr_dad_s {
 	char name[]; // (ended by a 0, which driver leaves out)
 } devmgr_add_driver;
 
-// (DEVMGR_ADD_BUS) the driver that sends it is for a bus
+// (DEVMGR_ADD_BUS) the driver that sends it is for a bus. devmgr sends it back
+// with the driver's id
 typedef struct devmgr_dab_s {
-	char name[16]; // (ended by a 0)
+	char name[16]; // bus name (ended by a 0)
+	u32 id; // from devmgr, the id it gave the driver (0: it couldn't add it)
 } devmgr_add_bus;
 
 #endif	/*	_DEVMGR_H */
