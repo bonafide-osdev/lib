@@ -6,6 +6,7 @@
 #define DEVMGR_ADD_DRIVER 0xDAD
 #define DEVMGR_ADD_BUS 0xDAB
 #define DEVMGR_BUS_ADD_DEVICE 0xDBAD
+#define DEVMGR_BUS_GET_INFO 0xDB61
 
 // What devmgr is sent
 typedef struct devmgr_s {
@@ -40,5 +41,23 @@ typedef struct devmgr_dbad_s {
 	u32 status; // DEVICE_CONNECTED | DEVICE_ACTIVE. From devmgr, the id it gave the
 	            // device (0: it couldn't add it)
 } devmgr_bus_add_device;
+
+// What can be asked about a device
+typedef enum { devmgr_none, devmgr_io, devmgr_irq, devmgr_mem, devmgr_vendev, devmgr_cust } devmgr_info_type;
+
+typedef struct devmgr_dbgip_s {
+	u64 start; // the start of what was asked for (devmgr_vendev: the vendor's id)
+	u64 length; // how long it is (devmgr_vendev: the device's id)
+	u64 extra; // anything extra that should be known
+} devmgr_bus_get_info_part;
+
+// (DEVMGR_BUS_GET_INFO) devmgr asks a bus's driver about a device, and it sends
+// this back, with the answer
+typedef struct devmgr_dbgi_s {
+	u32 id; // bus's id for the device. From the bus, devmgr's id for it
+	devmgr_info_type dit; // what's asked for
+	u32 len; // how many parts the answer has
+	devmgr_bus_get_info_part info[];
+} devmgr_bus_get_info;
 
 #endif	/*	_DEVMGR_H */
