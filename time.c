@@ -1,9 +1,9 @@
 #include "time.h"
 #include "os/types.h"
-#include "extra/shared.h"
+#include "os/os.h"
 #include "stdio.h"
 
-// The kernel counts hundredths of a second from the start of year 0 (in the
+// The kernels count hundredths of a second from the start of year 0 (in the
 // Gregorian calendar); time_t here is whole seconds from then. There are no
 // time zones: local time is the CMOS clock's.
 
@@ -34,7 +34,11 @@ static bool leap_year(time_t year){
 }
 
 time_t time(time_t *timer){
-	time_t now = (shared_page->time)/100;
+	u64 now;
+	if(!get_time(&now)){
+		return 0;
+	}
+	now /= 100;
 	if(timer != NULL){
 		*timer = now;
 	}
