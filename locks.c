@@ -9,7 +9,7 @@ void grab_lock(lock * l) {
 		yield();
 }
 
-// Be careful. threads_helper.s has to reset a lock by setting its value to 0
+// Be careful. exit_thread (threads.c) has to reset a lock by setting its value to 0
 // (it can't call release_lock because at that point it doesn't have a stack).
 void release_lock(lock * l) {
 	*(volatile lock *)l = 0;
