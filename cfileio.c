@@ -6,7 +6,7 @@
 #include "console/console.h"
 #include "vfs/vfs.h"
 #include "extra/diag.h"
-#include "extra/locks.h"
+#include "pthread.h"
 #include "os/os.h"
 
 // Streams are libthing things (svn r696): stdin, stdout and stderr are the
@@ -40,7 +40,7 @@ FILE *stdout;
 FILE *stderr;
 
 static FILE *open_streams;
-static lock streams_lock = initial_lock;
+static pthread_mutex_t streams_lock = PTHREAD_MUTEX_INITIALIZER;
 static u8 __stdio_get_fmode(const char *mode)
 {
 	u8 ret = 0;
@@ -147,14 +147,14 @@ static FILE *open_thing(FILE *stream, thing *t, const char *mode)
 	// Now try to buffer it: things that can't be stay unbuffered
 	setvbuf(stream, NULL, _IOFBF, BUFSIZ);
 
-	grab_lock(&streams_lock);
+	pthread_mutex_lock(&streams_lock);
 	stream->next = open_streams;
 	if (open_streams)
 	{
 		open_streams->prev = stream;
 	}
 	open_streams = stream;
-	release_lock(&streams_lock);
+	pthread_mutex_unlock(&streams_lock);
 	return stream;
 }
 
@@ -164,7 +164,7 @@ static int close_stream(FILE *stream)
 {
 	int result = fflush(stream);
 
-	grab_lock(&streams_lock);
+	pthread_mutex_lock(&streams_lock);
 	if (stream->prev)
 	{
 		stream->prev->next = stream->next;
@@ -177,7 +177,7 @@ static int close_stream(FILE *stream)
 	{
 		stream->next->prev = stream->prev;
 	}
-	release_lock(&streams_lock);
+	pthread_mutex_unlock(&streams_lock);
 
 	free_buffer(stream);
 	thing_close(stream->thing);
@@ -271,7 +271,7 @@ int fflush(FILE *stream)
 	{
 		// All of them
 		int result = 0;
-		grab_lock(&streams_lock);
+		pthread_mutex_lock(&streams_lock);
 		for (FILE *s = open_streams; s; s = s->next)
 		{
 			if (flush_buffer(s) == EOF)
@@ -279,7 +279,7 @@ int fflush(FILE *stream)
 				result = EOF;
 			}
 		}
-		release_lock(&streams_lock);
+		pthread_mutex_unlock(&streams_lock);
 		return result;
 	}
 	stream->push_back = EOF;

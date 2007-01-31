@@ -1,11 +1,9 @@
 // The system's settings for Doug Lea's malloc, which follows as it was
-// released, apart from the locks (BFOS_LOCKS)
+// released
 #include "os/os.h"
-#include "extra/locks.h"
 
 #undef linux
 #define USE_LOCKS 1
-#define BFOS_LOCKS 1
 #define HAVE_MORECORE 0
 #define HAVE_MMAP 1
 #define MMAP_CLEARS 0
@@ -1419,19 +1417,7 @@ static int win32munmap(void* ptr, size_t size) {
     unique mparams values are initialized only once.
 */
 
-#ifdef BFOS_LOCKS
-#define MLOCK_T lock
-static inline int bfos_acquire_lock(MLOCK_T *l) {
-  grab_lock(l);
-  return 0;
-}
-#define INITIAL_LOCK(l)      (*(l) = initial_lock)
-#define ACQUIRE_LOCK(l)      bfos_acquire_lock(l)
-#define RELEASE_LOCK(l)      release_lock(l)
-
-static MLOCK_T magic_init_mutex = initial_lock;
-
-#elif !defined(WIN32)
+#ifndef WIN32
 /* By default use posix locks */
 #include <pthread.h>
 #define MLOCK_T pthread_mutex_t

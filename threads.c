@@ -4,11 +4,11 @@
 #include "os/types.h"
 #include "stdlib.h"
 #include "extra/diag.h"
-#include "extra/locks.h"
+#include "pthread.h"
 
 extern void create_thread_helper(void);
 
-static lock stacks_lock = initial_lock;
+static pthread_mutex_t stacks_lock = PTHREAD_MUTEX_INITIALIZER;
 // The stack of the thread that exited last. (It can't free its own)
 static void * spare_stack;
 
@@ -22,9 +22,9 @@ cap_id create_thread(thread_func func, size_t stack_size,
 	const char * format, ...)
 {
 	if (!format) format = "";
-	grab_lock(&stacks_lock);
+	pthread_mutex_lock(&stacks_lock);
 	free_spare_stack();
-	release_lock(&stacks_lock);
+	pthread_mutex_unlock(&stacks_lock);
 
 	// Sensible thing to do to begin with is to get a stack :-)
 	void * stack = malloc(stack_size);
@@ -97,7 +97,7 @@ cap_id create_thread(thread_func func, size_t stack_size,
 }
 
 void exit_thread(void) {
-	grab_lock(&stacks_lock);
+	pthread_mutex_lock(&stacks_lock);
 	free_spare_stack();
 	spare_stack = get_thread_data(); // (NULL for one that create_thread didn't make)
 	// Once the lock's released, another thread can free the stack: so nothing
