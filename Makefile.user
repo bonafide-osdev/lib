@@ -10,10 +10,8 @@ endif
 
 # libc
 LIBC = $(STAGING)/lib/libuser.a
-# the system calls (libos)
-LIBOS = $(STAGING)/lib/libbfos.a
-LDOPTS+=$(LIBC) $(LIBOS)
-ALL_OBJS+=$(LIBC) $(LIBOS)
+LDOPTS+=$(LIBC)
+ALL_OBJS+=$(LIBC)
 ALL_OBJS+=$(START_FILE)
 CFLAGS+=-I$(STAGING)/include
 CXXFLAGS+=-I$(STAGING)/include

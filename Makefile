@@ -1,16 +1,17 @@
 # (not built: cfileio.c, which needs libvfs)
-C_CODE = string.c strdup.c malloc.c locks.c threads.c stdio.c doprintf.c sprintf.c assert.c stdlib.c complex.c fenv.c errno.c time.c unistd.c cstart.c extra.c
+C_CODE = string.c strdup.c malloc.c locks.c threads.c stdio.c doprintf.c sprintf.c assert.c stdlib.c complex.c fenv.c errno.c time.c unistd.c cstart.c extra.c syscalls.c
 ASM_CODE = threads_helper.s setjmp.s
-CLEAN = libuser.a
+# The startup code, which programs are linked with first (so it isn't in libuser.a)
+ALL_OBJS += crt/start.o
+CLEAN = libuser.a crt/start.o
 
-all: $(OBJECTS) libuser.a
+all: $(OBJECTS) libuser.a crt/start.o
 
-# (the system calls are libos's, from svn r1080)
-CFLAGS += -Iinclude -I$(STAGING)/include
+CFLAGS += -Iinclude
 
 LIB_NAME = libuser
 
-INSTALL_LIBS = libuser.a
+INSTALL_LIBS = libuser.a crt/start.o
 
 # This one has special options for the moment
 # (it apparently needs loads of optimisations to
