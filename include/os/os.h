@@ -15,9 +15,6 @@
 extern "C" {
 #endif
 
-// Every program defines this (or main): cstart.c calls it to run the program
-void entry(void);
-
 // MM
 void *balloc(size_t size);
 bool bunalloc(pointer address,size_t size);

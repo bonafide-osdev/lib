@@ -16,16 +16,6 @@ int main(int argc, char **argv);
 
 static void __BFOS_stub(void) {}
 
-// Programs give entry() or main(); this main runs entry() for those that
-// give entry()
-int __attribute__((weak)) main(int argc, char **argv)
-{
-	(void)argc;
-	(void)argv;
-	entry();
-	return 0;
-}
-
 // libc's own start and end, when the program uses them. libvfs and
 // libconsole make their streams libthing things for stdio (svn r696: svn
 // called those two always, which linked them into every program)
@@ -82,12 +72,15 @@ void __BFOS_start(void)
 
 	call_constructors();	// C++ constructors
 
-	main(0, NULL);
+	// (nothing can say what the arguments are yet)
+	char name[] = "program";
+	char *argv[] = { name, NULL };
+	int status = main(1, argv);
 
 	// (this shuts the program down whether or not it has other threads: the
 	// kernel can't say how many there are yet)
 	__BFOS_fini();
-	_Exit(0);
+	_Exit(status);
 }
 
 // Called for a pure virtual function that wasn't overridden: dies
