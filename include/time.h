@@ -1,9 +1,7 @@
 #ifndef user_time_h
 #define user_time_h
 
-#ifndef kernel_time_h
-typedef unsigned long long time_t;
-#endif
+#include "sys/types.h"
 
 typedef unsigned long clock_t;
 
@@ -28,6 +26,12 @@ struct tm *localtime(const time_t *timer);
 struct tm *gmtime(const time_t *timer); 
 char *asctime(const struct tm *tmptr); 
 char *ctime (const time_t *timer);
+
+// (these aren't written yet)
+clock_t clock(void);
+double difftime(time_t time1, time_t time0);
+time_t mktime(struct tm *tm);
+size_t strftime(char *s, size_t max, const char *format, const struct tm *tm);
 
 #endif
 

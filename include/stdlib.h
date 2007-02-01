@@ -1,7 +1,7 @@
 #ifndef _STDLIB_H
 #define _STDLIB_H
 
-#include "os/types.h"
+#include "sys/types.h"
 #include "errno.h"
 #include "ctype.h"
 #include "stdio.h"
@@ -11,15 +11,23 @@
 extern "C" {
 #endif
 
-struct _div_t;
-struct _ldiv_t;
-struct _lldiv_t;
-typedef struct _div_t div_t;
-typedef struct _ldiv_t ldiv_t;
-typedef struct _lldiv_t lldiv_t;
+typedef struct {
+	int quot;
+	int rem;
+} div_t;
+
+typedef struct {
+	long int quot;
+	long int rem;
+} ldiv_t;
+
+typedef struct {
+	long long int quot;
+	long long int rem;
+} lldiv_t;
 
 #if !defined(WCHAR_DEFINED) && !defined(__cplusplus)	// C++ has its own
-typedef short wchar_t;
+typedef __WCHAR_TYPE__ wchar_t;
 #define WCHAR_DEFINED
 #endif
 

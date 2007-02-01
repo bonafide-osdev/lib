@@ -1,7 +1,7 @@
 #ifndef user_cap_h
 #define user_cap_h
 
-#include "os/types.h"
+#include "sys/types.h"
 
 // This is how a capability ID (in any cap_table) is made up
 typedef union {

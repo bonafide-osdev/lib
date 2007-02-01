@@ -1,7 +1,7 @@
 #ifndef _STDIO_H
 #define _STDIO_H
 
-#include "os/types.h"
+#include "sys/types.h"
 #include "errno.h"
 #include "stdarg.h"
 #include "limits.h"

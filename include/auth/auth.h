@@ -1,8 +1,8 @@
 #ifndef _AUTH_H
 #define _AUTH_H
 
-#include "os/types.h"
-#include "os/cap.h"
+#include "sys/types.h"
+#include "sys/cap.h"
 
 #define AUTH_AUTH_USER 0xAA0
 #define AUTH_ADD_SERV 0xAA5

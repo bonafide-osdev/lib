@@ -9,7 +9,7 @@
 // well we better get ourselfs some memory
 // so we will have block allocator, to grab blocks of memory
 // people better give us sizes of 4meg multiples
-#include "os/os.h"
+#include "sys/os.h"
 
 // (the call's number is part of the interrupt's. ebx isn't used, as position
 // independent code needs it)

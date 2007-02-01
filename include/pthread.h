@@ -3,7 +3,7 @@
 #ifndef user_pthread_h
 #define user_pthread_h
 
-#include "os/types.h"
+#include "sys/types.h"
 
 #ifdef __cplusplus
 extern "C" {

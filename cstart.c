@@ -6,7 +6,7 @@
 
 #include <stddef.h>
 #include <stdlib.h>
-#include "os/os.h"
+#include "sys/os.h"
 
 #define weak_alias(aliasTarget, function) function __attribute__((weak, alias(#aliasTarget)))
 

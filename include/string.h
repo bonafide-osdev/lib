@@ -1,7 +1,7 @@
 #ifndef user_strings_h
 #define user_strings_h
 
-#include "os/types.h"
+#include "sys/types.h"
 #include "ctype.h"
 #include <stdarg.h>
 
@@ -51,6 +51,7 @@ char *strerror(int errnum);
 
 // (not in the standard)
 char *strdup(const char *str);
+char *strndup(const char *str, size_t n); // (n characters at most)
 
 #ifdef __cplusplus
 };

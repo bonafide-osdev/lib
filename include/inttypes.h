@@ -4,7 +4,7 @@
 #include "stdint.h"
 
 #if !defined(WCHAR_DEFINED) && !defined(__cplusplus)	// for the wcsto* functions
-typedef short wchar_t;
+typedef __WCHAR_TYPE__ wchar_t;
 #define WCHAR_DEFINED
 #endif
 

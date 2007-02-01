@@ -1,5 +1,5 @@
 #include "pthread.h"
-#include "os/os.h"
+#include "sys/os.h"
 
 int pthread_mutex_init(pthread_mutex_t *mutex, const void *attr) {
 	(void)attr;

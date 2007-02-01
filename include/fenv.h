@@ -1,7 +1,7 @@
 #ifndef _FENV_H
 #define _FENV_H
 
-#include "os/types.h"
+#include "sys/types.h"
 
 struct _fenv_t;
 struct _fexcept_t;

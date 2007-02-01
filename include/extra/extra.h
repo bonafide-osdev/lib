@@ -1,7 +1,7 @@
 #ifndef extra_extra_h
 #define extra_extra_h
 
-#include "os/types.h"
+#include "sys/types.h"
 
 #ifdef __cplusplus
 extern "C" {

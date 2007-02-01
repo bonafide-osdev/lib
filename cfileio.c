@@ -7,7 +7,7 @@
 #include "vfs/vfs.h"
 #include "extra/diag.h"
 #include "pthread.h"
-#include "os/os.h"
+#include "sys/os.h"
 
 // Streams are libthing things (svn r696): stdin, stdout and stderr are the
 // process's console (libconsole), and fopen's files come from the VFS

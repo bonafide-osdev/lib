@@ -2,7 +2,7 @@
 #ifndef user_diag_h
 #define user_diag_h
 
-#include "os/os.h"
+#include "sys/os.h"
 #include "stdio.h"
 
 #ifdef __cplusplus

@@ -1,7 +1,7 @@
 #ifndef _CONSOLE_H
 #define _CONSOLE_H
 
-#include "os/types.h"
+#include "sys/types.h"
 
 typedef struct console_s {
 	u64 id;

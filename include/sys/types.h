@@ -26,7 +26,7 @@ typedef u32 pointer;
 #ifndef __cplusplus
 typedef _Bool bool;
 #ifndef WCHAR_DEFINED
-typedef short wchar_t;
+typedef __WCHAR_TYPE__ wchar_t;
 #define WCHAR_DEFINED
 #endif
 #endif
@@ -44,7 +44,16 @@ typedef __SIZE_TYPE__ size_t;
 typedef __PTRDIFF_TYPE__ ptrdiff_t;
 #endif
 
-typedef unsigned long off_t;
+typedef __PTRDIFF_TYPE__ ssize_t;
+
+typedef unsigned int dev_t;
+typedef unsigned int ino_t;
+typedef int mode_t;
+typedef int nlink_t;
+typedef int uid_t;
+typedef int gid_t;
+typedef signed long long off_t;
+typedef signed long long time_t;
 
 typedef int pid_t;
 typedef int tid_t;

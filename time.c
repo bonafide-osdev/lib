@@ -1,6 +1,6 @@
 #include "time.h"
-#include "os/types.h"
-#include "os/os.h"
+#include "sys/types.h"
+#include "sys/os.h"
 #include "stdio.h"
 
 // The kernels count hundredths of a second from the start of year 0 (in the
@@ -50,6 +50,15 @@ struct tm *gmtime(const time_t *timer){
 	time_t year;
 	unsigned days, len;
 
+	// Leap years repeat every 400 years: 146097 days, which is whole weeks too
+	const time_t cycle = 146097LL * 24 * 60 * 60;
+	year = (t / cycle) * 400;
+	t %= cycle;
+	if (t < 0) { // before year 0
+		t += cycle;
+		year -= 400;
+	}
+
 	tmreturn.tm_sec = t % 60;
 	t /= 60;
 	tmreturn.tm_min = t % 60;
@@ -60,9 +69,7 @@ struct tm *gmtime(const time_t *timer){
 	tmreturn.tm_wday = (t + 6) % 7;
 	tmreturn.tm_isdst = 0;
 
-	// whole 400 year cycles (146097 days each), then years
-	year = (t / 146097) * 400;
-	days = t % 146097;
+	days = t;
 	while (days >= (len = leap_year(year) ? 366 : 365)) {
 		days -= len;
 		year++;

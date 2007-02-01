@@ -29,7 +29,7 @@ conv:	d,i	decimal int
 #include "stdio.h"
 #include "string.h"
 #include "stdarg.h"
-#include "os/types.h"
+#include "sys/types.h"
 
 #define PR_LJ	0x01	/* left justify */
 #define PR_CA	0x02	/* use A-F instead of a-f for hex */

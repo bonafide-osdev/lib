@@ -12,24 +12,6 @@ extern "C" {
 #define __STDLIB_STRTOLL_STATE_INITIAL	0
 #define __STDLIB_STRTOLL_STATE_SUBJECT	1
 
-struct _div_t
-{
-	int quot;
-	int rem;
-};
-
-struct _ldiv_t
-{
-	long int quot;
-	long int rem;
-};
-
-struct _lldiv_t
-{
-	long long int quot;
-	long long int rem;
-};
-
 static _exithandler __stdlib_exithandler[_MAX_EXIT_HANDLERS];
 static unsigned char __stdlib_exithandlercount = 0;
 

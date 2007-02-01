@@ -1,7 +1,7 @@
 #ifndef _DEVMGR_H
 #define _DEVMGR_H
 
-#include "os/types.h"
+#include "sys/types.h"
 
 #define DEVMGR_ADD_DRIVER 0xDAD
 #define DEVMGR_ADD_BUS 0xDAB
