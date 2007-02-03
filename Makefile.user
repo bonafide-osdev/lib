@@ -19,12 +19,15 @@ INSTALL_BINS+=$(MODULE_NAME).bin
 
 all: $(MODULE_NAME).bin $(ALL_TARGETS)
 
+# (libd's Makefile.user-d has one for D programs)
+LINK_SCRIPT ?= $(BUILD_HELPERS)/elf.ld
+
 include $(BUILD_HELPERS)/Makefile.common
 
 # libgcc has the helpers gcc calls for what i686 can't do inline, such as
 # 64-bit division
 LIBGCC := $(shell $(GCC) -print-libgcc-file-name)
 
-$(MODULE_NAME).bin: $(ALL_OBJS)
+$(MODULE_NAME).bin: $(ALL_OBJS) $(LINK_SCRIPT)
 	@echo Linking $(MODULE_NAME) process...
-	$(Q)$(LD) -o $(@) -T $(BUILD_HELPERS)/elf.ld -Map $(@).map $(START_FILE) $(OBJECTS) $(LDOPTS) $(LIBGCC)
+	$(Q)$(LD) -o $(@) -T $(LINK_SCRIPT) -Map $(@).map $(START_FILE) $(OBJECTS) $(LDOPTS) $(LIBGCC)
