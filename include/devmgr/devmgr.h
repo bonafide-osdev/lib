@@ -8,26 +8,35 @@
 #define DEVMGR_BUS_ADD_DEVICE 0xDBAD
 #define DEVMGR_BUS_GET_INFO 0xDB61
 
-// What devmgr is sent
+// What every packet that devmgr is sent (or sends) starts with. (devmgr_mesgs.d
+// in devmgr has all of these too, for D)
 typedef struct devmgr_s {
 	u32 type;
-	u16 data_length;
-	char data[] __attribute__((aligned(4)));
+	u32 data_length; // how much there is after this header
 } devmgr_packet;
 
 // (DEVMGR_ADD_DRIVER) a driver. The cap to talk to it with is sent with the
-// message. devmgr sends it on to the driver, which can then talk to devmgr
+// message. devmgr sends it on to the driver with the driver's id, and the driver
+// can talk to devmgr from then on
 typedef struct devmgr_dad_s {
-	int driver; // how long its name is
-	char name[]; // (ended by a 0, which driver leaves out)
+	devmgr_packet header;
+	u32 id; // from devmgr
+	char name[24]; // (ended by a 0)
 } devmgr_add_driver;
 
-// (DEVMGR_ADD_BUS) the driver that sends it is for a bus. devmgr sends it back
-// with their ids
+// Which bus it's about
+typedef struct devmgr_dbi_s {
+	u32 DMB; // devmgr's id for the bus
+	u32 DMD; // devmgr's id for the bus's driver
+	u32 D; // the driver's id for the bus
+} devmgr_bus_ids;
+
+// (DEVMGR_ADD_BUS) the driver that sends it has a bus. devmgr sends it back with
+// the bus's id
 typedef struct devmgr_dab_s {
+	devmgr_packet header;
 	char name[16]; // bus name (ended by a 0)
-	u32 id; // from devmgr, the id it gave the bus
-	u32 id2; // and the driver's (0: it couldn't add it)
+	devmgr_bus_ids id;
 } devmgr_add_bus;
 
 #define DEVICE_CONNECTED 0x1
@@ -36,10 +45,11 @@ typedef struct devmgr_dab_s {
 // (DEVMGR_BUS_ADD_DEVICE) a bus's driver has found a device. devmgr sends it back
 // with the device's id
 typedef struct devmgr_dbad_s {
-	u32 id; // bus's id for this device
-	u32 busid; // devmgr id for the bus driver
-	u32 status; // DEVICE_CONNECTED | DEVICE_ACTIVE. From devmgr, the id it gave the
-	            // device (0: it couldn't add it)
+	devmgr_packet header;
+	devmgr_bus_ids id;
+	u32 DMid; // devmgr's id for the device
+	u32 Did; // the driver's id for it
+	u32 status; // DEVICE_CONNECTED | DEVICE_ACTIVE
 } devmgr_bus_add_device;
 
 // What can be asked about a device
@@ -54,10 +64,12 @@ typedef struct devmgr_dbgip_s {
 // (DEVMGR_BUS_GET_INFO) devmgr asks a bus's driver about a device, and it sends
 // this back, with the answer
 typedef struct devmgr_dbgi_s {
-	u32 id; // bus's id for the device. From the bus, devmgr's id for it
+	devmgr_packet header;
+	devmgr_bus_ids id;
+	u32 DMid; // devmgr's id for the device
+	u32 Did; // the driver's id for it
 	devmgr_info_type dit; // what's asked for
-	u32 len; // how many parts the answer has
-	devmgr_bus_get_info_part info[];
+	devmgr_bus_get_info_part info; // (the answer)
 } devmgr_bus_get_info;
 
 #endif	/*	_DEVMGR_H */
