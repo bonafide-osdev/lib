@@ -7,6 +7,7 @@
 #define DEVMGR_ADD_BUS 0xDAB
 #define DEVMGR_BUS_ADD_DEVICE 0xDBAD
 #define DEVMGR_BUS_GET_INFO 0xDB61
+#define DEVMGR_DRIVER_SET_INFO 0xDD51
 
 // What every packet that devmgr is sent (or sends) starts with. (devmgr_mesgs.d
 // in devmgr has all of these too, for D)
@@ -71,5 +72,21 @@ typedef struct devmgr_dbgi_s {
 	devmgr_info_type dit; // what's asked for
 	devmgr_bus_get_info_part info; // (the answer)
 } devmgr_bus_get_info;
+
+// Which driver it's about
+typedef struct devmgr_ddi_s {
+	u32 DMD; // devmgr's id for the driver
+} devmgr_driver_ids;
+
+// (DEVMGR_DRIVER_SET_INFO) a driver says what it's called, and which class of
+// devices it's for. (These names are ended by a 0)
+typedef struct devmgr_ddsi_s {
+	devmgr_packet header;
+	devmgr_driver_ids id;
+	bool subclass; // is it for only a part of the class ?
+	char classname[16];
+	char subclassname[16]; // (which part, if it is)
+	char name[16];
+} devmgr_driver_set_info;
 
 #endif	/*	_DEVMGR_H */
