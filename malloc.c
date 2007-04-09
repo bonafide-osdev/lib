@@ -19,6 +19,10 @@
 #define LACKS_SYS_MMAN_H 1
 #define LACKS_STRINGS_H 1
 #define LACKS_SYS_TYPES_H 1
+/* (newlib's stdlib.h tells gcc that nothing outside a block's own bytes is used,
+   but malloc uses what's in front of them) */
+#define LACKS_STDLIB_H 1
+void abort(void) __attribute__((noreturn));
 
 static void *bfos_mmap(size_t size)
 {

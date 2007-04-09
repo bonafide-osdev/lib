@@ -8,13 +8,14 @@ ifndef START_FILE
 START_FILE=$(STAGING)/lib/start.o
 endif
 
-# libc
-LIBC = $(STAGING)/lib/libuser.a
-LDOPTS+=$(LIBC)
+# Our part of libc, and newlib's. (Each needs the other, and both can need
+# libgcc, which has what gcc calls for what i686 can't do inline, such as 64-bit
+# division)
+LIBC = $(STAGING)/lib/libuser.a $(STAGING)/lib/libc.a $(STAGING)/lib/libm.a
 ALL_OBJS+=$(LIBC)
 ALL_OBJS+=$(START_FILE)
-CFLAGS+=-I$(STAGING)/include
-CXXFLAGS+=-I$(STAGING)/include
+CFLAGS+=$(LIBC_CFLAGS)
+CXXFLAGS+=$(LIBC_CFLAGS)
 INSTALL_BINS+=$(MODULE_NAME).bin
 
 all: $(MODULE_NAME).bin $(ALL_TARGETS)
@@ -24,10 +25,8 @@ LINK_SCRIPT ?= $(BUILD_HELPERS)/elf.ld
 
 include $(BUILD_HELPERS)/Makefile.common
 
-# libgcc has the helpers gcc calls for what i686 can't do inline, such as
-# 64-bit division
 LIBGCC := $(shell $(GCC) -print-libgcc-file-name)
 
 $(MODULE_NAME).bin: $(ALL_OBJS) $(LINK_SCRIPT)
 	@echo Linking $(MODULE_NAME) process...
-	$(Q)$(LD) -o $(@) -T $(LINK_SCRIPT) -Map $(@).map $(START_FILE) $(OBJECTS) $(LDOPTS) $(LIBGCC)
+	$(Q)$(LD) -o $(@) -T $(LINK_SCRIPT) -Map $(@).map $(START_FILE) $(OBJECTS) $(LDOPTS) --start-group $(LIBC) $(LIBGCC) --end-group

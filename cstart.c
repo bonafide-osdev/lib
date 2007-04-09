@@ -1,29 +1,15 @@
 /*
- * The C side of starting a program (svn r688): start.s sets up the stack and
- * calls __BFOS_start, which starts libc, runs the C++ constructors, runs the
- * program and shuts it all down again.
+ * The C side of starting a program: start.s sets up the stack and calls
+ * __BFOS_start, which runs the C++ constructors, and then the program. newlib
+ * needs no starting of its own, and its exit shuts it all down again.
  */
 
-#include <stddef.h>
 #include <stdlib.h>
-#include "sys/os.h"
-
-#define weak_alias(aliasTarget, function) function __attribute__((weak, alias(#aliasTarget)))
 
 void __BFOS_start(void) __attribute__((noreturn));	// called by start.s
 void __cxa_pure_virtual(void);
+extern void *tos_addr;
 int main(int argc, char **argv);
-
-static void __BFOS_stub(void) {}
-
-// libc's own start and end, when the program uses them. libvfs and
-// libconsole make their streams libthing things for stdio (svn r696: svn
-// called those two always, which linked them into every program)
-weak_alias(__BFOS_stub, void __vfs_startup(void));
-weak_alias(__BFOS_stub, void __console_startup(void));
-weak_alias(__BFOS_stub, void __stdio_startup(void));
-weak_alias(__BFOS_stub, void __fenv_startup(void));
-weak_alias(__BFOS_stub, void __stdio_shutdown(void));
 
 // The lists are made by the link scripts: each starts with its length and
 // ends with 0
@@ -52,35 +38,19 @@ static void call_destructors(void)
 		list[i]();
 }
 
-// The end of the program: the destructors (stdlib's runs the atexit
-// handlers), then stdio's streams are flushed and closed. exit() calls it too
-void __BFOS_fini(void);
-void __BFOS_fini(void)
-{
-	call_destructors();
-	__stdio_shutdown();
-}
-
 void __BFOS_start(void)
 {
-	// Start libc (things before stdio, which opens its streams as them),
-	// before the constructors since they may use it (svn's ran them first)
-	__vfs_startup();
-	__console_startup();
-	__stdio_startup();
-	__fenv_startup();
-
-	call_constructors();	// C++ constructors
+	// (before any that the constructors add, so it's the last to run)
+	atexit(call_destructors);
+	call_constructors();
 
 	// (nothing can say what the arguments are yet)
-	char name[] = "program";
-	char *argv[] = { name, NULL };
-	int status = main(1, argv);
+	static char name[] = "program";
+	static char *argv[] = { name, NULL };
 
 	// (this shuts the program down whether or not it has other threads: the
 	// kernel can't say how many there are yet)
-	__BFOS_fini();
-	_Exit(status);
+	exit(main(1, argv));
 }
 
 // Called for a pure virtual function that wasn't overridden: dies
@@ -92,4 +62,4 @@ void __cxa_pure_virtual(void)
 
 // The top of the main thread's stack, for phobos's garbage collector (start.s
 // sets it)
-void * tos_addr;
+void *tos_addr;

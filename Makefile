@@ -1,13 +1,15 @@
-# (not built: cfileio.c, which needs libvfs)
-C_CODE = string.c strdup.c malloc.c locks.c threads.c stdio.c doprintf.c sprintf.c assert.c stdlib.c complex.c fenv.c errno.c time.c unistd.c cstart.c extra.c syscalls.c
-ASM_CODE = threads_helper.s setjmp.s
+# What newlib (a package of its own, in buildsys) doesn't have: the system calls,
+# threads, malloc and how a program starts
+C_CODE = malloc.c locks.c threads.c cstart.c syscalls.c \
+	syscalls/dispatch.c syscalls/default.c syscalls/freestanding.c syscalls/malloc.c
+ASM_CODE = threads_helper.s
 # The startup code, which programs are linked with first (so it isn't in libuser.a)
 ALL_OBJS += crt/start.o
 CLEAN = libuser.a crt/start.o
 
 all: $(OBJECTS) libuser.a crt/start.o
 
-CFLAGS += -Iinclude
+CFLAGS += -Iinclude $(LIBC_CFLAGS)
 
 LIB_NAME = libuser
 
@@ -27,7 +29,7 @@ MALLOC_CFLAGS = $(filter-out -DDEBUG,$(CFLAGS)) -DDEBUG=0 \
 
 malloc.o : malloc.c
 	@echo Compiling $(<)...
-	$(Q)$(GCC) -c $(<) -o $(@) $(MALLOC_CFLAGS) -O3
+	$(Q)$(GCC) -c $(<) -o $(@) -MD -MP -MF $(@:.o=.deps) $(MALLOC_CFLAGS) -O3
 
 # Install every header, keeping subdirectories such as include/net
 install-dev-extras:

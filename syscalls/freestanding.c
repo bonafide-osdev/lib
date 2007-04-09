@@ -1,0 +1,174 @@
+/* A set of system calls that only talks to the kernel. There are no files:
+ * what's written to stdout and stderr goes to the debug port. */
+
+#include <errno.h>
+#include <string.h>
+#include "sys/os.h"
+
+#include "libc-syscalls.h"
+
+static bool is_open(int fd)
+{
+	return fd >= 0 && fd <= 2;
+}
+
+static int fail(int *error, int reason)
+{
+	*error = reason;
+	return -1;
+}
+
+static int fs_close(int *error, int fd)
+{
+	(void)fd;
+	return fail(error, EBADF);
+}
+
+/* (the kernel can't end a process yet, only a thread, and can't be told the
+ * status) */
+static __attribute__((noreturn)) void fs_exit(int status)
+{
+	(void)status;
+	thread_destroy_self();
+	while (1) ;
+}
+
+static int fs_fcntl(int *error, int fd, int flag, int arg)
+{
+	(void)fd;
+	(void)flag;
+	(void)arg;
+	return fail(error, EINVAL);
+}
+
+static int fs_fstat(int *error, int fd, struct stat *pstat)
+{
+	if (!is_open(fd))
+		return fail(error, EBADF);
+	memset(pstat, 0, sizeof(*pstat));
+	pstat->st_mode = S_IFCHR;
+	return 0;
+}
+
+static int fs_getpid(int *error)
+{
+	(void)error;
+	return 1; /* (all that a program can see is itself) */
+}
+
+/* The kernels count hundredths of a second from the start of year 0 (in the
+ * Gregorian calendar), by the CMOS clock: there are no time zones */
+#define DAYS_TO_1970 719528LL
+
+static int fs_gettimeofday(int *error, struct timeval *v, struct timezone *z)
+{
+	u64 now;
+	if (!get_time(&now))
+		return fail(error, EIO);
+	if (v != NULL) {
+		v->tv_sec = (time_t)(now / 100) - DAYS_TO_1970 * 24 * 60 * 60;
+		v->tv_usec = now % 100 * 10000;
+	}
+	if (z != NULL)
+		memset(z, 0, sizeof(*z));
+	return 0;
+}
+
+/* (so that stdout is written a line at a time) */
+static int fs_isatty(int *error, int fd)
+{
+	if (is_open(fd))
+		return 1;
+	*error = EBADF;
+	return 0;
+}
+
+static int fs_kill(int *error, int pid, int sig)
+{
+	if (pid != fs_getpid(error))
+		return fail(error, ESRCH);
+	if (sig != 0)
+		fs_exit(128 + sig); /* (raise has called its handler, if it has one) */
+	return 0;
+}
+
+static int fs_link(int *error, const char *old, const char *new)
+{
+	(void)old;
+	(void)new;
+	return fail(error, ENOENT);
+}
+
+static off_t fs_lseek(int *error, int fd, off_t pos, int whence)
+{
+	(void)pos;
+	(void)whence;
+	return fail(error, is_open(fd) ? ESPIPE : EBADF);
+}
+
+static int fs_open(int *error, const char *name, int flags, int mode)
+{
+	(void)name;
+	(void)flags;
+	(void)mode;
+	return fail(error, ENOENT);
+}
+
+static ssize_t fs_read(int *error, int fd, void *buf, size_t count)
+{
+	(void)buf;
+	(void)count;
+	if (fd != 0)
+		return fail(error, EBADF);
+	return 0; /* (the end of it) */
+}
+
+static int fs_stat(int *error, const char *file, struct stat *pstat)
+{
+	(void)file;
+	(void)pstat;
+	return fail(error, ENOENT);
+}
+
+static clock_t fs_times(int *error, struct tms *buf)
+{
+	(void)buf;
+	return fail(error, ENOSYS); /* (the kernel doesn't say) */
+}
+
+static int fs_unlink(int *error, const char *file)
+{
+	(void)file;
+	return fail(error, ENOENT);
+}
+
+/* To the debug port, which bochs and qemu print. In one instruction, so that
+ * two programs' lines are less likely to be mixed up */
+static ssize_t fs_write(int *error, int fd, const void *buf, size_t count)
+{
+	if (fd != 1 && fd != 2)
+		return fail(error, EBADF);
+	const void *from = buf;
+	size_t left = count;
+	__asm__ volatile("rep outsb" : "+S"(from), "+c"(left) : "d"((u16)0xe9) : "memory");
+	return count;
+}
+
+const struct _syscalls _freestanding_syscalls = {
+	.close = fs_close,
+	.exit = fs_exit,
+	.fcntl = fs_fcntl,
+	.fstat = fs_fstat,
+	.getpid = fs_getpid,
+	.gettimeofday = fs_gettimeofday,
+	.isatty = fs_isatty,
+	.kill = fs_kill,
+	.link = fs_link,
+	.lseek = fs_lseek,
+	.open = fs_open,
+	.read = fs_read,
+	.stat = fs_stat,
+	.times = fs_times,
+	.unlink = fs_unlink,
+	.write = fs_write,
+};

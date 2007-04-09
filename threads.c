@@ -1,10 +1,10 @@
 #include "extra/threads.h"
-#include "stdarg.h"
+#include <stdarg.h>
 #include "sys/os.h"
 #include "sys/types.h"
-#include "stdlib.h"
+#include <stdlib.h>
 #include "extra/diag.h"
-#include "pthread.h"
+#include <pthread.h>
 
 extern void create_thread_helper(void);
 
@@ -67,7 +67,7 @@ cap_id create_thread(thread_func func, size_t stack_size,
 			default:
 				free(stack);
 				va_end(args);
-				debug_printf("Unknown format %c\n", *format);
+				printf("Unknown format %c\n", *format);
 				return (cap_id){ CAP_ALL };
 		}
 
@@ -102,6 +102,6 @@ void exit_thread(void) {
 	spare_stack = get_thread_data(); // (NULL for one that create_thread didn't make)
 	// Once the lock's released, another thread can free the stack: so nothing
 	// can use it between that and the end of this thread (thread_destroy_self)
-	__asm__ volatile("movl $0, (%0); int $0x54" : : "r"(&stacks_lock) : "memory");
+	__asm__ volatile("movl %1, (%0); int $0x54" : : "r"(&stacks_lock), "i"(PTHREAD_MUTEX_INITIALIZER) : "memory");
 	__builtin_unreachable();
 }

@@ -3,33 +3,26 @@
 #define user_diag_h
 
 #include "sys/os.h"
-#include "stdio.h"
+#include <stdio.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-// The functions to use from here write to the debug port, which bochs and qemu
-// print (0xe9). They don't need any other program to be running:
-//  debug_printf(x, ...) - printf (stdio.h's writes to the console)
-//  debug_puts(x) - puts, and debug_putchar(c) - putchar
+// (printf, from stdio.h, writes to the debug port, which bochs and qemu print.
+// assert is in assert.h)
 //  debug(x, ...) - prints if debug mode is on
-//  warning(x, ...) - just like debug_printf at the moment
+//  warning(x, ...) - just like printf at the moment
 //  error(x, ...) - prints the message and then ends the thread
-// (assert is in assert.h)
-
-int debug_putchar(int c);
-int debug_puts(const char *string);
-int debug_printf(const char *format, ...) __attribute__((format(printf, 1, 2)));
 
 #ifndef NDEBUG
-#define debug debug_printf
+#define debug printf
 #else
 #define debug(...) do {} while(0)
 #endif
 
-#define error(str, ...) ({debug_printf(str, ##__VA_ARGS__); thread_destroy_self(); })
-#define warning debug_printf
+#define error(str, ...) ({printf(str, ##__VA_ARGS__); thread_destroy_self(); })
+#define warning printf
 
 #ifdef __cplusplus
 };
