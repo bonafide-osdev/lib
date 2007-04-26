@@ -14,6 +14,34 @@ global _start:function
 ; kernel starts; elfload reads the ELF header)
 segment .text
 
+%ifidn __OUTPUT_FORMAT__, elf64 ; AMD64
+_start:
+start:
+	; (as for x86, below)
+	mov rdi, edata
+	mov ecx, edi
+	neg ecx
+	and ecx, 0xfff
+	xor eax, eax
+	cld
+	rep stosb
+
+	mov eax, 0x1000000
+	int 0x40
+
+	test rax, rax		; no memory
+	jz .small_stack
+	lea rsp, [rax + 0x1000000]
+	jmp .have_stack
+.small_stack:
+	mov rsp, tos
+.have_stack:
+	and rsp, -16
+	mov [rel tos_addr], rsp
+
+	xor ebp, ebp		; the end of backtraces
+	call __BFOS_start	; starts libc and the program; never returns
+%else
 _start:
 start:
 	; Reset enough of the BSS: the part in the same page as the data. The
@@ -51,8 +79,10 @@ start:
 
 	xor ebp, ebp		; the end of backtraces
 	call __BFOS_start	; starts libc and the program; never returns
+%endif
 
 ; 4KB stack, used if the big one can't be allocated
 segment .bss
-resd 1023
-tos resd 1
+alignb 16
+resb 4080
+tos resb 16

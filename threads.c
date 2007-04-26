@@ -30,7 +30,7 @@ cap_id create_thread(thread_func func, size_t stack_size,
 	void * stack = malloc(stack_size);
 	if (!stack) return (cap_id){ CAP_ALL };
 	pointer top_of_stack = (pointer) stack + stack_size;
-	top_of_stack &= 0xFFFFFFF0;
+	top_of_stack &= ~(pointer)15;
 	
 	// Push an item onto the stack
 	void push(pointer item, size_t size) {
@@ -41,7 +41,7 @@ cap_id create_thread(thread_func func, size_t stack_size,
 	// Now we can start pushing things onto the stack
 
 	// The parameters are pushed last first, so the thread finds them in order
-	pointer params[16];
+	pointer params[16] = { 0 };
 	size_t count = 0;
 
 	va_list args;
@@ -76,6 +76,11 @@ cap_id create_thread(thread_func func, size_t stack_size,
 	
 	va_end(args);
 
+#ifdef __x86_64__
+	// (create_thread_helper puts 6 in registers. The stack stays aligned)
+	if (count < 6) count = 6;
+	if (count % 2 != 0) count++;
+#endif
 	while (count > 0) {
 		count--;
 		push(params[count], sizeof(pointer));
@@ -102,6 +107,6 @@ void exit_thread(void) {
 	spare_stack = get_thread_data(); // (NULL for one that create_thread didn't make)
 	// Once the lock's released, another thread can free the stack: so nothing
 	// can use it between that and the end of this thread (thread_destroy_self)
-	__asm__ volatile("movl %1, (%0); int $0x54" : : "r"(&stacks_lock), "i"(PTHREAD_MUTEX_INITIALIZER) : "memory");
+	__asm__ volatile("movl %1, (%0); int $0x54" : : "r"(&stacks_lock), "r"((u32)PTHREAD_MUTEX_INITIALIZER) : "memory");
 	__builtin_unreachable();
 }

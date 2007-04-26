@@ -11,31 +11,25 @@ void __cxa_pure_virtual(void);
 extern void *tos_addr;
 int main(int argc, char **argv);
 
-// The lists are made by the link scripts: each starts with its length and
-// ends with 0
-extern void (*__CTOR_LIST__)(void);
-extern void (*__DTOR_LIST__)(void);
+// The lists are made by the link scripts, which say where each starts and ends
+typedef void (*function)(void);
+extern function __CTOR_LIST__[], __CTOR_END__[];
+extern function __DTOR_LIST__[], __DTOR_END__[];
 
 static void call_constructors(void)
 {
-	// the first word is the number of functions
-	void (**list)(void) = &__CTOR_LIST__;
-
 	// A library that uses another is linked before it, so its constructors
 	// are before the other's in the list. They're called from the end, as
 	// they may use what the other library's set up.
-	for (int i = *(int *)list; i > 0; i--)
-		list[i]();
+	for (size_t i = __CTOR_END__ - __CTOR_LIST__; i > 0; i--)
+		__CTOR_LIST__[i - 1]();
 }
 
 static void call_destructors(void)
 {
-	void (**list)(void) = &__DTOR_LIST__;
-	int total = *(int *)list;
-
 	// (in the opposite order)
-	for (int i = 1; i <= total; i++)
-		list[i]();
+	for (size_t i = 0; i < (size_t)(__DTOR_END__ - __DTOR_LIST__); i++)
+		__DTOR_LIST__[i]();
 }
 
 void __BFOS_start(void)

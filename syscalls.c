@@ -13,12 +13,14 @@
 
 // (the call's number is part of the interrupt's. ebx isn't used, as position
 // independent code needs it)
-#define syscall5(S, A, B, C, D, E, T) do { \
+#define CALL(S, A, B, C, D, E) ({ \
 		pointer result; \
 		__asm__ volatile("int %1" : "=a"(result) : "i"(0x40 + S), "a"((pointer)(A)), \
 			"S"((pointer)(B)), "c"((pointer)(C)), "d"((pointer)(D)), "D"((pointer)(E)) : "memory"); \
-		return (T)result; \
-	} while (0)
+		result; \
+	})
+#define syscall5(S, A, B, C, D, E, T) return (T)CALL(S, A, B, C, D, E)
+#define syscall_cap(S, A, B, C) return (cap_id){ .id = (u32)CALL(S, A, B, C, 0, 0) }
 #define syscall(S, A, B, C, D, T) syscall5(S, A, B, C, D, 0, T)
 
 void *balloc(size_t size){
@@ -119,12 +121,12 @@ bool ipmm_update( cap_id cap ){
 // start (eip) and stack (esp) need to be supplied
 // returns a cap_id, so you can control the thread (sleep,wake,kill)
 cap_id thread_create(pointer start, pointer stack){
-	syscall( 16 , start , stack , 0 , 0 , cap_id );
+	syscall_cap( 16 , start , stack , 0 );
 }
 
 // the cap that we have for this thread
 cap_id thread_selfid(void){
-	syscall( 15 , 0 , 0 , 0 , 0 , cap_id );
+	syscall_cap( 15 , 0 , 0 , 0 );
 }
 
 // now to force a pause
@@ -159,7 +161,7 @@ bool yield(void){
 // we need to create processes
 // force_local is for things like devmgr (for creating drivers)
 cap_id create_process(bool force_local , char *machine_type , size_t size){
-	syscall( 23 , force_local , machine_type , size , 0 , cap_id );
+	syscall_cap( 23 , force_local , machine_type , size );
 }
 
 // well now we need to map in memory to them
@@ -202,18 +204,18 @@ bool get_time(u64 *time){
 }
 
 // say what this process is, for when the kernel prints that. it goes in the
-// registers
+// registers, 4 bytes in each
 void set_description(const char *description){
 	union {
-		pointer regs[4];
+		u32 regs[4];
 		char str[16];
 	} d = { .regs = { 0 } };
 	for(int i = 0; i < 16 && description[i] != '\0'; i++){
 		d.str[i] = description[i];
 	}
 	pointer result;
-	__asm__ volatile("int %1" : "=a"(result) : "i"(0x40 + 30), "a"(d.regs[0]),
-		"S"(d.regs[1]), "c"(d.regs[2]), "d"(d.regs[3]));
+	__asm__ volatile("int %1" : "=a"(result) : "i"(0x40 + 30), "a"((pointer)d.regs[0]),
+		"S"((pointer)d.regs[1]), "c"((pointer)d.regs[2]), "d"((pointer)d.regs[3]));
 }
 
 // each thread has a pointer of its own
