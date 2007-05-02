@@ -6,6 +6,8 @@
 
 #include <stdlib.h>
 
+#include "threads.h"
+
 void __BFOS_start(void) __attribute__((noreturn));	// called by start.s
 void __cxa_pure_virtual(void);
 extern void *tos_addr;
@@ -34,6 +36,7 @@ static void call_destructors(void)
 
 void __BFOS_start(void)
 {
+	__init_threads();
 	// (before any that the constructors add, so it's the last to run)
 	atexit(call_destructors);
 	call_constructors();

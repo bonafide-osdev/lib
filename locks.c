@@ -1,44 +1,7 @@
-#include <pthread.h>
 #include <stdlib.h>
 #include <sys/lock.h>
 
 #include "sys/os.h"
-
-// The only mutexes that there are so far: a thread can't lock one twice, and
-// attributes aren't supported (pass NULL). They're PTHREAD_MUTEX_INITIALIZER when
-// nothing has them (exit_thread in threads.c unlocks one too)
-#define LOCKED 1
-
-int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attr) {
-	(void)attr;
-	*mutex = PTHREAD_MUTEX_INITIALIZER;
-	return 0;
-}
-
-int pthread_mutex_destroy(pthread_mutex_t *mutex) {
-	(void)mutex;
-	return 0;
-}
-
-int pthread_mutex_lock(pthread_mutex_t *mutex) {
-	// Give up our time slice while someone else holds it
-	while (!__sync_bool_compare_and_swap(mutex, PTHREAD_MUTEX_INITIALIZER, LOCKED))
-		yield();
-	return 0;
-}
-
-int pthread_mutex_unlock(pthread_mutex_t *mutex) {
-	__atomic_store_n(mutex, PTHREAD_MUTEX_INITIALIZER, __ATOMIC_RELEASE);
-	return 0;
-}
-
-// (stdio calls this. Nothing can cancel a thread yet)
-int pthread_setcancelstate(int state, int *old) {
-	(void)state;
-	if (old != NULL)
-		*old = PTHREAD_CANCEL_DISABLE;
-	return 0;
-}
 
 // newlib's own locks (its misc/lock.c says what they're for). All of these can be
 // locked again by the thread that has them, though only some need that

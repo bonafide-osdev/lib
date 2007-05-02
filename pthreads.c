@@ -1,0 +1,304 @@
+// POSIX threads, on top of the system calls. newlib's pthread.h and sys/_pthreadtypes.h
+// declare them. What's waited for here is looked at again each time that this thread
+// gets to run: the kernels have nothing to sleep on yet.
+// (Not here: condition variables, cancelling, and most attributes)
+
+#include <errno.h>
+#include <pthread.h>
+#include <reent.h>
+#include <sched.h>
+#include <stdlib.h>
+
+#include "sys/os.h"
+#include "extra/threads.h"
+#include "threads.h"
+
+#define DEFAULT_STACK 0x100000 // (it only uses memory once it's touched)
+
+// ---- Threads ----
+// What there is about the first one (and any that thread_create made, without libc)
+static struct __pthread first_thread;
+
+// The first thread's libc data is what newlib has already
+void __init_threads(void) {
+	first_thread.reent = _impure_ptr;
+	first_thread.detached = true;
+	set_thread_data(&first_thread);
+}
+
+pthread_t pthread_self(void) {
+	pthread_t self = get_thread_data();
+	return self != NULL ? self : &first_thread;
+}
+
+int pthread_equal(pthread_t a, pthread_t b) {
+	return a == b;
+}
+
+// newlib finds this thread's errno and so on with this
+struct _reent *__getreent(void) {
+	return pthread_self()->reent;
+}
+
+static void run_thread(void *thread) {
+	pthread_t self = thread;
+	pthread_exit(self->start(self->param));
+}
+
+int pthread_create(pthread_t *thread, const pthread_attr_t *attr, void *(*start)(void *), void *param) {
+	pthread_t new = __new_thread(run_thread, NULL, attr != NULL ? (size_t)attr->stacksize : DEFAULT_STACK);
+	if (new == NULL)
+		return EAGAIN;
+	new->param = param;
+	new->start = start;
+	new->func_param = new;
+	new->detached = attr != NULL && attr->detachstate == PTHREAD_CREATE_DETACHED;
+	*thread = new; // (it could have ended before this returns)
+	if (__start_thread(new).id == CAP_ALL)
+		return EAGAIN;
+	return 0;
+}
+
+void pthread_exit(void *result) {
+	pthread_self()->result = result;
+	exit_thread();
+}
+
+int pthread_join(pthread_t thread, void **result) {
+	if (thread == pthread_self())
+		return EDEADLK;
+	if (thread->detached)
+		return EINVAL;
+	while (!__atomic_load_n(&thread->finished, __ATOMIC_ACQUIRE))
+		yield();
+	if (result != NULL)
+		*result = thread->result;
+	free(thread);
+	return 0;
+}
+
+int pthread_detach(pthread_t thread) {
+	return __detach_thread(thread) ? 0 : EINVAL;
+}
+
+int sched_yield(void) {
+	yield();
+	return 0;
+}
+
+// (stdio calls this. Nothing can cancel a thread yet)
+int pthread_setcancelstate(int state, int *old) {
+	(void)state;
+	if (old != NULL)
+		*old = PTHREAD_CANCEL_DISABLE;
+	return 0;
+}
+
+int pthread_attr_init(pthread_attr_t *attr) {
+	*attr = (pthread_attr_t){ .is_initialized = 1, .stacksize = DEFAULT_STACK, .detachstate = PTHREAD_CREATE_JOINABLE };
+	return 0;
+}
+
+int pthread_attr_destroy(pthread_attr_t *attr) {
+	attr->is_initialized = 0;
+	return 0;
+}
+
+int pthread_attr_setstacksize(pthread_attr_t *attr, size_t size) {
+	if (size < 4096 || size > 0x7FFFFFFF)
+		return EINVAL;
+	attr->stacksize = size;
+	return 0;
+}
+
+int pthread_attr_getstacksize(const pthread_attr_t *attr, size_t *size) {
+	*size = attr->stacksize;
+	return 0;
+}
+
+int pthread_attr_setdetachstate(pthread_attr_t *attr, int state) {
+	if (state != PTHREAD_CREATE_DETACHED && state != PTHREAD_CREATE_JOINABLE)
+		return EINVAL;
+	attr->detachstate = state;
+	return 0;
+}
+
+int pthread_attr_getdetachstate(const pthread_attr_t *attr, int *state) {
+	*state = attr->detachstate;
+	return 0;
+}
+
+// ---- Mutexes ----
+// (exit_thread in threads.c unlocks one too. PTHREAD_MUTEX_INITIALIZER is all 0)
+
+int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attr) {
+	*mutex = (pthread_mutex_t){ .type = attr != NULL ? attr->type : PTHREAD_MUTEX_NORMAL };
+	return 0;
+}
+
+int pthread_mutex_destroy(pthread_mutex_t *mutex) {
+	(void)mutex;
+	return 0;
+}
+
+static bool has_owner(const pthread_mutex_t *mutex) {
+	return mutex->type == PTHREAD_MUTEX_RECURSIVE || mutex->type == PTHREAD_MUTEX_ERRORCHECK;
+}
+
+// (only its owner can find that it is, whatever the others are doing)
+static bool is_mine(pthread_mutex_t *mutex) {
+	return __atomic_load_n(&mutex->owner, __ATOMIC_RELAXED) == pthread_self();
+}
+
+int pthread_mutex_trylock(pthread_mutex_t *mutex) {
+	if (__sync_bool_compare_and_swap(&mutex->locked, 0, 1)) {
+		if (has_owner(mutex))
+			__atomic_store_n(&mutex->owner, pthread_self(), __ATOMIC_RELAXED);
+		return 0;
+	}
+	if (mutex->type == PTHREAD_MUTEX_RECURSIVE && is_mine(mutex)) {
+		mutex->again++;
+		return 0;
+	}
+	return EBUSY;
+}
+
+int pthread_mutex_lock(pthread_mutex_t *mutex) {
+	// Give up our time slice while someone else holds it
+	while (pthread_mutex_trylock(mutex) != 0) {
+		if (mutex->type == PTHREAD_MUTEX_ERRORCHECK && is_mine(mutex))
+			return EDEADLK;
+		yield();
+	}
+	return 0;
+}
+
+int pthread_mutex_unlock(pthread_mutex_t *mutex) {
+	if (has_owner(mutex)) {
+		if (!is_mine(mutex))
+			return EPERM;
+		if (mutex->again > 0) {
+			mutex->again--;
+			return 0;
+		}
+		__atomic_store_n(&mutex->owner, NULL, __ATOMIC_RELAXED);
+	}
+	__atomic_store_n(&mutex->locked, 0, __ATOMIC_RELEASE);
+	return 0;
+}
+
+int pthread_mutexattr_init(pthread_mutexattr_t *attr) {
+	*attr = (pthread_mutexattr_t){ .is_initialized = 1, .type = PTHREAD_MUTEX_NORMAL };
+	return 0;
+}
+
+int pthread_mutexattr_destroy(pthread_mutexattr_t *attr) {
+	attr->is_initialized = 0;
+	return 0;
+}
+
+int pthread_mutexattr_settype(pthread_mutexattr_t *attr, int type) {
+	if (type < PTHREAD_MUTEX_NORMAL || type > PTHREAD_MUTEX_DEFAULT)
+		return EINVAL;
+	attr->type = type;
+	return 0;
+}
+
+int pthread_mutexattr_gettype(const pthread_mutexattr_t *attr, int *type) {
+	*type = attr->type;
+	return 0;
+}
+
+// ---- Once ----
+#define ONCE_RUNNING 1
+#define ONCE_DONE 2
+
+int pthread_once(pthread_once_t *once, void (*init)(void)) {
+	if (__sync_bool_compare_and_swap(&once->init_executed, 0, ONCE_RUNNING)) {
+		init();
+		__atomic_store_n(&once->init_executed, ONCE_DONE, __ATOMIC_RELEASE);
+	}
+	while (__atomic_load_n(&once->init_executed, __ATOMIC_ACQUIRE) != ONCE_DONE)
+		yield(); // (another thread's doing it)
+	return 0;
+}
+
+// ---- Keys: each thread has a value of its own for each ----
+#define KEYS 64
+#define DESTRUCTOR_TRIES 4 // (they can set values again)
+
+static struct {
+	bool used;
+	u32 version; // how many times it's been created: values from before that aren't its
+	void (*destructor)(void *);
+} keys[KEYS];
+static pthread_mutex_t keys_lock = PTHREAD_MUTEX_INITIALIZER;
+
+struct __key_value {
+	const void *value;
+	u32 version;
+};
+
+int pthread_key_create(pthread_key_t *key, void (*destructor)(void *)) {
+	int result = EAGAIN;
+	pthread_mutex_lock(&keys_lock);
+	for (pthread_key_t i = 0; i < KEYS; i++) {
+		if (!keys[i].used) {
+			keys[i].used = true;
+			keys[i].version++;
+			keys[i].destructor = destructor;
+			*key = i;
+			result = 0;
+			break;
+		}
+	}
+	pthread_mutex_unlock(&keys_lock);
+	return result;
+}
+
+int pthread_key_delete(pthread_key_t key) {
+	if (key >= KEYS || !keys[key].used)
+		return EINVAL;
+	pthread_mutex_lock(&keys_lock);
+	keys[key].used = false;
+	pthread_mutex_unlock(&keys_lock);
+	return 0;
+}
+
+void *pthread_getspecific(pthread_key_t key) {
+	pthread_t self = pthread_self();
+	if (key >= KEYS || self->values == NULL || self->values[key].version != keys[key].version)
+		return NULL;
+	return (void *)self->values[key].value;
+}
+
+int pthread_setspecific(pthread_key_t key, const void *value) {
+	pthread_t self = pthread_self();
+	if (key >= KEYS || !keys[key].used)
+		return EINVAL;
+	if (self->values == NULL) {
+		self->values = calloc(KEYS, sizeof(struct __key_value));
+		if (self->values == NULL)
+			return ENOMEM;
+	}
+	self->values[key] = (struct __key_value){ value, keys[key].version };
+	return 0;
+}
+
+// A thread is ending: destroy its values
+void __destroy_values(pthread_t self) {
+	bool again = self->values != NULL;
+	for (int tries = 0; again && tries < DESTRUCTOR_TRIES; tries++) {
+		again = false;
+		for (pthread_key_t i = 0; i < KEYS; i++) {
+			void *value = pthread_getspecific(i);
+			self->values[i].value = NULL;
+			if (value != NULL && keys[i].used && keys[i].destructor != NULL) {
+				keys[i].destructor(value);
+				again = true;
+			}
+		}
+	}
+	free(self->values);
+	self->values = NULL;
+}

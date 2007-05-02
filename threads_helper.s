@@ -7,7 +7,7 @@ extern exit_thread
 extern set_thread_data
 
 create_thread_helper:
-	; On the top of stack we have where the stack starts,
+	; On the top of stack we have what libc knows about this thread,
 	; then the procedure to call, then its parameter. (The stack's aligned to
 	; 16 bytes, and has to be whenever something's called.)
 
@@ -15,12 +15,12 @@ create_thread_helper:
 %ifidn __OUTPUT_FORMAT__, elf64
 	xor ebp, ebp
 	mov rdi, [rsp]
-	call set_thread_data ; for exit_thread, which has to free it
+	call set_thread_data
 	mov rdi, [rsp + 16]
 	call [rsp + 8]
 %else
 	xor ebp, ebp
-	call set_thread_data ; for exit_thread, which has to free it
+	call set_thread_data
 	mov eax, [esp + 4]
 	mov ecx, [esp + 8]
 	mov [esp], ecx
