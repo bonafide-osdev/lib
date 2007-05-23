@@ -8,6 +8,7 @@
 #define DEVMGR_BUS_ADD_DEVICE 0xDBAD
 #define DEVMGR_BUS_GET_INFO 0xDB61
 #define DEVMGR_DRIVER_SET_INFO 0xDD51
+#define DEVMGR_DRIVER_FIND_DEVICE 0xDDFD
 
 // What every packet that devmgr is sent (or sends) starts with. (devmgr_mesgs.d
 // in devmgr has all of these too, for D)
@@ -57,7 +58,7 @@ typedef struct devmgr_dbad_s {
 typedef enum { devmgr_none, devmgr_io, devmgr_irq, devmgr_mem, devmgr_vendev, devmgr_cust } devmgr_info_type;
 
 typedef struct devmgr_dbgip_s {
-	u64 start; // the start of what was asked for (devmgr_vendev: the vendor's id)
+	u64 start; // the start of what was asked for (devmgr_vendev: the vendor's id, devmgr_irq: which one)
 	u64 length; // how long it is (devmgr_vendev: the device's id)
 	u64 extra; // anything extra that should be known
 } devmgr_bus_get_info_part;
@@ -88,5 +89,16 @@ typedef struct devmgr_ddsi_s {
 	char subclassname[16]; // (which part, if it is)
 	char name[16];
 } devmgr_driver_set_info;
+
+// (DEVMGR_DRIVER_FIND_DEVICE) a driver says which device it can drive. devmgr sends
+// this back for each one that there is, now or later, with an id for it: nothing else
+// has that device
+typedef struct devmgr_ddfd_s {
+	devmgr_packet header;
+	devmgr_driver_ids id;
+	u32 vend; // the vendor's id
+	u32 dev; // and the vendor's id for the device
+	u32 Did; // the id that this driver has for the device (from devmgr)
+} devmgr_driver_find_device;
 
 #endif	/*	_DEVMGR_H */
