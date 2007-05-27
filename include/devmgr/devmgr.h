@@ -9,6 +9,7 @@
 #define DEVMGR_BUS_GET_INFO 0xDB61
 #define DEVMGR_DRIVER_SET_INFO 0xDD51
 #define DEVMGR_DRIVER_FIND_DEVICE 0xDDFD
+#define DEVMGR_DEVICE_GET_INFO 0xDD61
 
 // What every packet that devmgr is sent (or sends) starts with. (devmgr_mesgs.d
 // in devmgr has all of these too, for D)
@@ -100,5 +101,16 @@ typedef struct devmgr_ddfd_s {
 	u32 dev; // and the vendor's id for the device
 	u32 Did; // the id that this driver has for the device (from devmgr)
 } devmgr_driver_find_device;
+
+// (DEVMGR_DEVICE_GET_INFO) a driver asks something about one of its devices, and
+// devmgr sends this back, with the answer
+typedef struct devmgr_ddgi_s {
+	devmgr_packet header;
+	devmgr_driver_ids id;
+	u32 Did; // (as in devmgr_driver_find_device)
+	devmgr_info_type dit; // what's asked for
+	u32 pad; // (so it's the same for x86 and AMD64)
+	devmgr_bus_get_info_part info; // (the answer. devmgr_cust: extra says which part)
+} devmgr_device_get_info;
 
 #endif	/*	_DEVMGR_H */
