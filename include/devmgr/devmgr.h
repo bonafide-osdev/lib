@@ -2,6 +2,7 @@
 #define _DEVMGR_H
 
 #include "sys/types.h"
+#include "sys/cap.h"
 
 #define DEVMGR_ADD_DRIVER 0xDAD
 #define DEVMGR_ADD_BUS 0xDAB
@@ -112,5 +113,18 @@ typedef struct devmgr_ddgi_s {
 	u32 pad; // (so it's the same for x86 and AMD64)
 	devmgr_bus_get_info_part info; // (the answer. devmgr_cust: extra says which part)
 } devmgr_device_get_info;
+
+// These are in libdevmgr, for drivers. (All of what these ask for comes later, in a
+// message from devmgr)
+// Say which driver this is, and wait for devmgr to say hello. This has to be first.
+// (subclass can be NULL, if it's for all of the class)
+bool devmgr_driv_init(const char *name, const char *subclass, const char *class);
+// The cap that devmgr's messages come from
+cap_id devmgr_get_cap(void);
+// Ask for all of the devices of this sort
+bool devmgr_driv_find_devices(u32 vend, u32 dev);
+// Ask something about a device (dev is our id for it). extra says which part, for
+// devmgr_cust
+bool devmgr_dev_get_info(u32 dev, devmgr_info_type dit, u32 extra);
 
 #endif	/*	_DEVMGR_H */
