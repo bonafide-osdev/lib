@@ -60,6 +60,8 @@ bool process_map(cap_id cap, pointer start, pointer local, size_t size);
 bool process_thread_create(cap_id cap, pointer start, pointer stack);
 // Say what this process is, for debugging (up to 16 chars)
 void set_description(const char *description);
+// Print a character wherever the kernel's debug output goes. (printf is easier)
+bool debug_char(char c);
 
 // IO Ports
 bool grab_ioports(u16 port, size_t size);

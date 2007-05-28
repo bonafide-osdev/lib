@@ -142,15 +142,21 @@ static int fs_unlink(int *error, const char *file)
 	return fail(error, ENOENT);
 }
 
-/* To the debug port, which bochs and qemu print. In one instruction, so that
+/* To wherever the kernel's debug output goes, if that's the screen too. Or to the
+ * debug port, which bochs and qemu print. In one instruction, so that
  * two programs' lines are less likely to be mixed up */
 static ssize_t fs_write(int *error, int fd, const void *buf, size_t count)
 {
 	if (fd != 1 && fd != 2)
 		return fail(error, EBADF);
+#ifdef OUT_SCREEN
+	for (size_t i = 0; i < count; i++)
+		debug_char(((const char *)buf)[i]);
+#else
 	const void *from = buf;
 	size_t left = count;
 	__asm__ volatile("rep outsb" : "+S"(from), "+c"(left) : "d"((u16)0xe9) : "memory");
+#endif
 	return count;
 }
 

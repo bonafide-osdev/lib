@@ -226,3 +226,7 @@ bool set_thread_data(void *data){
 void *get_thread_data(void){
 	syscall( 32 , 0 , 0 , 0 , 0 , void * );
 }
+
+bool debug_char(char c){
+	syscall( 33 , (u8)c , 0 , 0 , 0 , bool );
+}
