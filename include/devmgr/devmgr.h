@@ -126,5 +126,11 @@ bool devmgr_driv_find_devices(u32 vend, u32 dev);
 // Ask something about a device (dev is our id for it). extra says which part, for
 // devmgr_cust
 bool devmgr_dev_get_info(u32 dev, devmgr_info_type dit, u32 extra);
+// We have a bus (D is our id for it). This waits for devmgr's id, and bus gets what
+// the bus's packets need. (A message about something else is lost: so make the
+// buses before asking for anything)
+bool devmgr_bus_make(const char *name, u32 D, devmgr_bus_ids *bus);
+// There's a device on it (Did is our id for that)
+bool devmgr_bus_new_device(const devmgr_bus_ids *bus, u32 Did, u32 status);
 
 #endif	/*	_DEVMGR_H */
