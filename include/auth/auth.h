@@ -14,17 +14,13 @@ typedef struct user_s {
 // What auth is sent
 typedef struct auth_s {
 	u32 type;
-	u16 data_length;
-	char data[] __attribute__((aligned(4)));
+	u32 data_length;
+	char data[];
 } auth_packet;
 
-// (AUTH_ADD_SERV) a program. The cap to talk to it with is sent with the message.
-// auth sends it on to the program, which can talk to auth from then on
-typedef struct auth_add_s {
-	cap_id cap; // (auth fills it in)
-	u8 nlength;
-	char name[]; // (ended by a 0, which nlength leaves out)
-} auth_add_service;
+// (AUTH_ADD_SERV) a program: the data is its name (with no 0 at the end), and the
+// cap to talk to it with is sent with the message. auth sends it on to the program,
+// which can talk to auth from then on
 
 // (AUTH_AUTH_USER) is this really that user ? auth sends it back, with the answer
 typedef struct user_auth_s {

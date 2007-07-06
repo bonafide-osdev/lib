@@ -17,6 +17,7 @@ ALL_OBJS+=$(START_FILE)
 CFLAGS+=$(LIBC_CFLAGS)
 CXXFLAGS+=$(LIBC_CFLAGS)
 INSTALL_BINS+=$(MODULE_NAME).bin
+CLEAN+=$(MODULE_NAME).elf
 
 all: $(MODULE_NAME).bin $(ALL_TARGETS)
 
@@ -27,6 +28,11 @@ include $(BUILD_HELPERS)/Makefile.common
 
 LIBGCC := $(shell $(GCC) -print-libgcc-file-name)
 
-$(MODULE_NAME).bin: $(ALL_OBJS) $(LINK_SCRIPT)
+$(MODULE_NAME).elf: $(ALL_OBJS) $(LINK_SCRIPT)
 	@echo Linking $(MODULE_NAME) process...
-	$(Q)$(LD) -o $(@) -T $(LINK_SCRIPT) -Map $(@).map $(START_FILE) $(OBJECTS) $(LDOPTS) --start-group $(LIBC) $(LIBGCC) --end-group
+	$(Q)$(LD) -o $(@) -T $(LINK_SCRIPT) -Map $(MODULE_NAME).bin.map $(START_FILE) $(OBJECTS) $(LDOPTS) --start-group $(LIBC) $(LIBGCC) --end-group
+
+# What boots doesn't have the debugging information: it's most of a program, and
+# GRUB has to have room for all of them. (To debug one, use its .elf)
+$(MODULE_NAME).bin: $(MODULE_NAME).elf
+	$(Q)$(OBJCOPY) --strip-debug $(<) $(@)
