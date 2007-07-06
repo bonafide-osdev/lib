@@ -6,6 +6,7 @@
 
 #define AUTH_AUTH_USER 0xAA0
 #define AUTH_ADD_SERV 0xAA5
+#define AUTH_GET_SERVICE 0xA65
 
 typedef struct user_s {
 	u64 uid;
@@ -21,6 +22,9 @@ typedef struct auth_s {
 // (AUTH_ADD_SERV) a program: the data is its name (with no 0 at the end), and the
 // cap to talk to it with is sent with the message. auth sends it on to the program,
 // which can talk to auth from then on
+
+// (AUTH_GET_SERVICE) the data is the name of a program, and auth's answer has a new
+// cap to talk to it with (none: there isn't one)
 
 // (AUTH_AUTH_USER) is this really that user ? auth sends it back, with the answer
 typedef struct user_auth_s {
@@ -38,7 +42,14 @@ typedef struct user_mp_s {
 	char path[]; // rest of the path on the device/partition
 } user_mp_t;
 
-// (in libauth)
-bool user_compare(user_t u1, user_t u2); // are they the same user?
+// These are in libauth, for programs that loader tells auth about.
+// Wait for auth to say hello. This has to be first
+bool auth_init_connect(void);
+// The cap that auth's messages come from
+cap_id auth_get_cap(void);
+bool auth_user_compare(user_t u1, user_t u2); // are they the same user?
+// A new cap to talk to a program with ("devmgr", ...). It's 0 if there isn't one.
+// (Another thread that's waiting for any message could get the answer to this)
+cap_id auth_get_service(const char *name);
 
 #endif	/*	_AUTH_H	*/
