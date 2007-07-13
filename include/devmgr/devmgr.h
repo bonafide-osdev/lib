@@ -11,6 +11,7 @@
 #define DEVMGR_DRIVER_SET_INFO 0xDD51
 #define DEVMGR_DRIVER_FIND_DEVICE 0xDDFD
 #define DEVMGR_DEVICE_GET_INFO 0xDD61
+#define DEVMGR_DRIVER_ADD_DEVICE 0xDDAD
 
 // What every packet that devmgr is sent (or sends) starts with. (devmgr_mesgs.d
 // in devmgr has all of these too, for D)
@@ -114,6 +115,15 @@ typedef struct devmgr_ddgi_s {
 	devmgr_bus_get_info_part info; // (the answer. devmgr_cust: extra says which part)
 } devmgr_device_get_info;
 
+// (DEVMGR_DRIVER_ADD_DEVICE) a driver has a device that isn't on a bus. devmgr sends
+// it back with the device's id
+typedef struct devmgr_ddad_s {
+	devmgr_packet header;
+	devmgr_driver_ids id;
+	u32 DMid; // devmgr's id for the device
+	u32 Did; // the driver's id for it
+} devmgr_driver_add_device;
+
 // These are in libdevmgr, for drivers. (All of what these ask for comes later, in a
 // message from devmgr)
 // Say which driver this is, and wait for devmgr to say hello. This has to be first.
@@ -126,6 +136,10 @@ bool devmgr_driv_find_devices(u32 vend, u32 dev);
 // Ask something about a device (dev is our id for it). extra says which part, for
 // devmgr_cust
 bool devmgr_dev_get_info(u32 dev, devmgr_info_type dit, u32 extra);
+// There's a device that isn't on a bus, so nothing else could find it (Did is our id
+// for it). This waits for devmgr's id for it, and returns that (0: it didn't work).
+// (A message about something else is lost: so do this before asking for anything)
+u32 devmgr_dev_add_nonPnP(u32 Did);
 // We have a bus (D is our id for it). This waits for devmgr's id, and bus gets what
 // the bus's packets need. (A message about something else is lost: so make the
 // buses before asking for anything)
