@@ -12,6 +12,9 @@
 #define DEVMGR_DRIVER_FIND_DEVICE 0xDDFD
 #define DEVMGR_DEVICE_GET_INFO 0xDD61
 #define DEVMGR_DRIVER_ADD_DEVICE 0xDDAD
+#define DEVMGR_ADD_ENGINE 0xDAE
+#define DEVMGR_DRIVER_ENGINE_CONNECT 0xDDEC
+#define DEVMGR_ENGINE_FIND_CLASS 0xDEFC
 
 // What every packet that devmgr is sent (or sends) starts with. (devmgr_mesgs.d
 // in devmgr has all of these too, for D)
@@ -124,6 +127,28 @@ typedef struct devmgr_ddad_s {
 	u32 Did; // the driver's id for it
 } devmgr_driver_add_device;
 
+// (DEVMGR_ADD_ENGINE) what devmgr says first to an engine: a program that uses
+// drivers, which got its cap for devmgr from auth
+typedef struct devmgr_dae_s {
+	devmgr_packet header;
+	u32 id; // from devmgr
+} devmgr_add_engine;
+
+// (DEVMGR_ENGINE_FIND_CLASS) an engine wants a driver for this class (or subclass).
+// devmgr sends it back with a cap to talk to the driver with (none: there isn't one
+// that no engine has)
+typedef struct devmgr_defc_s {
+	devmgr_packet header;
+	u32 id; // the engine's
+	char classname[16]; // (ended by a 0)
+} devmgr_find_class;
+
+// (DEVMGR_DRIVER_ENGINE_CONNECT) devmgr tells a driver that an engine has it now
+typedef struct devmgr_ddec_s {
+	devmgr_packet header;
+	cap_id cap; // to talk to the engine with
+} devmgr_driver_engine_connect;
+
 // These are in libdevmgr, for drivers. (All of what these ask for comes later, in a
 // message from devmgr)
 // Say which driver this is, and wait for devmgr to say hello. This has to be first.
@@ -146,5 +171,12 @@ u32 devmgr_dev_add_nonPnP(u32 Did);
 bool devmgr_bus_make(const char *name, u32 D, devmgr_bus_ids *bus);
 // There's a device on it (Did is our id for that)
 bool devmgr_bus_new_device(const devmgr_bus_ids *bus, u32 Did, u32 status);
+
+// And these are for engines.
+// Wait for devmgr to say hello. (cap is from auth_get_service("devmgr"))
+bool devmgr_init(cap_id cap);
+// Get a cap to talk to a driver for this class (or subclass) with. It's 0 if there
+// isn't one that no engine has
+cap_id devmgr_find_by_class(const char *classname);
 
 #endif	/*	_DEVMGR_H */
