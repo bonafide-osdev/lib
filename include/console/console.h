@@ -8,6 +8,8 @@ typedef struct console_s {
 } console;
 
 #define CONSOLE_DRAW 0xCD1
+#define CONSOLE_APPEND 0xCA1
+#define CONSOLE_MODE 0xC81
 
 // What every packet between the console and its drivers starts with
 typedef struct console_p_s {
@@ -28,5 +30,20 @@ typedef struct console_draw_instruct_s {
 	u16 len; // how much text there is
 	char data[]; // console_text's (there's no 0 at the end)
 } console_draw_instruct;
+
+// A screen is either drawn on, or printed to
+typedef enum { console_nnone, console_draw, console_append } console_mode;
+
+// (CONSOLE_MODE) the console says which. This clears the screen
+typedef struct console_mode_switch_s {
+	console_packet header;
+	u32 to; // (a console_mode)
+} console_mode_switch;
+
+// (CONSOLE_APPEND) print this after what's already there
+typedef struct console_append_s {
+	console_packet header;
+	char data[]; // (there's no 0 at the end: data_length is how much there is)
+} console_append_mesg;
 
 #endif
