@@ -135,11 +135,12 @@ typedef struct devmgr_dae_s {
 } devmgr_add_engine;
 
 // (DEVMGR_ENGINE_FIND_CLASS) an engine wants a driver for this class (or subclass).
-// devmgr sends it back with a cap to talk to the driver with (none: there isn't one
-// that no engine has)
+// devmgr sends it back with a cap to talk to the driver with. If there isn't one that
+// no engine has, that's without a cap, or (if it says to wait) once there is one
 typedef struct devmgr_defc_s {
 	devmgr_packet header;
 	u32 id; // the engine's
+	u32 wait;
 	char classname[16]; // (ended by a 0)
 } devmgr_find_class;
 
@@ -178,5 +179,8 @@ bool devmgr_init(cap_id cap);
 // Get a cap to talk to a driver for this class (or subclass) with. It's 0 if there
 // isn't one that no engine has
 cap_id devmgr_find_by_class(const char *classname);
+// The same, but it doesn't wait: a DEVMGR_ENGINE_FIND_CLASS comes from devmgr with the
+// cap, once there's a driver. (It's for one: ask again for another)
+bool devmgr_want_class(const char *classname);
 
 #endif	/*	_DEVMGR_H */

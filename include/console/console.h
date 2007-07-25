@@ -10,6 +10,9 @@ typedef struct console_s {
 #define CONSOLE_DRAW 0xCD1
 #define CONSOLE_APPEND 0xCA1
 #define CONSOLE_MODE 0xC81
+#define CONSOLE_IDENT_OUTPUT 0xC10
+#define CONSOLE_IDENT_INPUT 0xC11
+#define CONSOLE_KEYPRESS 0xC69
 
 // What every packet between the console and its drivers starts with
 typedef struct console_p_s {
@@ -45,5 +48,31 @@ typedef struct console_append_s {
 	console_packet header;
 	char data[]; // (there's no 0 at the end: data_length is how much there is)
 } console_append_mesg;
+
+// (CONSOLE_IDENT_OUTPUT, CONSOLE_IDENT_INPUT) a driver tells the console about a
+// screen, or a keyboard. The console sends it back with its id
+typedef struct console_ident_s {
+	console_packet header;
+	u32 conid; // from the console
+	u32 drivid; // the driver's id for it
+} console_ident;
+
+// What else was pressed at the time
+#define CONSOLE_KP_SHIFT 0x01
+#define CONSOLE_KP_CTRL 0x02
+#define CONSOLE_KP_ALT 0x04
+#define CONSOLE_KP_SUPER 0x08
+#define CONSOLE_KP_NUM_LOCK 0x10
+#define CONSOLE_KP_CAPS_LOCK 0x20
+
+// (CONSOLE_KEYPRESS) a key was pressed on a keyboard
+typedef struct console_keypress_s {
+	console_packet header;
+	u32 id; // from the console
+	u32 keymasks; // CONSOLE_KP_*
+	u8 scancode;
+	u8 value; // its char
+	u8 pad[2];
+} console_keypress;
 
 #endif
