@@ -60,7 +60,7 @@ bool map_module(u32 index, void * address, size_t size){
 // but we can get other caps from our friends
 // but our friend has to create us caps, by getting the thing we wanna talk to, to give it a cap
 // first we need to create a cap
-// (IPC_CAP makes it one for messages)
+// (IPC_CAP makes it one for messages. if cap is 0 our friend is ourself, on MM)
 // fills in caps, a cap_id[2] , the first part is our capid, and the other is our friends id for it
 bool create_cap(cap_id cap, cap_id *caps){
 	syscall( 6 , cap.id , caps , IPC_CAP , 0, bool );

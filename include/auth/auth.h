@@ -8,6 +8,7 @@
 #define AUTH_ADD_SERV 0xAA5
 #define AUTH_GET_SERVICE 0xA65
 #define AUTH_SERVICE_CAP 0xA5C
+#define AUTH_BECOME_USER 0xAB0
 
 typedef struct user_s {
 	u64 uid;
@@ -31,12 +32,16 @@ typedef struct auth_s {
 // with (from AUTH_GET_SERVICE)
 typedef struct auth_service_cap_s {
 	cap_id cap; // the program's end of it
+	u32 user; // who they were when they asked for it (0: nobody's logged in)
 } auth_service_cap;
 
-// (AUTH_AUTH_USER) is this really that user ? auth sends it back, with the answer
+// (AUTH_AUTH_USER) is this really that user ? auth sends it back, with the answer.
+// (AUTH_BECOME_USER) the same, and if it is, the program that asked is that user's
+// from then on
 typedef struct user_auth_s {
 	char name[32]; // (these are ended by a 0)
 	char secret[64];
+	u32 uid; // auth says who this is (they start from 1)
 	bool success;
 } user_auth_t;
 
@@ -58,5 +63,11 @@ bool auth_user_compare(user_t u1, user_t u2); // are they the same user?
 // A new cap to talk to a program with ("devmgr", ...). It's 0 if there isn't one.
 // (Another thread that's waiting for any message could get the answer to this)
 cap_id auth_get_service(const char *name);
+// This program is that user's from now on: services are told so when it gets caps for
+// them. false: that isn't their password
+bool auth_become_user(const char *name, const char *pass);
+// auth can say that someone has a cap for us (AUTH_SERVICE_CAP) while those two wait
+// for its answer. This gets the next of them. false: there are no more
+bool auth_kept_client(auth_service_cap *client);
 
 #endif	/*	_AUTH_H	*/

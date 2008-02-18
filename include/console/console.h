@@ -13,6 +13,7 @@ typedef struct console_s {
 #define CONSOLE_IDENT_OUTPUT 0xC10
 #define CONSOLE_IDENT_INPUT 0xC11
 #define CONSOLE_KEYPRESS 0xC69
+#define CONSOLE_CREATE_US 0xCC5
 
 // What every packet between the console and its drivers starts with
 typedef struct console_p_s {
@@ -74,5 +75,25 @@ typedef struct console_keypress_s {
 	u8 value; // its char
 	u8 pad[2];
 } console_keypress;
+
+// Programs in user-space (US) have consoles of their own. libcon's con/con.h is for
+// these
+
+// (CONSOLE_CREATE_US) a program wants a new console. It's for the user that the
+// program was (for auth) when it got its cap for the console
+typedef struct console_create_s {
+	console_packet header;
+	u32 width;
+	u32 height;
+	char name[]; // for listing. (there's no 0 at the end)
+} console_create;
+
+// (CONSOLE_CREATE_US) the answer
+typedef struct console_create_ack_s {
+	console_packet header;
+	console id; // for everything else about it. 0: it couldn't be made
+	u32 width; // how big it really is
+	u32 height;
+} console_create_ack;
 
 #endif
