@@ -14,6 +14,7 @@ typedef struct console_s {
 #define CONSOLE_IDENT_INPUT 0xC11
 #define CONSOLE_KEYPRESS 0xC69
 #define CONSOLE_CREATE_US 0xCC5
+#define CONSOLE_OUTPUT_US 0xC05
 
 // What every packet between the console and its drivers starts with
 typedef struct console_p_s {
@@ -95,5 +96,20 @@ typedef struct console_create_ack_s {
 	u32 width; // how big it really is
 	u32 height;
 } console_create_ack;
+
+// A program prints after what's already there, or at a place
+typedef enum { console_output_stream, console_output_block } console_output_mode;
+
+// (CONSOLE_OUTPUT_US) a program prints on one of its consoles. (There's no answer)
+typedef struct console_output_s {
+	console_packet header;
+	console id;
+	u32 mode; // (a console_output_mode)
+	u32 x; // where (console_output_block)
+	u32 y;
+	char data[]; // (there's no 0 at the end)
+} console_output;
+
+#define CONSOLE_MAX_OUTPUT 2048 // the most data that one can have
 
 #endif

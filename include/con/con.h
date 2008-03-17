@@ -20,4 +20,8 @@ bool con_get_console_cap(void);
 // (Another thread that's waiting for any message could get the answer to this)
 con *con_create(const char *name, size_2d size);
 
+// Print after what's already there: some text, or one character
+bool con_writes_s(const con *c, const char *data, size_t length);
+bool con_write_s(const con *c, char data);
+
 #endif
