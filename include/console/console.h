@@ -15,6 +15,7 @@ typedef struct console_s {
 #define CONSOLE_KEYPRESS 0xC69
 #define CONSOLE_CREATE_US 0xCC5
 #define CONSOLE_OUTPUT_US 0xC05
+#define CONSOLE_GET_INPUT_US 0xC615
 
 // What every packet between the console and its drivers starts with
 typedef struct console_p_s {
@@ -109,6 +110,26 @@ typedef struct console_output_s {
 	u32 y;
 	char data[]; // (there's no 0 at the end)
 } console_output;
+
+// (CONSOLE_GET_INPUT_US) a program wants the next key that was pressed on one of its
+// consoles. There's always an answer, once there's a key
+typedef struct console_get_input_s {
+	console_packet header;
+	console id;
+	u32 poll; // 1: answer now, even if there isn't one
+	u32 pad;
+} console_get_input;
+
+// (CONSOLE_GET_INPUT_US) the answer
+typedef struct console_input_s {
+	console_packet header;
+	console id;
+	u32 valid; // is there a key ?
+	u32 keymasks; // CONSOLE_KP_*
+	u8 scancode;
+	u8 value; // its char
+	u8 pad[6];
+} console_input;
 
 #define CONSOLE_MAX_OUTPUT 2048 // the most data that one can have
 
