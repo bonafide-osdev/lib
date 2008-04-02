@@ -23,6 +23,10 @@ con *con_create(const char *name, size_2d size);
 // Print after what's already there: some text, or one character
 bool con_writes_s(const con *c, const char *data, size_t length);
 bool con_write_s(const con *c, char data);
+// Print at a place, whatever's there already (up to CONSOLE_MAX_OUTPUT chars). It goes
+// on to the next row at the end of one, but nothing's moved up at the last one. This
+// doesn't change where con_writes_s is
+bool con_write_b(const con *c, const char *data, size_t length, size_2d pos);
 // The next key that was pressed (its char). -1: there isn't one.
 // (Another thread that's waiting for any message could get the answer to this)
 int con_read_s(const con *c);

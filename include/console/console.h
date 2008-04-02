@@ -37,7 +37,7 @@ typedef struct console_draw_instruct_s {
 	char data[]; // console_text's (there's no 0 at the end)
 } console_draw_instruct;
 
-// A screen is either drawn on, or printed to
+// A screen is either only drawn on, or printed to (and it can be drawn on too)
 typedef enum { console_nnone, console_draw, console_append } console_mode;
 
 // (CONSOLE_MODE) the console says which. This clears the screen
