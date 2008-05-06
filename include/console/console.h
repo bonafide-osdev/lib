@@ -16,6 +16,7 @@ typedef struct console_s {
 #define CONSOLE_CREATE_US 0xCC5
 #define CONSOLE_OUTPUT_US 0xC05
 #define CONSOLE_GET_INPUT_US 0xC615
+#define CONSOLE_DESTROY_US 0xCDE
 
 // What every packet between the console and its drivers starts with
 typedef struct console_p_s {
@@ -130,6 +131,13 @@ typedef struct console_input_s {
 	u8 value; // its char
 	u8 pad[6];
 } console_input;
+
+// (CONSOLE_DESTROY_US) a program doesn't want one of its consoles any more. (There's no
+// answer)
+typedef struct console_destroy_s {
+	console_packet header;
+	console id;
+} console_destroy;
 
 #define CONSOLE_MAX_OUTPUT 2048 // the most data that one can have
 

@@ -6,6 +6,7 @@
 
 #include "sys/types.h"
 #include "console/console.h"
+#include "thing/thing.h"
 
 typedef struct con_s {
 	console conid; // id assigned by console
@@ -19,6 +20,11 @@ bool con_get_console_cap(void);
 // A new console, that the program's user can go to. NULL: there can't be one.
 // (Another thread that's waiting for any message could get the answer to this)
 con *con_create(const char *name, size_2d size);
+// The console goes, and c is freed. (They all go when the program ends too)
+bool con_destroy(con *c);
+
+// A thing for it (see thing/thing.h). Closing that is con_destroy. NULL: no memory
+thing *con_to_thing(con *c);
 
 // Print after what's already there: some text, or one character
 bool con_writes_s(const con *c, const char *data, size_t length);
