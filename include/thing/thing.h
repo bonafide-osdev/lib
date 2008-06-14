@@ -35,4 +35,8 @@ size_t thing_read_b(const thing *t, void *data, size_t max, size_2d pos);
 bool thing_write_s(const thing *t, const void *data, size_t length);
 bool thing_write_b(const thing *t, const void *data, size_t length, size_2d pos);
 
+// This function is super magic: call it, and what's printed to stdout and stderr goes to
+// this thing, and stdin comes from it. NULL (or closing the thing): they're as they were
+void __libc_set_default_output(const thing *t);
+
 #endif

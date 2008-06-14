@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <string.h>
+#include "extra/stdio_hooks.h"
 #include "sys/os.h"
 
 #include "libc-syscalls.h"
@@ -114,13 +115,18 @@ static int fs_open(int *error, const char *name, int flags, int mode)
 	return fail(error, ENOENT);
 }
 
+static const stdio_hooks *hooks = NULL;
+
+void __libc_set_stdio(const stdio_hooks *h)
+{
+	hooks = h;
+}
+
 static ssize_t fs_read(int *error, int fd, void *buf, size_t count)
 {
-	(void)buf;
-	(void)count;
 	if (fd != 0)
 		return fail(error, EBADF);
-	return 0; /* (the end of it) */
+	return hooks ? hooks->read(buf, count) : 0; /* (0: the end of it) */
 }
 
 static int fs_stat(int *error, const char *file, struct stat *pstat)
@@ -142,13 +148,15 @@ static int fs_unlink(int *error, const char *file)
 	return fail(error, ENOENT);
 }
 
-/* To wherever the kernel's debug output goes, if that's the screen too. Or to the
+/* To where __libc_set_stdio says. Or to wherever the kernel's debug output goes, if that's the screen too. Or to the
  * debug port, which bochs and qemu print. In one instruction, so that
  * two programs' lines are less likely to be mixed up */
 static ssize_t fs_write(int *error, int fd, const void *buf, size_t count)
 {
 	if (fd != 1 && fd != 2)
 		return fail(error, EBADF);
+	if (hooks && hooks->write(buf, count))
+		return count;
 #ifdef OUT_SCREEN
 	for (size_t i = 0; i < count; i++)
 		debug_char(((const char *)buf)[i]);
