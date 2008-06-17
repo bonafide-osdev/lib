@@ -9,6 +9,9 @@
 #include "vfs/messages.h"
 
 #define VFS_DISK_REGISTER 0xF5DA
+#define VFS_DISK_FS_DRIVER 0xF5FD
+
+#define VFS_DISK_READ 0xF5D1
 
 // (VFS_DISK_REGISTER) a driver tells VFS that it has a disk
 typedef struct vfs_disk_register_s {
@@ -19,5 +22,34 @@ typedef struct vfs_disk_register_s {
 	u32 readable; // can we read the disk ? (kinda useless if we can't)
 	u32 writable; // can we write to the disk ?
 } vfs_disk_register;
+
+// (VFS_DISK_FS_DRIVER) VFS tells a driver that an FS driver has one of its disks now
+typedef struct vfs_disk_fs_driver_s {
+	vfs_packet header;
+	u32 localid; // which disk
+	cap_id cap; // to talk to the FS driver with
+} vfs_disk_fs_driver;
+
+// The most that can be read at once, in bytes
+#define VFS_DISK_READ_MAX 8192
+
+// (VFS_DISK_READ) read some blocks. VFS and the FS driver that has the disk can ask
+typedef struct vfs_disk_read_s {
+	vfs_packet header;
+	u32 localid; // the driver's id for the disk
+	u32 uid; // comes back with the answer, so whoever asked knows what it's for
+	u64 block; // the first one
+	u32 count; // how many
+	u32 pad; // (so it's the same for x86 and AMD64)
+} vfs_disk_read;
+
+// (VFS_DISK_READ) and the answer
+typedef struct vfs_disk_read_reply_s {
+	vfs_packet header;
+	u32 localid;
+	u32 uid;
+	u32 count; // how many blocks there are here (0: it couldn't read them)
+	char data[];
+} vfs_disk_read_reply;
 
 #endif
