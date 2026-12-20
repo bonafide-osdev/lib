@@ -72,10 +72,14 @@ char * strncpy(char *str1, const char *str2, size_t count){
 		return str1;
 	}
 
+	// (as C's: at most count characters, the rest of them zeroed; nothing
+	// is written past count, so a source as long as count isn't terminated)
 	for(i = 0;i < count && str2[i] != '\0';i++){
 		str1[i] = str2[i];
 	}
-	str1[i] = 0;
+	for(;i < count;i++){
+		str1[i] = '\0';
+	}
 	return str1;
 }
 
