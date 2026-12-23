@@ -41,6 +41,7 @@ typedef u64 Elf64_Xword;
 
 // e_type
 #define ET_EXEC		2
+#define ET_DYN		3	// (a shared library)
 
 // e_machine
 #define EM_386		3
@@ -117,17 +118,110 @@ typedef struct {
 	Elf64_Xword p_align;
 } Elf64_Phdr;
 
-// What programs for this machine have
+// What a dynamic segment has
+typedef struct {
+	Elf32_Sword d_tag;
+	Elf32_Word d_val; // (or an address)
+} Elf32_Dyn;
+
+typedef struct {
+	s64 d_tag;
+	Elf64_Xword d_val;
+} Elf64_Dyn;
+
+// d_tag
+#define DT_NULL		0
+#define DT_NEEDED	1	// the name of a library
+#define DT_PLTRELSZ	2
+#define DT_HASH		4
+#define DT_STRTAB	5
+#define DT_SYMTAB	6
+#define DT_RELA		7
+#define DT_RELASZ	8
+#define DT_STRSZ	10
+#define DT_INIT		12
+#define DT_REL		17
+#define DT_RELSZ	18
+#define DT_JMPREL	23
+#define DT_INIT_ARRAY	25
+
+typedef struct {
+	Elf32_Word st_name;
+	Elf32_Addr st_value;
+	Elf32_Word st_size;
+	unsigned char st_info;
+	unsigned char st_other;
+	Elf32_Half st_shndx;
+} Elf32_Sym;
+
+typedef struct {
+	Elf64_Word st_name;
+	unsigned char st_info;
+	unsigned char st_other;
+	Elf64_Half st_shndx;
+	Elf64_Addr st_value;
+	Elf64_Xword st_size;
+} Elf64_Sym;
+
+#define SHN_UNDEF	0
+#define SHN_ABS		0xfff1
+#define ELF_ST_BIND(info) ((info) >> 4)
+#define STB_LOCAL	0
+#define STB_WEAK	2
+
+typedef struct {
+	Elf32_Addr r_offset;
+	Elf32_Word r_info;
+} Elf32_Rel;
+
+typedef struct {
+	Elf64_Addr r_offset;
+	Elf64_Xword r_info;
+	s64 r_addend;
+} Elf64_Rela;
+
+// r_info's types
+#define R_386_NONE	0
+#define R_386_32	1
+#define R_386_PC32	2
+#define R_386_COPY	5
+#define R_386_GLOB_DAT	6
+#define R_386_JMP_SLOT	7
+#define R_386_RELATIVE	8
+
+#define R_X86_64_NONE	0
+#define R_X86_64_64	1
+#define R_X86_64_COPY	5
+#define R_X86_64_GLOB_DAT 6
+#define R_X86_64_JUMP_SLOT 7
+#define R_X86_64_RELATIVE 8
+
+// What programs for this machine have. (x86's relocations have what to add where
+// the result goes)
 #ifdef __x86_64__
 #define ELFCLASS_OURS ELFCLASS64
 #define EM_OURS EM_X86_64
 typedef Elf64_Ehdr Elf_Ehdr;
 typedef Elf64_Phdr Elf_Phdr;
+typedef Elf64_Dyn Elf_Dyn;
+typedef Elf64_Sym Elf_Sym;
+typedef Elf64_Rela Elf_Reloc;
+#define DT_RELOC DT_RELA
+#define DT_RELOCSZ DT_RELASZ
+#define ELF_R_SYM(info) ((u32)((info) >> 32))
+#define ELF_R_TYPE(info) ((u32)(info))
 #else
 #define ELFCLASS_OURS ELFCLASS32
 #define EM_OURS EM_386
 typedef Elf32_Ehdr Elf_Ehdr;
 typedef Elf32_Phdr Elf_Phdr;
+typedef Elf32_Dyn Elf_Dyn;
+typedef Elf32_Sym Elf_Sym;
+typedef Elf32_Rel Elf_Reloc;
+#define DT_RELOC DT_REL
+#define DT_RELOCSZ DT_RELSZ
+#define ELF_R_SYM(info) ((info) >> 8)
+#define ELF_R_TYPE(info) ((info) & 0xff)
 #endif
 
 #endif
