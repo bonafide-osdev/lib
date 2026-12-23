@@ -6,11 +6,11 @@
 
 #include <stdlib.h>
 
+#include "extra/libraries.h"
 #include "threads.h"
 
 void __BFOS_start(void) __attribute__((noreturn));	// called by start.s
 void __cxa_pure_virtual(void);
-extern void *tos_addr;
 int main(int argc, char **argv);
 
 // The lists are made by the link scripts, which say where each starts and ends
@@ -32,6 +32,7 @@ static void call_destructors(void)
 	// (in the opposite order)
 	for (size_t i = 0; i < (size_t)(__DTOR_END__ - __DTOR_LIST__); i++)
 		__DTOR_LIST__[i]();
+	__call_library_destructors();
 }
 
 void __BFOS_start(void)
@@ -39,6 +40,7 @@ void __BFOS_start(void)
 	__init_threads();
 	// (before any that the constructors add, so it's the last to run)
 	atexit(call_destructors);
+	__call_library_constructors();
 	call_constructors();
 
 	// (nothing can say what the arguments are yet)
@@ -56,7 +58,3 @@ void __cxa_pure_virtual(void)
 	// Don't call print because it will link in lots of stuff
 	*(volatile char *)0 = 0;
 }
-
-// The top of the main thread's stack, for phobos's garbage collector (start.s
-// sets it)
-void *tos_addr;
