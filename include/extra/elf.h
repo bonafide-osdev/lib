@@ -144,6 +144,9 @@ typedef struct {
 #define DT_RELSZ	18
 #define DT_JMPREL	23
 #define DT_INIT_ARRAY	25
+#define DT_FINI_ARRAY	26
+#define DT_INIT_ARRAYSZ	27
+#define DT_FINI_ARRAYSZ	28
 
 typedef struct {
 	Elf32_Word st_name;
