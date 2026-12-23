@@ -7,4 +7,72 @@ typedef struct console_s {
 	u64 id;
 } console;
 
+#define CONSOLE_DRAW 0xCD1
+#define CONSOLE_APPEND 0xCA1
+#define CONSOLE_MODE 0xC81
+#define CONSOLE_IDENT_OUTPUT 0xC10
+#define CONSOLE_IDENT_INPUT 0xC11
+#define CONSOLE_KEYPRESS 0xC69
+
+// What every packet between the console and its drivers starts with
+typedef struct console_p_s {
+	u32 type;
+	u32 data_length; // how much there is after this header
+} console_packet;
+
+typedef enum { console_none, console_text, console_cls, console_colour } console_draw_type;
+
+// (CONSOLE_DRAW) the console tells a screen's driver to draw something
+typedef struct console_draw_instruct_s {
+	console_packet header;
+	u32 cdt; // what (a console_draw_type)
+	u16 x; // where
+	u16 y;
+	u8 fgcolor; // (these are the PC's 16 colours)
+	u8 bgcolor;
+	u16 len; // how much text there is
+	char data[]; // console_text's (there's no 0 at the end)
+} console_draw_instruct;
+
+// A screen is either drawn on, or printed to
+typedef enum { console_nnone, console_draw, console_append } console_mode;
+
+// (CONSOLE_MODE) the console says which. This clears the screen
+typedef struct console_mode_switch_s {
+	console_packet header;
+	u32 to; // (a console_mode)
+} console_mode_switch;
+
+// (CONSOLE_APPEND) print this after what's already there
+typedef struct console_append_s {
+	console_packet header;
+	char data[]; // (there's no 0 at the end: data_length is how much there is)
+} console_append_mesg;
+
+// (CONSOLE_IDENT_OUTPUT, CONSOLE_IDENT_INPUT) a driver tells the console about a
+// screen, or a keyboard. The console sends it back with its id
+typedef struct console_ident_s {
+	console_packet header;
+	u32 conid; // from the console
+	u32 drivid; // the driver's id for it
+} console_ident;
+
+// What else was pressed at the time
+#define CONSOLE_KP_SHIFT 0x01
+#define CONSOLE_KP_CTRL 0x02
+#define CONSOLE_KP_ALT 0x04
+#define CONSOLE_KP_SUPER 0x08
+#define CONSOLE_KP_NUM_LOCK 0x10
+#define CONSOLE_KP_CAPS_LOCK 0x20
+
+// (CONSOLE_KEYPRESS) a key was pressed on a keyboard
+typedef struct console_keypress_s {
+	console_packet header;
+	u32 id; // from the console
+	u32 keymasks; // CONSOLE_KP_*
+	u8 scancode;
+	u8 value; // its char
+	u8 pad[2];
+} console_keypress;
+
 #endif

@@ -7,6 +7,7 @@
 #define AUTH_AUTH_USER 0xAA0
 #define AUTH_ADD_SERV 0xAA5
 #define AUTH_GET_SERVICE 0xA65
+#define AUTH_SERVICE_CAP 0xA5C
 
 typedef struct user_s {
 	u64 uid;
@@ -25,6 +26,12 @@ typedef struct auth_s {
 
 // (AUTH_GET_SERVICE) the data is the name of a program, and auth's answer has a new
 // cap to talk to it with (none: there isn't one)
+
+// (AUTH_SERVICE_CAP) auth tells a program that someone has a new cap to talk to it
+// with (from AUTH_GET_SERVICE)
+typedef struct auth_service_cap_s {
+	cap_id cap; // the program's end of it
+} auth_service_cap;
 
 // (AUTH_AUTH_USER) is this really that user ? auth sends it back, with the answer
 typedef struct user_auth_s {
