@@ -11,7 +11,16 @@ endif
 # Our part of libc, and newlib's. (Each needs the other, and both can need
 # libgcc, which has what gcc calls for what i686 can't do inline, such as 64-bit
 # division)
+ifeq ($(SHARED_LIBS),1)
+# (all of the libraries that can be are shared. libm isn't)
+LIBC = $(STAGING)/lib/cstart.o $(STAGING)/lib/libc.so $(STAGING)/lib/libm.a
+shared = $(foreach l,$(1),$(or $(wildcard $(l:.a=.so)),$(l)))
+override LDOPTS := $(call shared,$(LDOPTS))
+LINK_SCRIPT ?= $(BUILD_HELPERS)/elf-shared.ld
+LINK_FLAGS = --hash-style=sysv --no-dynamic-linker -rpath-link $(STAGING)/lib
+else
 LIBC = $(STAGING)/lib/libuser.a $(STAGING)/lib/libc.a $(STAGING)/lib/libm.a
+endif
 ALL_OBJS+=$(LIBC)
 ALL_OBJS+=$(START_FILE)
 CFLAGS+=$(LIBC_CFLAGS)
@@ -30,7 +39,7 @@ LIBGCC := $(shell $(GCC) -print-libgcc-file-name)
 
 $(MODULE_NAME).elf: $(ALL_OBJS) $(LINK_SCRIPT)
 	@echo Linking $(MODULE_NAME) process...
-	$(Q)$(LD) -o $(@) -T $(LINK_SCRIPT) -Map $(MODULE_NAME).bin.map $(START_FILE) $(OBJECTS) $(LDOPTS) --start-group $(LIBC) $(LIBGCC) --end-group
+	$(Q)$(LD) $(LINK_FLAGS) -o $(@) -T $(LINK_SCRIPT) -Map $(MODULE_NAME).bin.map $(START_FILE) $(OBJECTS) $(LDOPTS) --start-group $(LIBC) $(LIBGCC) --end-group
 
 # What boots doesn't have the debugging information: it's most of a program, and
 # GRUB has to have room for all of them. (To debug one, use its .elf)

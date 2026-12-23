@@ -3,27 +3,16 @@
 segment .text
 
 global create_thread_helper:function
-extern exit_thread
-extern set_thread_data
+extern __run_thread ; (it's hidden: so this can call it wherever libc is)
 
 create_thread_helper:
-	; On the top of stack we have what libc knows about this thread,
-	; then the procedure to call, then its parameter. (The stack's aligned to
-	; 16 bytes, and has to be whenever something's called.)
+	; On the top of stack we have what libc knows about this thread, which is
+	; __run_thread's parameter. (The stack's aligned to 16 bytes, and has to be
+	; whenever something's called.)
 
 	; Clear ebp, so backtraces will end here
+	xor ebp, ebp
 %ifidn __OUTPUT_FORMAT__, elf64
-	xor ebp, ebp
 	mov rdi, [rsp]
-	call set_thread_data
-	mov rdi, [rsp + 16]
-	call [rsp + 8]
-%else
-	xor ebp, ebp
-	call set_thread_data
-	mov eax, [esp + 4]
-	mov ecx, [esp + 8]
-	mov [esp], ecx
-	call eax
 %endif
-	call exit_thread ; this is our only purpose in life :-)
+	call __run_thread ; this is our only purpose in life :-)

@@ -8,6 +8,7 @@
 #include "threads.h"
 
 extern void create_thread_helper(void);
+__attribute__((visibility("hidden"), noreturn)) void __run_thread(pthread_t thread);
 
 static pthread_mutex_t threads_lock = PTHREAD_MUTEX_INITIALIZER;
 // The stack of the thread that exited last, as it can't free its own. (And what's
@@ -47,15 +48,19 @@ pthread_t __new_thread(thread_func func, void * param, size_t stack_size)
 	return thread;
 }
 
+void __run_thread(pthread_t thread)
+{
+	set_thread_data(thread);
+	thread->func(thread->func_param);
+	exit_thread();
+}
+
 cap_id __start_thread(pthread_t thread)
 {
-	// We use our own thread start function (create_thread_helper) which calls
-	// exit_thread automatically. It takes these off the stack: what
-	// set_thread_data wants, what thread to start, and its parameter
+	// We use our own thread start function (create_thread_helper), which gives
+	// what's on the stack to __run_thread
 	pointer * start = (pointer *)thread->stack_top - 4; // (4, so it's still aligned)
 	start[0] = (pointer)thread;
-	start[1] = (pointer)thread->func;
-	start[2] = (pointer)thread->func_param;
 
 	// Now we can start the thread
 	cap_id result = thread_create((pointer)create_thread_helper, (pointer)start);

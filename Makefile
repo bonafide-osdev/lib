@@ -13,7 +13,12 @@ CFLAGS += -Iinclude $(LIBC_CFLAGS)
 
 LIB_NAME = libuser
 
-INSTALL_LIBS = libuser.a crt/start.o
+# libc.so is this, without how a program starts (which each has its own of), and all of
+# newlib's libc. (libm isn't in it: programs that use it have what they need of it)
+SHARED_LIB = libc
+SHARED_OBJECTS = $(filter-out cstart.o,$(OBJECTS))
+
+INSTALL_LIBS = libuser.a crt/start.o cstart.o
 
 # This one has special options for the moment
 # (it apparently needs loads of optimisations to
@@ -37,8 +42,25 @@ install-dev-extras:
 	@cp -R include/. $(DESTDIR)/include/
 	@mkdir -p $(DESTDIR)/build/
 	@cp Makefile.user $(DESTDIR)/build/
-	@cp elf.ld $(DESTDIR)/build/
+	@cp elf.ld elf-shared.ld $(DESTDIR)/build/
 
 install-dev: install-dev-extras
 
 include $(BUILD_HELPERS)/Makefile.common
+
+# What isn't in libc.so: nothing's in newlib's malloc (it's ours), pthreads.c has
+# __getreent, and the others need what BFOS doesn't have (such as fork, signals and regex).
+# With libuser.a, a program that used those didn't link. stack_protector has a
+# constructor, which loader can't run for a library, and nothing's built to use it
+NOT_SHARED = callocr cfreer freer malignr mallinfor mallocr malloptr mallstatsr msizer pvallocr reallocr vallocr \
+	getreent stack_protector \
+	init fini sysfork sysexecve syswait syssbrk sysgetentropy arc4random arc4random_uniform rename rpmatch \
+	ndbm hash hash_bigkey hash_buf hash_page
+
+libc-shared.a: $(STAGING)/lib/libc.a Makefile
+	$(Q)cp $(<) $(@)
+	$(Q)$(AR) d $(@) $(NOT_SHARED:%=libc_a-%.o)
+
+CLEAN += libc-shared.a
+SHARED_LDOPTS = --whole-archive libc-shared.a --no-whole-archive $(shell $(GCC) -print-libgcc-file-name)
+libc.so: libc-shared.a
