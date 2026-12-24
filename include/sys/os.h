@@ -57,6 +57,7 @@ void *get_thread_data(void);
 // Process
 cap_id create_process(bool force_local , char *machine_type , size_t size);
 bool process_map(cap_id cap, pointer start, pointer local, size_t size);
+bool process_map_read_only(cap_id cap, pointer start, pointer local, size_t size);
 bool process_thread_create(cap_id cap, pointer start, pointer stack);
 // Say what this process is, for debugging (up to 16 chars)
 void set_description(const char *description);

@@ -174,6 +174,12 @@ bool process_map(cap_id cap, pointer start, pointer local, size_t size){
 	syscall( 24 , cap.id , start , local , size , bool );
 }
 
+// the same, but it can't write to them. (process_map needs memory for the copies that it could need, and
+// this doesn't. NPM still copies them)
+bool process_map_read_only(cap_id cap, pointer start, pointer local, size_t size){
+	syscall5( 24 , cap.id , start , local , size , 1 , bool );
+}
+
 // now we need to be able to start the remote process
 // to do that we need to be able to create threads in thier address space
 // same as create_process, but runs remotely

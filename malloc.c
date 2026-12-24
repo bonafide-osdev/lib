@@ -8,8 +8,8 @@
 #define HAVE_MMAP 1
 #define MMAP_CLEARS 0
 #define HAVE_MREMAP 0
-// (the kernel gives out more than 128 KB in blocks of 4 MB)
-#define DEFAULT_GRANULARITY (4 * 1024 * 1024)
+// (the kernel has to have all of the memory that it gives us, even if we don't use it)
+#define DEFAULT_GRANULARITY (64 * 1024)
 #define CALL_MMAP(s)         bfos_mmap(s)
 #define DIRECT_MMAP(s)       CALL_MMAP(s)
 #define CALL_MUNMAP(a, s)    (bunalloc((pointer)(a), (s)) ? 0 : -1)

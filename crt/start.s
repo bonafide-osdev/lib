@@ -6,12 +6,14 @@ extern edata
 extern end
 extern tos_addr
 
-global tos
 global start:function
 global _start:function
 
 ; (the header the kernel and elfload read is in startbin.s, for programs the
 ; kernel starts; elfload reads the ELF header)
+%define STACK_SIZE 0x100000
+%define STACK_FIRST 0x8000
+
 segment .text
 
 %ifidn __OUTPUT_FORMAT__, elf64 ; AMD64
@@ -26,17 +28,15 @@ start:
 	cld
 	rep stosb
 
-	mov eax, 0x1000000
+	mov eax, STACK_SIZE
+	mov esi, STACK_SIZE - STACK_FIRST
 	int 0x40
 
-	test rax, rax		; no memory
-	jz .small_stack
-	lea rsp, [rax + 0x1000000]
-	jmp .have_stack
-.small_stack:
-	mov rsp, tos
+	test rax, rax
+	jnz .have_stack
+	int 0x54
 .have_stack:
-	and rsp, -16
+	lea rsp, [rax + STACK_SIZE]
 	mov [rel tos_addr], rsp
 
 	xor ebp, ebp		; the end of backtraces
@@ -63,26 +63,19 @@ start:
 	cld
 	rep stosb
 
-	; A 16MB stack (balloc), from its top: the stack grows down
-	mov eax, 0x1000000
+	; Get a stack (balloc), from its top: the stack grows down. (The kernel only
+	; promises us the first part of it, and looks for the rest when it's used)
+	mov eax, STACK_SIZE
+	mov esi, STACK_SIZE - STACK_FIRST
 	int 0x40
 
-	cmp eax, 0		; no memory
-	je .small_stack
-	lea esp, [eax + 0x1000000]
-	jmp .have_stack
-.small_stack:
-	mov esp, tos
+	test eax, eax
+	jnz .have_stack
+	int 0x54		; there's no memory: thread_destroy_self
 .have_stack:
-	and esp, 0xfffffff0
+	lea esp, [eax + STACK_SIZE]
 	mov [tos_addr], esp
 
 	xor ebp, ebp		; the end of backtraces
 	call __BFOS_start	; starts libc and the program; never returns
 %endif
-
-; 4KB stack, used if the big one can't be allocated
-segment .bss
-alignb 16
-resb 4080
-tos resb 16
