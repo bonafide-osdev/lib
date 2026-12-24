@@ -7,9 +7,11 @@
 #include <stdlib.h>
 
 #include "extra/libraries.h"
+#include "extra/program_io.h"
+#include "sys/cap.h"
 #include "threads.h"
 
-void __BFOS_start(void) __attribute__((noreturn));	// called by start.s
+void __BFOS_start(pointer *block) __attribute__((noreturn));	// called by start.s
 void __cxa_pure_virtual(void);
 int main(int argc, char **argv);
 
@@ -35,21 +37,33 @@ static void call_destructors(void)
 	__call_library_destructors();
 }
 
-void __BFOS_start(void)
+// (block is what loader gives it: see extra/program_io.h. The kernel gives loader none, nor
+// does loader for what it starts at boot)
+void __BFOS_start(pointer *block)
 {
+	static char name[] = "program";
+	static char *no_arguments[] = { name, NULL };
+	int argc = 1;
+	char **argv = no_arguments;
 	__init_threads();
+	if (block != NULL) {
+		argc = (int)*block++;
+		argv = (char **)block;
+		block += argc + 1;
+		while (*block++ != 0) ; // (the environment)
+		for (; block[0] != 0; block += 2) {
+			if (block[0] == PROGRAM_CONNECTION)
+				__program_connected((cap_id){ .id = (u32)block[1] });
+		}
+	}
 	// (before any that the constructors add, so it's the last to run)
 	atexit(call_destructors);
 	__call_library_constructors();
 	call_constructors();
 
-	// (nothing can say what the arguments are yet)
-	static char name[] = "program";
-	static char *argv[] = { name, NULL };
-
 	// (this shuts the program down whether or not it has other threads: the
 	// kernel can't say how many there are yet)
-	exit(main(1, argv));
+	exit(main(argc, argv));
 }
 
 // Called for a pure virtual function that wasn't overridden: dies

@@ -11,5 +11,7 @@ typedef struct stdio_hooks_s {
 } stdio_hooks;
 
 void __libc_set_stdio(const stdio_hooks *hooks);
+// What NULL means, for a program that another one started (see extra/program_io.h)
+void __libc_set_first_stdio(const stdio_hooks *hooks);
 
 #endif

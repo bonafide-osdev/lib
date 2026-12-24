@@ -36,6 +36,7 @@ start:
 	jnz .have_stack
 	int 0x54
 .have_stack:
+	mov rdi, rsp		; what loader gave us
 	lea rsp, [rax + STACK_SIZE]
 	mov [rel tos_addr], rsp
 
@@ -73,9 +74,12 @@ start:
 	jnz .have_stack
 	int 0x54		; there's no memory: thread_destroy_self
 .have_stack:
+	mov edx, esp		; what loader gave us
 	lea esp, [eax + STACK_SIZE]
 	mov [tos_addr], esp
 
 	xor ebp, ebp		; the end of backtraces
+	sub esp, 12		; (so that the stack is still a multiple of 16)
+	push edx
 	call __BFOS_start	; starts libc and the program; never returns
 %endif

@@ -41,7 +41,8 @@ typedef struct con_key_s {
 	u32 keymasks; // what else was pressed: CONSOLE_KP_*
 } con_key;
 bool con_read_key(const con *c, con_key *key);
-// The next char that was typed (keys that don't have one are missed). -1: there isn't one
+// The next char that was typed (keys that don't have one are missed, and ctrl-a to ctrl-z are 1 to 26).
+// -1: there isn't one
 int con_read_s(const con *c);
 
 #endif

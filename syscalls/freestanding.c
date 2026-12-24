@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <string.h>
+#include "extra/program_io.h"
 #include "extra/stdio_hooks.h"
 #include "sys/os.h"
 
@@ -27,10 +28,10 @@ static int fs_close(int *error, int fd)
 }
 
 /* (the kernel can't end a process yet, only a thread, and can't be told the
- * status) */
+ * status. Whoever started it can) */
 static __attribute__((noreturn)) void fs_exit(int status)
 {
-	(void)status;
+	__program_ended(status);
 	thread_destroy_self();
 	while (1) ;
 }
@@ -113,11 +114,16 @@ static int fs_open(int *error, const char *name, int flags, int mode)
 	return file_open(error, name, flags);
 }
 
-static const stdio_hooks *hooks = NULL;
+static const stdio_hooks *hooks = NULL, *first_hooks = NULL;
 
 void __libc_set_stdio(const stdio_hooks *h)
 {
-	hooks = h;
+	hooks = (h != NULL) ? h : first_hooks;
+}
+
+void __libc_set_first_stdio(const stdio_hooks *h)
+{
+	hooks = first_hooks = h;
 }
 
 static ssize_t fs_read(int *error, int fd, void *buf, size_t count)
