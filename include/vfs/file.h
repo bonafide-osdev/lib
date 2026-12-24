@@ -26,6 +26,8 @@
 #define VFS_FILE_APPEND 0x08 // at its end, whatever offset is
 #define VFS_FILE_DELETE 0x10 // no: delete it (there can't be data)
 #define VFS_FILE_DIRECTORY 0x20 // with CREATE and NEW: make a directory. With DELETE: delete one that's empty
+#define VFS_FILE_RENAME 0x40 // (by itself) the data is its new path, with the 0 that ends it. If there's a file there, this
+                             // takes its place. It can be a directory, but then nothing can be there
 
 // (VFS_FILE_READ, VFS_FILE_WRITE) read or write some of a file. A program asks VFS, which asks
 // the FS driver. (VFS_FILE_LIST) or the same for what's in a directory: offset is which to start
@@ -65,13 +67,14 @@ typedef enum {
 	vfs_file_is_directory, // it has to be a file
 	vfs_file_not_directory, // it has to be a directory
 	vfs_file_not_empty, // the directory has something in it
+	vfs_file_other_disk, // (VFS_FILE_RENAME) its new path is on another file system
 } vfs_file_status;
 
 // (VFS_FILE_LIST) the answer's data is an array of these. (For a file, it's just that one)
 typedef struct vfs_file_entry_s {
 	u64 size;
 	u32 directory; // is it one ? (or a file)
-	u32 pad;
+	u32 time; // when it was last changed, in seconds from the start of 1970 (0: nobody knows)
 	char name[VFS_PATH_MAX];
 } vfs_file_entry;
 
@@ -109,6 +112,7 @@ int vfs_read(const char *path, u64 offset, void *to, size_t max, u64 *size);
 // or -1
 int vfs_write(const char *path, u64 offset, const void *from, size_t count, u32 flags, u64 *size);
 bool vfs_delete(const char *path);
+bool vfs_rename(const char *path, const char *new_path);
 // Get some of what's in a directory, starting with this one (from 0). Returns how many (0: there
 // are no more), or -1. (For "/", it's the mount points)
 int vfs_list(const char *path, u32 first, vfs_file_entry *entries, size_t max);

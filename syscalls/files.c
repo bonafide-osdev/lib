@@ -5,8 +5,10 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <reent.h>
 #include <pthread.h>
 #include <signal.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -265,6 +267,36 @@ int file_unlink(int *error, const char *name)
 	return bad != 0 ? fail(error, -bad) : change(error, path, FILE_DELETE);
 }
 
+/* (newlib's own one uses link and unlink) */
+int _rename_r(struct _reent *r, const char *old, const char *new)
+{
+	char from[FILE_PATH_MAX], to[FILE_PATH_MAX];
+	int got = __libc_full_path(old, from);
+	if (got == 0)
+		got = __libc_full_path(new, to);
+	if (got == 0)
+		got = (hooks != NULL) ? hooks->write(from, 0, to, strlen(to) + 1, FILE_RENAME, NULL) : -ENOENT;
+	if (got < 0) {
+		r->_errno = -got;
+		return -1;
+	}
+	return 0;
+}
+
+/* Nothing has a number, but programs look at this to see if two files are the same one */
+static ino_t number_of(const char *path)
+{
+	u32 hash = 2166136261u; /* (FNV-1a) */
+	for (; *path != '\0'; path++)
+		hash = (hash ^ (u8)*path) * 16777619u;
+	return hash != 0 ? hash : 1;
+}
+
+int rename(const char *old, const char *new)
+{
+	return _rename_r(_REENT, old, new);
+}
+
 static void describe(struct stat *pstat, mode_t mode, off_t size)
 {
 	memset(pstat, 0, sizeof(*pstat));
@@ -282,7 +314,11 @@ static int stat_path(int *error, const char *path, struct stat *pstat)
 	const bool directory = (size < 0 && why == EISDIR);
 	if (size < 0 && !directory)
 		return fail(error, why);
-	describe(pstat, (directory ? S_IFDIR : S_IFREG) | S_IRUSR | S_IRGRP | S_IROTH, directory ? 0 : size);
+	/* (nothing says who can do what: it can be read, and it could be a program. Writing it might not work) */
+	describe(pstat, (directory ? S_IFDIR : S_IFREG) | 0755, directory ? 0 : size);
+	pstat->st_ino = number_of(path);
+	if (!directory)
+		pstat->st_mtime = pstat->st_ctime = pstat->st_atime = hooks->changed(path);
 	return 0;
 }
 
