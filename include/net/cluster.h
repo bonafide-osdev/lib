@@ -70,11 +70,11 @@ typedef struct cluster_name_s {
 	char name[CLUSTER_NAME_MAX]; // (it's ended by a 0)
 } cluster_name;
 
-// (CLUSTER_CLIENT) cluster tells a program that offered itself about a new cap for someone who asked
+// (CLUSTER_CLIENT) cluster gives a program that offered itself a new cap for someone who asked, which
+// comes with this
 typedef struct cluster_client_s {
 	net_packet header;
 	u32 machine; // where they were then
-	cap_id cap;
 } cluster_client;
 
 #endif
