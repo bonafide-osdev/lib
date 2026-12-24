@@ -50,13 +50,18 @@ install-dev: install-dev-extras
 include $(BUILD_HELPERS)/Makefile.common
 
 # What isn't in libc.so: nothing's in newlib's malloc (it's ours), pthreads.c has
-# __getreent, and the others need what BFOS doesn't have (such as fork, signals and regex).
+# __getreent, and the others need what BFOS doesn't have (such as fork and signals).
 # With libuser.a, a program that used those didn't link. (libauth has system.) stack_protector has a
 # constructor, which loader can't run for a library, and nothing's built to use it
 NOT_SHARED = callocr cfreer freer malignr mallinfor mallocr malloptr mallstatsr msizer pvallocr reallocr vallocr \
 	getreent stack_protector \
 	init fini sysfork sysexecve syswait syssbrk sysgetentropy rename rpmatch system \
-	ndbm hash hash_bigkey hash_buf hash_page
+	ndbm hash hash_bigkey hash_buf hash_page $(ONLY_PORTED) \
+	closedir dirfd readdir readdir_r opendir rewinddir seekdir telldir sleep usleep isatty _isatty \
+	execl execle execlp execv execve execvp popen posix_spawn wordexp wordfree \
+	getcwd getlogin getpass getpwent getut sigset ttyname ttyname_r
+# Only programs from somewhere else want these, and some need libvfs (see tools/posix in buildsys)
+ONLY_PORTED = regcomp regexec regerror regfree collate collcmp fnmatch glob scandir ftw nftw
 
 libc-shared.a: $(STAGING)/lib/libc.a Makefile
 	$(Q)cp $(<) $(@)

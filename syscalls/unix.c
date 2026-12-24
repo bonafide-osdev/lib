@@ -3,6 +3,9 @@
 
 #include <dlfcn.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <grp.h>
+#include <pwd.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
@@ -80,6 +83,9 @@ uid_t geteuid(void) { return 1; }
 gid_t getgid(void) { return 1; }
 gid_t getegid(void) { return 1; }
 
+/* (nothing runs as anyone but whoever started it) */
+int issetugid(void) { return 0; }
+
 mode_t umask(mode_t mask)
 {
 	static mode_t now = 022;
@@ -101,15 +107,124 @@ int fchmod(int fd, mode_t mode)
 	return fstat(fd, &s);
 }
 
-/* The file systems say when a file was changed, but can't be told */
+static int own(const char *path, uid_t user, gid_t group)
+{
+	struct stat s;
+	if (stat(path, &s) < 0)
+		return -1;
+	return ((user == getuid() || user == (uid_t)-1) && (group == getgid() || group == (gid_t)-1)) ? 0 : fail(EPERM);
+}
+
+int chown(const char *path, uid_t user, gid_t group) { return own(path, user, group); }
+int lchown(const char *path, uid_t user, gid_t group) { return own(path, user, group); }
+
+int fchown(int fd, uid_t user, gid_t group)
+{
+	struct stat s;
+	return (fstat(fd, &s) < 0) ? -1 : own("/", user, group);
+}
+
+int getgroups(int max, gid_t groups[])
+{
+	if (max > 0)
+		groups[0] = getgid();
+	return 1;
+}
+
+/* (whoever logged in is the only one that a program can ask about) */
+static struct passwd *user(void)
+{
+	static char password[] = "", shell[] = "/tools/bin/sh", root[] = "/", nobody[] = "user";
+	static struct passwd p;
+	char *name = getenv("USER"), *home = getenv("HOME");
+	p = (struct passwd){ .pw_name = (name != NULL) ? name : nobody, .pw_passwd = password, .pw_uid = getuid(), .pw_gid = getgid(),
+		.pw_comment = password, .pw_gecos = password, .pw_dir = (home != NULL) ? home : root, .pw_shell = shell };
+	return &p;
+}
+
+char *getlogin(void) { return user()->pw_name; }
+struct passwd *getpwuid(uid_t id) { return (id == getuid()) ? user() : NULL; }
+
+struct passwd *getpwnam(const char *name)
+{
+	struct passwd *p = user();
+	return (strcmp(p->pw_name, name) == 0) ? p : NULL;
+}
+
+static struct group *users(void)
+{
+	static char name[] = "users", password[] = "";
+	static char *members[] = { NULL };
+	static struct group g;
+	g = (struct group){ .gr_name = name, .gr_passwd = password, .gr_gid = getgid(), .gr_mem = members };
+	return &g;
+}
+
+struct group *getgrgid(gid_t id) { return (id == getgid()) ? users() : NULL; }
+struct group *getgrnam(const char *name) { return (strcmp(name, "users") == 0) ? users() : NULL; }
+
+/* (loader started it, as far as it knows) */
+pid_t getppid(void) { return 1; }
+
+/* The file systems say when a file was changed, but can't be told. Now is when it's written to, so that
+ * writes what's there already */
+static int change_now(const char *path)
+{
+	char first;
+	const int fd = open(path, O_RDWR);
+	if (fd < 0)
+		return -1;
+	const ssize_t got = read(fd, &first, 1);
+	const bool ok = (got == 0) ? ftruncate(fd, 0) == 0
+		: got == 1 && lseek(fd, 0, SEEK_SET) == 0 && write(fd, &first, 1) == 1;
+	return (close(fd) == 0 && ok) ? 0 : -1;
+}
+
 int utimes(const char *path, const struct timeval times[2])
 {
 	struct stat s;
-	(void)times;
-	return (stat(path, &s) < 0) ? -1 : fail(ENOSYS);
+	if (stat(path, &s) < 0)
+		return -1;
+	if (times == NULL && S_ISREG(s.st_mode))
+		return change_now(path);
+	return fail(ENOSYS);
 }
 
-/* There aren't any links */
+int utimensat(int directory, const char *path, const struct timespec times[2], int flags)
+{
+	(void)flags;
+	if (directory != AT_FDCWD && path[0] != '/')
+		return fail(ENOSYS);
+	if (times != NULL && times[1].tv_nsec == UTIME_OMIT)
+		return access(path, F_OK);
+	const bool now = (times == NULL || times[1].tv_nsec == UTIME_NOW);
+	const struct timeval both[2] = { { 0, 0 }, { now ? 0 : times[1].tv_sec, 0 } };
+	return utimes(path, now ? NULL : both);
+}
+
+int clock_settime(clockid_t which, const struct timespec *t)
+{
+	(void)which;
+	(void)t;
+	return fail(EPERM);
+}
+
+/* There aren't any links, or files for devices */
+int symlink(const char *path, const char *name)
+{
+	(void)path;
+	(void)name;
+	return fail(EPERM);
+}
+
+int mknod(const char *path, mode_t mode, dev_t device)
+{
+	(void)path;
+	(void)mode;
+	(void)device;
+	return fail(EPERM);
+}
+
 int lstat(const char *restrict path, struct stat *restrict s)
 {
 	return stat(path, s);

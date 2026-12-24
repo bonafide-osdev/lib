@@ -30,6 +30,8 @@ void __child_files_ready(child_files *c, char types[FILES_MAX + 1]);
 int __child_files_read(child_files *c, int fd, void *to, size_t max);
 int __child_files_write(child_files *c, int fd, const void *from, size_t count);
 s64 __child_files_seek(child_files *c, int fd, s64 pos, int whence);
+// Have these open in place of what this program has, and free c. (NULL: have none)
+void __child_files_use(child_files *c);
 // (closes what's still open)
 void __child_files_free(child_files *c);
 

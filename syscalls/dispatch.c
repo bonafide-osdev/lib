@@ -3,6 +3,7 @@
 #include <reent.h>
 #include <unistd.h>
 
+#include "extra/file_hooks.h"
 #include "libc-syscalls.h"
 
 int _close_r(struct _reent *r, int fd)
@@ -10,8 +11,17 @@ int _close_r(struct _reent *r, int fd)
 	return _syscalls->close(&r->_errno, fd);
 }
 
+static void (*before_exit)(int status);
+
+void __libc_set_exit(void (*first)(int status))
+{
+	before_exit = first;
+}
+
 void _exit(int status)
 {
+	if (before_exit != NULL)
+		before_exit(status);
 	_syscalls->exit(status);
 }
 

@@ -34,4 +34,7 @@ int __libc_full_path(const char *name, char path[FILE_PATH_MAX]);
 int __libc_full_path_from(const char *directory, const char *name, char path[FILE_PATH_MAX]);
 bool __libc_has_files(void);
 
+// What _exit calls first. (vfork's child isn't a process, so it only looks as if it ends)
+void __libc_set_exit(void (*first)(int status));
+
 #endif

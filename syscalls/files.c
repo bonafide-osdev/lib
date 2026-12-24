@@ -23,7 +23,7 @@
 
 /* What a file descriptor is for. More than one can be for the same (dup), here or in what this program started */
 struct open {
-	enum { TERMINAL, REGULAR, STREAM, PIPE, GIVEN } kind;
+	enum { TERMINAL, REGULAR, STREAM, PIPE, NOWHERE, GIVEN } kind;
 	int refs;
 	int flags; /* (open's) */
 	int fd; /* (TERMINAL: 0, 1 or 2. GIVEN: what whoever started us knows it as) */
@@ -232,6 +232,12 @@ static int prepare(int *error, const char *name, int flags)
 		| ((flags & O_TRUNC) ? FILE_TRUNCATE : 0));
 }
 
+/* There are no files for devices, but everything from unix expects this one */
+static bool is_nowhere(const char *path)
+{
+	return strcmp(path, "/dev/null") == 0;
+}
+
 static struct open *open_path(int *error, const char *name, int flags)
 {
 	char path[FILE_PATH_MAX];
@@ -240,10 +246,11 @@ static struct open *open_path(int *error, const char *name, int flags)
 		*error = -bad;
 		return NULL;
 	}
-	if (prepare(error, path, flags) < 0)
+	const bool nowhere = is_nowhere(path);
+	if (!nowhere && prepare(error, path, flags) < 0)
 		return NULL;
-	struct open *o = new_open(REGULAR, flags & (O_ACCMODE | O_APPEND));
-	if (o != NULL && (o->path = strdup(path)) == NULL) {
+	struct open *o = new_open(nowhere ? NOWHERE : REGULAR, flags & (O_ACCMODE | O_APPEND));
+	if (o != NULL && !nowhere && (o->path = strdup(path)) == NULL) {
 		free(o);
 		o = NULL;
 	}
@@ -457,6 +464,10 @@ static void describe(struct stat *pstat, mode_t mode, off_t size)
 static int stat_path(int *error, const char *path, struct stat *pstat)
 {
 	int why = 0;
+	if (is_nowhere(path)) {
+		describe(pstat, S_IFCHR | 0666, 0);
+		return 0;
+	}
 	const off_t size = get_size(&why, path);
 	const bool directory = (size < 0 && why == EISDIR);
 	if (size < 0 && !directory)
@@ -517,6 +528,8 @@ static int read_open(struct open *o, void *to, size_t max)
 			return o->stream->read(o->cookie, to, max);
 		case PIPE:
 			return pipe_read(o->pipe, to, max);
+		case NOWHERE:
+			return 0;
 		default:
 			return __program_read(o->fd, to, max);
 	}
@@ -539,6 +552,8 @@ static int write_open(struct open *o, const void *from, size_t count)
 			return o->stream->write(o->cookie, from, count);
 		case PIPE:
 			return pipe_write(o->pipe, from, count);
+		case NOWHERE:
+			return count;
 		default:
 			return __program_write(o->fd, from, count);
 	}
@@ -548,6 +563,8 @@ static s64 seek_open(struct open *o, s64 pos, int whence)
 {
 	if (o->kind == GIVEN)
 		return __program_seek(o->fd, pos, whence);
+	if (o->kind == NOWHERE)
+		return 0;
 	if (o->kind != REGULAR)
 		return -ESPIPE;
 	int error = 0;
@@ -626,6 +643,7 @@ static char type_of(const struct open *o)
 		case STREAM:
 			return FILE_TYPE_SOCKET;
 		case PIPE:
+		case NOWHERE: /* (what this starts can only ask us to read or write it) */
 			return FILE_TYPE_PIPE;
 		default:
 			return o->type;
@@ -650,7 +668,7 @@ int file_fstat(int *error, int fd, struct stat *pstat)
 		describe(pstat, S_IFREG | S_IRUSR | S_IWUSR, end >= 0 ? end : 0);
 	} else {
 		const char type = type_of(o);
-		describe(pstat, type == FILE_TYPE_TERMINAL ? S_IFCHR : type == FILE_TYPE_PIPE ? S_IFIFO : S_IFSOCK, 0);
+		describe(pstat, (type == FILE_TYPE_TERMINAL || o->kind == NOWHERE) ? S_IFCHR : type == FILE_TYPE_PIPE ? S_IFIFO : S_IFSOCK, 0);
 	}
 	unuse(o);
 	return result;
@@ -863,6 +881,16 @@ s64 __child_files_seek(child_files *c, int fd, s64 pos, int whence)
 	const s64 at = seek_open(o, pos, whence);
 	unuse(o);
 	return at;
+}
+
+void __child_files_use(child_files *c)
+{
+	int nothing;
+	for (int i = 0; i < FILES_MAX; i++) {
+		const struct slot s = (c != NULL) ? c->files[i] : (struct slot){ NULL, false };
+		put(&files[i], s.open, s.cloexec, &nothing);
+	}
+	free(c);
 }
 
 void __child_files_free(child_files *c)
