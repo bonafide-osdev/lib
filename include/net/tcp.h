@@ -18,7 +18,7 @@
 typedef enum {
 	net_tcp_connect = 1, // to ip and port
 	net_tcp_listen, // on port (0: any that's free), and up to length can wait for net_tcp_accept
-	net_tcp_accept, // someone who's connected. They're a new cap (which is in the answer)
+	net_tcp_accept, // someone who's connected. They're a new cap (which comes with the answer)
 	net_tcp_send, // data. (The answer's length is how much there was room for)
 	net_tcp_recv, // up to length of data, or less
 	net_tcp_finish, // there's no more to send
@@ -54,7 +54,7 @@ typedef struct net_tcp_message_s {
 	u32 ip, port; // theirs. (net_tcp_listen: ours)
 	u32 our_ip, our_port; // (from net)
 	u32 ready; // (net_tcp_info)
-	cap_id cap; // (net_tcp_accept's answer)
+	cap_id cap; // (net_tcp_accept) for libudp's own use: whoever gets the answer puts what came with it here
 	u8 data[];
 } net_tcp_message;
 
