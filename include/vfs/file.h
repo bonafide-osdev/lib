@@ -11,6 +11,7 @@
 #define VFS_FILE_READ 0xF5F2D
 #define VFS_FILE_WRITE 0xF5F3E
 #define VFS_FILE_LIST 0xF5F15
+#define VFS_FILE_SYNC 0xF5F5C
 #define VFS_MOUNTS 0xF5F70
 
 // The most that can be read or written at once, in bytes. (Only 16 KiB of messages can wait
@@ -28,6 +29,7 @@
 // (VFS_FILE_READ, VFS_FILE_WRITE) read or write some of a file. A program asks VFS, which asks
 // the FS driver. (VFS_FILE_LIST) or the same for what's in a directory: offset is which to start
 // with (from 0), and count is still in bytes. (VFS_MOUNTS) or what VFS has file systems on.
+// (VFS_FILE_SYNC) or for the whole file system that's in the path to be safe if the power goes.
 // The path's one of these (and the FS driver only gets the last part):
 //  /dir/file       on whichever disk has it. A new one's on the first that can be written to
 //  :2:/dir/file    on VFS's disk 2
@@ -99,6 +101,9 @@ bool vfs_delete(const char *path);
 int vfs_list(const char *path, u32 first, vfs_file_entry *entries, size_t max);
 // The same, for the file systems that there are
 int vfs_mounts(u32 first, vfs_mount *mounts, size_t max);
+// Wait until everything that's been written is safe, even if the power goes. false: it might not be.
+// (It happens by itself about a second after it's written. sync and fsync do this too)
+bool vfs_sync(void);
 // Get memory (balloc's: bunalloc it) with a whole file in it. NULL: it couldn't be read, it's
 // empty, or it's bigger than max
 void *vfs_load(const char *path, size_t *size, size_t max);

@@ -13,6 +13,7 @@
 
 #define VFS_DISK_READ 0xF5D1
 #define VFS_DISK_WRITE 0xF5D3
+#define VFS_DISK_SYNC 0xF5D5
 
 // (VFS_DISK_REGISTER) a driver tells VFS that it has a disk
 typedef struct vfs_disk_register_s {
@@ -65,5 +66,14 @@ typedef struct vfs_disk_write_s {
 	u32 pad;
 	char data[];
 } vfs_disk_write;
+
+// (VFS_DISK_SYNC) make sure that what's been written stays there if the power goes. (Until then, or
+// about a second later, the disk could have some of it in memory.) The answer's the same as for a
+// write: count is 1, or 0 if it (or doing it since the last time) didn't work
+typedef struct vfs_disk_sync_s {
+	vfs_packet header;
+	u32 localid;
+	u32 uid;
+} vfs_disk_sync;
 
 #endif
