@@ -28,7 +28,8 @@ struct open {
 	int flags; /* (open's) */
 	int fd; /* (TERMINAL: 0, 1 or 2. GIVEN: what whoever started us knows it as) */
 	char type; /* (GIVEN) FILE_TYPE_* */
-	char *path; /* (REGULAR) */
+	char *path; /* (REGULAR) it changes if it's renamed, with lock and files_lock */
+	bool gone; /* (REGULAR) it's been deleted: path is what it's called until it's closed */
 	off_t at;
 	pthread_mutex_t lock; /* (for at) */
 	const stream_hooks *stream;
@@ -86,6 +87,8 @@ static struct open *use(struct open *o)
 	return o;
 }
 
+static bool is_open(const char *path);
+
 static int unuse(struct open *o)
 {
 	int got = 0;
@@ -97,6 +100,8 @@ static int unuse(struct open *o)
 		pipe_close(o->pipe, o->flags & O_WRONLY);
 	else if (o->kind == GIVEN)
 		__program_close(o->fd);
+	if (o->gone && !is_open(o->path))
+		hooks->write(o->path, 0, "", 0, FILE_DELETE, NULL);
 	free(o->path);
 	free(o);
 	return got;
@@ -260,11 +265,83 @@ int file_open(int *error, const char *name, int flags)
 	return fd;
 }
 
+/* Does this program have it open ? */
+static bool is_open(const char *path)
+{
+	bool found = false;
+	pthread_mutex_lock(&files_lock);
+	for (int fd = 0; fd < FILES_MAX && !found; fd++) {
+		const struct open *o = files[fd].open;
+		found = o != NULL && o->kind == REGULAR && strcmp(o->path, path) == 0;
+	}
+	pthread_mutex_unlock(&files_lock);
+	return found;
+}
+
+/* What was called from is called to now, so whatever has it open (or something in it, for a directory) has to know */
+static void follow(const char *from, const char *to, bool gone)
+{
+	const size_t length = strlen(from);
+	pthread_mutex_lock(&files_lock);
+	for (int fd = 0; fd < FILES_MAX; fd++) {
+		struct open *o = files[fd].open;
+		char path[FILE_PATH_MAX];
+		if (o == NULL || o->kind != REGULAR || strncmp(o->path, from, length) != 0
+			|| (o->path[length] != '\0' && o->path[length] != '/')
+			|| snprintf(path, sizeof(path), "%s%s", to, o->path + length) >= (int)sizeof(path))
+			continue;
+		char *new = strdup(path);
+		if (new == NULL)
+			continue;
+		pthread_mutex_lock(&o->lock);
+		free(o->path);
+		o->path = new;
+		o->gone |= gone;
+		pthread_mutex_unlock(&o->lock);
+	}
+	pthread_mutex_unlock(&files_lock);
+}
+
+/* Delete what's been hidden, and nobody closed */
+static void delete_hidden(void)
+{
+	for (int fd = 0; fd < FILES_MAX; fd++) {
+		struct open *o = find(fd);
+		int nothing;
+		if (o != NULL && o->gone)
+			put(&files[fd], NULL, false, &nothing);
+		if (o != NULL)
+			unuse(o);
+	}
+}
+
+/* A file that this program has open can be deleted, and it still has what's in it until it's closed. File systems only
+ * know files by name, so it gets one that nobody looks for. (false: it isn't open, or it can't have one) */
+static bool hide(const char *path)
+{
+	static u32 number;
+	static bool registered;
+	char hidden[FILE_PATH_MAX];
+	const char *slash = strrchr(path, '/');
+	if (hooks == NULL || slash == NULL || !is_open(path))
+		return false;
+	const int length = snprintf(hidden, sizeof(hidden), "%.*s/.deleted-%d-%u", (int)(slash - path), path, (int)getpid(),
+		(unsigned)__atomic_add_fetch(&number, 1, __ATOMIC_RELAXED));
+	if (length >= (int)sizeof(hidden) || hooks->write(path, 0, hidden, length + 1, FILE_RENAME, NULL) < 0)
+		return false;
+	follow(path, hidden, true);
+	if (!__atomic_exchange_n(&registered, true, __ATOMIC_RELAXED))
+		atexit(delete_hidden);
+	return true;
+}
+
 int file_unlink(int *error, const char *name)
 {
 	char path[FILE_PATH_MAX];
 	const int bad = __libc_full_path(name, path);
-	return bad != 0 ? fail(error, -bad) : change(error, path, FILE_DELETE);
+	if (bad != 0)
+		return fail(error, -bad);
+	return hide(path) ? 0 : change(error, path, FILE_DELETE);
 }
 
 /* (newlib's own one uses link and unlink) */
@@ -280,7 +357,77 @@ int _rename_r(struct _reent *r, const char *old, const char *new)
 		r->_errno = -got;
 		return -1;
 	}
+	follow(from, to, false);
 	return 0;
+}
+
+/* Write it all. 0, or -errno */
+static int write_whole(const char *path, const char *from, size_t count, u32 how)
+{
+	size_t done = 0;
+	do {
+		const int got = hooks->write(path, done, from + done, count - done, how, NULL);
+		if (got < 0 || (got == 0 && count > done))
+			return got < 0 ? got : -EIO;
+		done += got;
+		how = 0;
+	} while (done < count);
+	return 0;
+}
+
+/* Make a file this long. File systems can only take out all of what's in one, so what's kept is written again. (If the
+ * power goes at the wrong time, some of it could be lost) */
+static int set_size(const char *path, off_t length)
+{
+	int error = 0;
+	const off_t size = get_size(&error, path);
+	if (size < 0 || length < 0)
+		return size < 0 ? -error : -EINVAL;
+	if (length == size)
+		return 0;
+	if (length > size) { /* (what's between is 0 too) */
+		const int got = hooks->write(path, length - 1, "", 1, 0, NULL);
+		return got < 0 ? got : 0;
+	}
+	char *kept = malloc(length + 1);
+	int got = (kept != NULL) ? 0 : -ENOMEM;
+	for (off_t at = 0; got >= 0 && at < length; at += got) {
+		got = hooks->read(path, at, kept + at, length - at, NULL);
+		if (got == 0)
+			got = -EIO;
+	}
+	if (got >= 0)
+		got = write_whole(path, kept, length, FILE_TRUNCATE);
+	free(kept);
+	return got;
+}
+
+int truncate(const char *name, off_t length)
+{
+	char path[FILE_PATH_MAX];
+	int got = __libc_full_path(name, path);
+	if (got == 0)
+		got = set_size(path, length);
+	errno = got < 0 ? -got : errno;
+	return got < 0 ? -1 : 0;
+}
+
+int ftruncate(int fd, off_t length)
+{
+	struct open *o = find(fd);
+	int got = -EBADF;
+	if (o != NULL) {
+		if (o->kind != REGULAR || (o->flags & O_ACCMODE) == O_RDONLY) {
+			got = -EINVAL; /* (whoever started us can't be asked to, if it's theirs) */
+		} else {
+			pthread_mutex_lock(&o->lock);
+			got = set_size(o->path, length);
+			pthread_mutex_unlock(&o->lock);
+		}
+		unuse(o);
+	}
+	errno = got < 0 ? -got : errno;
+	return got < 0 ? -1 : 0;
 }
 
 /* Nothing has a number, but programs look at this to see if two files are the same one */
@@ -492,7 +639,9 @@ int file_fstat(int *error, int fd, struct stat *pstat)
 	if (o == NULL)
 		return fail(error, EBADF);
 	if (o->kind == REGULAR) {
+		pthread_mutex_lock(&o->lock);
 		result = stat_path(error, o->path, pstat);
+		pthread_mutex_unlock(&o->lock);
 	} else if (o->kind == GIVEN && o->type == FILE_TYPE_FILE) {
 		/* (all that they can say is where it is) */
 		const s64 at = __program_seek(o->fd, 0, SEEK_CUR), end = __program_seek(o->fd, 0, SEEK_END);

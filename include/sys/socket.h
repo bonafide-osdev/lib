@@ -24,8 +24,10 @@ struct sockaddr_storage {
 };
 
 #define AF_UNSPEC 0
+#define AF_UNIX 1 // (there aren't any yet: see sys/un.h)
 #define AF_INET 2
 #define PF_UNSPEC AF_UNSPEC
+#define PF_UNIX AF_UNIX
 #define PF_INET AF_INET
 
 #define SOCK_STREAM 1

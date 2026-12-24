@@ -2,7 +2,7 @@
 # threads, malloc and how a program starts
 C_CODE = malloc.c locks.c dma.c threads.c pthreads.c cstart.c program_io.c libraries.c syscalls.c \
 	syscalls/dispatch.c syscalls/default.c syscalls/freestanding.c syscalls/files.c syscalls/pipes.c \
-	syscalls/directory.c syscalls/signals.c syscalls/malloc.c
+	syscalls/directory.c syscalls/signals.c syscalls/unix.c syscalls/malloc.c
 ASM_CODE = threads_helper.s
 # The startup code, which programs are linked with first (so it isn't in libuser.a)
 ALL_OBJS += crt/start.o
@@ -51,11 +51,11 @@ include $(BUILD_HELPERS)/Makefile.common
 
 # What isn't in libc.so: nothing's in newlib's malloc (it's ours), pthreads.c has
 # __getreent, and the others need what BFOS doesn't have (such as fork, signals and regex).
-# With libuser.a, a program that used those didn't link. stack_protector has a
+# With libuser.a, a program that used those didn't link. (libauth has system.) stack_protector has a
 # constructor, which loader can't run for a library, and nothing's built to use it
 NOT_SHARED = callocr cfreer freer malignr mallinfor mallocr malloptr mallstatsr msizer pvallocr reallocr vallocr \
 	getreent stack_protector \
-	init fini sysfork sysexecve syswait syssbrk sysgetentropy arc4random arc4random_uniform rename rpmatch \
+	init fini sysfork sysexecve syswait syssbrk sysgetentropy rename rpmatch system \
 	ndbm hash hash_bigkey hash_buf hash_page
 
 libc-shared.a: $(STAGING)/lib/libc.a Makefile
@@ -65,3 +65,7 @@ libc-shared.a: $(STAGING)/lib/libc.a Makefile
 CLEAN += libc-shared.a
 SHARED_LDOPTS = --whole-archive libc-shared.a --no-whole-archive $(shell $(GCC) -print-libgcc-file-name)
 libc.so: libc-shared.a
+# (programs from somewhere else use it too: see tools/posix in buildsys)
+ifeq ($(SHARED_LIBS),1)
+INSTALL_LIBS += libc-shared.a
+endif
