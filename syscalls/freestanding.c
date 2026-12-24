@@ -36,10 +36,8 @@ static __attribute__((noreturn)) void fs_exit(int status)
 
 static int fs_fcntl(int *error, int fd, int flag, int arg)
 {
-	(void)fd;
-	(void)flag;
 	(void)arg;
-	return fail(error, EINVAL);
+	return is_open(fd) ? fail(error, EINVAL) : file_fcntl(error, fd, flag);
 }
 
 static int fs_fstat(int *error, int fd, struct stat *pstat)
@@ -138,8 +136,7 @@ static clock_t fs_times(int *error, struct tms *buf)
 
 static int fs_unlink(int *error, const char *file)
 {
-	(void)file;
-	return fail(error, ENOENT);
+	return file_unlink(error, file);
 }
 
 /* To where __libc_set_stdio says. Or to wherever the kernel's debug output goes, if that's the screen too. Or to the
@@ -148,7 +145,7 @@ static int fs_unlink(int *error, const char *file)
 static ssize_t fs_write(int *error, int fd, const void *buf, size_t count)
 {
 	if (fd != 1 && fd != 2)
-		return fail(error, EBADF);
+		return file_write(error, fd, buf, count);
 	if (hooks && hooks->write(buf, count))
 		return count;
 #ifdef OUT_SCREEN

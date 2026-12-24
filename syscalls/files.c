@@ -1,5 +1,5 @@
 /* Files, for newlib. Nothing else knows that one is open: this remembers what it's
- * called, and where in it the program is up to. They can only be read so far */
+ * called, and where in it the program is up to. (So if it's deleted, it's gone) */
 
 #include <errno.h>
 #include <fcntl.h>
@@ -18,6 +18,7 @@
 struct file {
 	char *path; /* (NULL: it isn't open) */
 	off_t at;
+	int flags; /* (open's) */
 };
 
 static struct file files[MAX_FILES];
@@ -51,29 +52,63 @@ static off_t get_size(int *error, const char *path)
 {
 	char nothing;
 	u64 size;
-	if (hooks == NULL || hooks->read(path, 0, &nothing, 0, &size) < 0)
-		return fail(error, ENOENT);
+	int got = (hooks != NULL) ? hooks->read(path, 0, &nothing, 0, &size) : -ENOENT;
+	if (got < 0)
+		return fail(error, -got);
 	if (size > LONG_MAX)
 		return fail(error, EOVERFLOW);
 	return size;
 }
 
+/* Do something to a file without writing anything in it */
+static int change(int *error, const char *path, u32 how)
+{
+	int got = (hooks != NULL) ? hooks->write(path, 0, "", 0, how, NULL) : -ENOENT;
+	return got < 0 ? fail(error, -got) : 0;
+}
+
+/* Make it, empty it, or see that it's there, as flags says */
+static int prepare(int *error, const char *name, int flags)
+{
+	const bool excl = (flags & O_CREAT) && (flags & O_EXCL);
+	if ((flags & O_ACCMODE) == O_RDONLY && !(flags & O_TRUNC) && !excl) {
+		if (get_size(error, name) >= 0)
+			return 0;
+		if (!(flags & O_CREAT) || *error != ENOENT)
+			return -1;
+	}
+	return change(error, name, ((flags & O_CREAT) ? FILE_CREATE : 0) | (excl ? FILE_NEW : 0)
+		| ((flags & O_TRUNC) ? FILE_TRUNCATE : 0));
+}
+
 int file_open(int *error, const char *name, int flags)
 {
-	if (get_size(error, name) < 0)
+	int i = 0;
+	while (i < MAX_FILES && files[i].path != NULL)
+		i++;
+	if (i == MAX_FILES)
+		return fail(error, EMFILE);
+	if (prepare(error, name, flags) < 0)
 		return -1;
-	if ((flags & O_ACCMODE) != O_RDONLY || (flags & O_TRUNC))
-		return fail(error, EROFS);
-	if ((flags & O_CREAT) && (flags & O_EXCL))
-		return fail(error, EEXIST);
-	for (int i = 0; i < MAX_FILES; i++) {
-		if (files[i].path == NULL) {
-			files[i].path = strdup(name);
-			files[i].at = 0;
-			return files[i].path != NULL ? FIRST + i : fail(error, ENOMEM);
-		}
-	}
-	return fail(error, EMFILE);
+	files[i].path = strdup(name);
+	files[i].at = 0;
+	files[i].flags = flags;
+	return files[i].path != NULL ? FIRST + i : fail(error, ENOMEM);
+}
+
+int file_unlink(int *error, const char *name)
+{
+	return change(error, name, FILE_DELETE);
+}
+
+int file_fcntl(int *error, int fd, int what)
+{
+	const struct file *f = find(fd);
+	if (f == NULL)
+		return fail(error, EBADF);
+	if (what == F_GETFL)
+		return f->flags & (O_ACCMODE | O_APPEND);
+	return (what == F_GETFD || what == F_SETFD) ? 0 : fail(error, EINVAL);
 }
 
 int file_close(int *error, int fd)
@@ -89,14 +124,32 @@ int file_close(int *error, int fd)
 ssize_t file_read(int *error, int fd, void *buf, size_t count)
 {
 	struct file *f = find(fd);
-	if (f == NULL)
+	if (f == NULL || (f->flags & O_ACCMODE) == O_WRONLY)
 		return fail(error, EBADF);
 	if (count > (size_t)(LONG_MAX - f->at))
 		count = LONG_MAX - f->at;
-	int got = (hooks != NULL) ? hooks->read(f->path, f->at, buf, count, NULL) : -1;
+	int got = (hooks != NULL) ? hooks->read(f->path, f->at, buf, count, NULL) : -EIO;
 	if (got < 0)
-		return fail(error, EIO);
+		return fail(error, -got);
 	f->at += got;
+	return got;
+}
+
+ssize_t file_write(int *error, int fd, const void *buf, size_t count)
+{
+	struct file *f = find(fd);
+	const u32 how = (f != NULL && (f->flags & O_APPEND)) ? FILE_APPEND : 0;
+	u64 size;
+	if (f == NULL || (f->flags & O_ACCMODE) == O_RDONLY)
+		return fail(error, EBADF);
+	if (count == 0)
+		return 0;
+	if (count > (size_t)(LONG_MAX - f->at))
+		return fail(error, EFBIG);
+	int got = (hooks != NULL) ? hooks->write(f->path, f->at, buf, count, how, &size) : -EIO;
+	if (got < 0)
+		return fail(error, -got);
+	f->at = (how & FILE_APPEND) ? (off_t)size : f->at + got;
 	return got;
 }
 

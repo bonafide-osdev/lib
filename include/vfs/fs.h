@@ -17,6 +17,7 @@ typedef struct vfs_fs_register_s {
 	u32 read; // we support read operations
 	u32 write; // we support write operations
 	u32 disk; // we store data on a disk
+	char name[16]; // (if we don't) what paths call us: ":mem:/file" is for "mem". Ended by a 0
 } vfs_fs_register;
 
 typedef enum {
