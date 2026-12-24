@@ -10,6 +10,8 @@
 
 #define VFS_FILE_READ 0xF5F2D
 #define VFS_FILE_WRITE 0xF5F3E
+#define VFS_FILE_LIST 0xF5F15
+#define VFS_MOUNTS 0xF5F70
 
 // The most that can be read or written at once, in bytes. (Only 16 KiB of messages can wait
 // for someone)
@@ -24,7 +26,9 @@
 #define VFS_FILE_DELETE 0x10 // no: delete it (there can't be data)
 
 // (VFS_FILE_READ, VFS_FILE_WRITE) read or write some of a file. A program asks VFS, which asks
-// the FS driver. The path's one of these (and the FS driver only gets the last part):
+// the FS driver. (VFS_FILE_LIST) or the same for what's in a directory: offset is which to start
+// with (from 0), and count is still in bytes. (VFS_MOUNTS) or what VFS has file systems on.
+// The path's one of these (and the FS driver only gets the last part):
 //  /dir/file       on whichever disk has it. A new one's on the first that can be written to
 //  :2:/dir/file    on VFS's disk 2
 //  :mem:/dir/file  on the file system with that name, if it doesn't use a disk
@@ -48,7 +52,26 @@ typedef enum {
 	vfs_file_full, // there's no room for it
 } vfs_file_status;
 
-// (VFS_FILE_READ, VFS_FILE_WRITE) and the answer
+// (VFS_FILE_LIST) the answer's data is an array of these. (For a file, it's just that one)
+typedef struct vfs_file_entry_s {
+	u64 size;
+	u32 directory; // is it one ? (or a file)
+	u32 pad;
+	char name[VFS_PATH_MAX];
+} vfs_file_entry;
+
+// (VFS_MOUNTS) and of these
+typedef struct vfs_mount_s {
+	u64 size; // of the disk, or partition, in bytes (0: it isn't on one)
+	u32 disk; // VFS's id for it
+	u32 whole; // the disk that it's a partition of (0: it isn't one)
+	u32 writable; // can files on it be written ?
+	u32 pad;
+	char name[16]; // what paths call it: ":2:/file" is for "2"
+	char type[16]; // what sort of file system it is
+} vfs_mount;
+
+// (all of them) and the answer
 typedef struct vfs_file_answer_s {
 	vfs_packet header;
 	u64 size; // how big the whole file is
@@ -57,7 +80,7 @@ typedef struct vfs_file_answer_s {
 	u32 count; // how many bytes there are here (less than what was asked for: that's the end),
 	           // or were written
 	u32 pad;
-	char data[]; // (VFS_FILE_READ)
+	char data[]; // (not for VFS_FILE_WRITE)
 } vfs_file_answer;
 
 // These are in libvfs, for programs that auth knows (see auth/auth.h).
@@ -70,6 +93,11 @@ int vfs_read(const char *path, u64 offset, void *to, size_t max, u64 *size);
 // or -1
 int vfs_write(const char *path, u64 offset, const void *from, size_t count, u32 flags, u64 *size);
 bool vfs_delete(const char *path);
+// Get some of what's in a directory, starting with this one (from 0). Returns how many (0: there
+// are no more), or -1. If the path doesn't say which file system, it's the first that has it
+int vfs_list(const char *path, u32 first, vfs_file_entry *entries, size_t max);
+// The same, for the file systems that there are
+int vfs_mounts(u32 first, vfs_mount *mounts, size_t max);
 // Get memory (balloc's: bunalloc it) with a whole file in it. NULL: it couldn't be read, it's
 // empty, or it's bigger than max
 void *vfs_load(const char *path, size_t *size, size_t max);
