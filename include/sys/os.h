@@ -32,6 +32,8 @@ bool cap_destroy(cap_id cap);
 
 // IPC
 bool ipc_reply(cap_id cap, void *message, size_t size, cap_id *transfer, size_t transfer_max);
+// (A size of 0 is that the other end's gone. If cap is CAP_ALL, it's set to which, and each is only told once. A
+// process's cap has no messages, but that's also how it says that its process has ended)
 size_t ipc_recv(cap_id *cap, void *message, size_t size, cap_id *transfer, size_t transfer_max, bool block);
 size_t ipc_send(cap_id cap, void *message, size_t size, cap_id *transfer, size_t transfer_max);
 
