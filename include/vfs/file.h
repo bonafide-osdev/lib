@@ -25,6 +25,7 @@
 #define VFS_FILE_TRUNCATE 0x04 // take out all that's in it first
 #define VFS_FILE_APPEND 0x08 // at its end, whatever offset is
 #define VFS_FILE_DELETE 0x10 // no: delete it (there can't be data)
+#define VFS_FILE_DIRECTORY 0x20 // with CREATE and NEW: make a directory. With DELETE: delete one that's empty
 
 // (VFS_FILE_READ, VFS_FILE_WRITE) read or write some of a file. A program asks VFS, which asks
 // the FS driver. (VFS_FILE_LIST) or the same for what's in a directory: offset is which to start
@@ -53,6 +54,9 @@ typedef enum {
 	vfs_file_exists, // (VFS_FILE_NEW)
 	vfs_file_full, // there's no room for it
 	vfs_file_bad_name, // the file system can't have one that's called that
+	vfs_file_is_directory, // it has to be a file
+	vfs_file_not_directory, // it has to be a directory
+	vfs_file_not_empty, // the directory has something in it
 } vfs_file_status;
 
 // (VFS_FILE_LIST) the answer's data is an array of these. (For a file, it's just that one)

@@ -179,13 +179,15 @@ off_t file_lseek(int *error, int fd, off_t pos, int whence)
 
 int file_stat(int *error, const char *path, struct stat *pstat)
 {
-	const off_t size = get_size(error, path);
-	if (size < 0)
-		return -1;
+	int why = 0;
+	const off_t size = get_size(&why, path);
+	const bool directory = (size < 0 && why == EISDIR);
+	if (size < 0 && !directory)
+		return fail(error, why);
 	memset(pstat, 0, sizeof(*pstat));
-	pstat->st_mode = S_IFREG | S_IRUSR | S_IRGRP | S_IROTH;
+	pstat->st_mode = (directory ? S_IFDIR : S_IFREG) | S_IRUSR | S_IRGRP | S_IROTH;
 	pstat->st_nlink = 1;
-	pstat->st_size = size;
+	pstat->st_size = directory ? 0 : size;
 	pstat->st_blksize = BLOCK;
 	return 0;
 }
