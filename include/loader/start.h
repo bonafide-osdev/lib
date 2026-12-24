@@ -16,14 +16,18 @@ typedef struct loader_start_s {
 	u32 user; // whose it'll be. Only for a program that nobody's logged in to: otherwise it's that user's
 	bool ok;
 	u32 host; // which machine to start it on (a cluster_machine's host. 0: this one)
-	bool connect; // send two caps with the answer: one to talk to it (see extra/program_io.h), and its process
+	bool connect; // send three caps with the answer: one to talk to it (see extra/program_io.h), one to send it
+	              // signals with (see extra/signals.h), and its process
 	char name[256]; // ("crash", or a path for VFS: "/dir/program.bin". It's ended by a 0)
+	u32 pid; // (the answer has it)
 	u32 count; // how many arguments it has (0: only its name)
-	u32 length; // of all of them
-	char arguments[]; // (each is ended by a 0. The answer doesn't have them)
+	u32 variables; // and how many in its environment
+	u32 length; // of all of the text
+	char text[]; // (each is ended by a 0. The answer doesn't have them) The arguments, the environment, which
+	             // directory it's in, and what files it has (see PROGRAM_FILES. "": stdin, stdout and stderr)
 } loader_start;
 
-#define LOADER_ARGUMENTS_MAX 8192
+#define LOADER_TEXT_MAX 14000 // (16 KB of messages can wait for someone)
 
 // (libauth) Start a program: user's (from auth), or 0 for the same user as this one. true: it
 // has started, though it could still go wrong
@@ -35,19 +39,34 @@ cap_id program_loader(void);
 // One that's running
 typedef struct program_s {
 	cap_id connection; // what it reads and prints comes from this
+	cap_id signals; // (libauth sends these: see extra/signals.h)
 	cap_id process; // (process_destroy ends it)
+	u32 pid;
 } program;
 
 // Start one with arguments. (The first is what it's called, as main gets it.) If p isn't NULL, it's
-// for program_wait
+// for program_wait. It has the same environment as this one, and is in the same directory
 bool program_run(const char *name, size_t count, char *const arguments[], u32 user, program *p);
 // The same, on another machine (see net/cluster.h). It still has this one's files, network and consoles
 bool program_run_on(u32 host, const char *name, size_t count, char *const arguments[], u32 user, program *p);
-// Print what a program prints, and give it what's typed here, until it ends. Ctrl-C ends it, if
-// what's typed here comes from a console. Returns what it did (or gave exit), or one of these. p's caps
+// Print what a program prints, and give it what's typed here, until it ends. Ctrl-C is SIGINT, if
+// what's typed here comes from a console, and a second one ends it whatever it does. Returns what it did (or gave exit), or one of these. p's caps
 // are destroyed
 int program_wait(program *p);
+
+// What all of those use. The environment ends with a NULL, and files can be ""
+typedef struct program_details_s {
+	const char *name;
+	u32 host, user;
+	size_t count;
+	char *const *arguments;
+	char *const *environment;
+	const char *files;
+	const char *directory; // (NULL: the one that this program's in)
+} program_details;
+bool program_run_with(const program_details *d, program *p);
 #define PROGRAM_CRASHED -1000 // it ended without saying
 #define PROGRAM_STOPPED -1001 // it was Ctrl-C
+#define PROGRAM_SIGNALLED(SIGNAL) (-1100 - (SIGNAL)) // it was another signal
 
 #endif

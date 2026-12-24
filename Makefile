@@ -1,7 +1,8 @@
 # What newlib (a package of its own, in buildsys) doesn't have: the system calls,
 # threads, malloc and how a program starts
 C_CODE = malloc.c locks.c dma.c threads.c pthreads.c cstart.c program_io.c libraries.c syscalls.c \
-	syscalls/dispatch.c syscalls/default.c syscalls/freestanding.c syscalls/files.c syscalls/malloc.c
+	syscalls/dispatch.c syscalls/default.c syscalls/freestanding.c syscalls/files.c syscalls/pipes.c \
+	syscalls/directory.c syscalls/signals.c syscalls/malloc.c
 ASM_CODE = threads_helper.s
 # The startup code, which programs are linked with first (so it isn't in libuser.a)
 ALL_OBJS += crt/start.o

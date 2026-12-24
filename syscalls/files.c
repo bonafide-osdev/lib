@@ -1,35 +1,66 @@
 /* Files (and what else has a file descriptor), for newlib. Nothing else knows that one is open: this remembers what it's
  * called, and where in it the program is up to. (So if it's deleted, it's gone) */
 
+#define _GNU_SOURCE /* (dup3 and pipe2) */
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <pthread.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include "extra/child_files.h"
 #include "extra/file_hooks.h"
+#include "extra/program_io.h"
 #include "extra/stream_hooks.h"
 
 #include "files.h"
 
-#define FIRST 3 /* (after stdin, stdout and stderr) */
-#define MAX_FILES 64
 #define BLOCK 8192 /* (how much stdio reads at once) */
 
-struct file {
-	char *path; /* (NULL: it isn't a file that's open) */
-	off_t at;
+/* What a file descriptor is for. More than one can be for the same (dup), here or in what this program started */
+struct open {
+	enum { TERMINAL, REGULAR, STREAM, PIPE, GIVEN } kind;
+	int refs;
 	int flags; /* (open's) */
-	const stream_hooks *stream; /* (NULL: it isn't something else) */
+	int fd; /* (TERMINAL: 0, 1 or 2. GIVEN: what whoever started us knows it as) */
+	char type; /* (GIVEN) FILE_TYPE_* */
+	char *path; /* (REGULAR) */
+	off_t at;
+	pthread_mutex_t lock; /* (for at) */
+	const stream_hooks *stream;
 	void *cookie;
+	struct pipe *pipe;
 };
 
-static struct file files[MAX_FILES];
+struct slot {
+	struct open *open; /* (NULL: it isn't) */
+	bool cloexec; /* it isn't for what this program starts */
+};
+
+struct child_files_s {
+	struct slot files[FILES_MAX];
+};
+
+/* (refs is one more than there are, so they're never freed) */
+static struct open terminals[3] = {
+	{ .kind = TERMINAL, .refs = 2, .flags = O_RDWR, .fd = 0 },
+	{ .kind = TERMINAL, .refs = 2, .flags = O_RDWR, .fd = 1 },
+	{ .kind = TERMINAL, .refs = 2, .flags = O_RDWR, .fd = 2 },
+};
+static struct slot files[FILES_MAX] = { { &terminals[0], false }, { &terminals[1], false }, { &terminals[2], false } };
+static pthread_mutex_t files_lock = PTHREAD_MUTEX_INITIALIZER; /* (for that, and everyone's refs) */
 static const file_hooks *hooks = NULL;
 
 void __libc_set_files(const file_hooks *h)
 {
 	hooks = h;
+}
+
+bool __libc_has_files(void)
+{
+	return hooks != NULL;
 }
 
 static int fail(int *error, int reason)
@@ -38,53 +69,127 @@ static int fail(int *error, int reason)
 	return -1;
 }
 
-static struct file *find(int fd)
-{
-	if (fd < FIRST || fd >= FIRST + MAX_FILES || files[fd - FIRST].path == NULL)
-		return NULL;
-	return &files[fd - FIRST];
-}
-
-static struct file *find_stream(int fd)
-{
-	if (fd < FIRST || fd >= FIRST + MAX_FILES || files[fd - FIRST].stream == NULL)
-		return NULL;
-	return &files[fd - FIRST];
-}
-
-bool file_is_open(int fd)
-{
-	return find(fd) != NULL || find_stream(fd) != NULL;
-}
-
-static int find_unused(void)
-{
-	int i = 0;
-	while (i < MAX_FILES && file_is_open(FIRST + i))
-		i++;
-	return i;
-}
-
-int __libc_add_stream(const stream_hooks *h, void *cookie)
-{
-	const int i = find_unused();
-	if (i == MAX_FILES)
-		return -1;
-	files[i] = (struct file){ .stream = h, .cookie = cookie, .flags = O_RDWR };
-	return FIRST + i;
-}
-
-void *__libc_get_stream(int fd, const stream_hooks *h)
-{
-	const struct file *f = find_stream(fd);
-	return (f != NULL && f->stream == h) ? f->cookie : NULL;
-}
-
-/* What one of those returned, as a system call does */
+/* What a hook returned, as a system call does */
 static int answer(int *error, int got)
 {
 	return got < 0 ? fail(error, -got) : got;
 }
+
+/* ---- What's open ---- */
+
+static struct open *use(struct open *o)
+{
+	if (o != NULL)
+		__atomic_add_fetch(&o->refs, 1, __ATOMIC_RELAXED);
+	return o;
+}
+
+static int unuse(struct open *o)
+{
+	int got = 0;
+	if (__atomic_sub_fetch(&o->refs, 1, __ATOMIC_ACQ_REL) > 0)
+		return 0;
+	if (o->kind == STREAM)
+		got = o->stream->close(o->cookie);
+	else if (o->kind == PIPE)
+		pipe_close(o->pipe, o->flags & O_WRONLY);
+	else if (o->kind == GIVEN)
+		__program_close(o->fd);
+	free(o->path);
+	free(o);
+	return got;
+}
+
+/* The one that a file descriptor is for. unuse it (NULL: there isn't one) */
+static struct open *find_in(const struct slot *slots, int fd)
+{
+	pthread_mutex_lock(&files_lock);
+	struct open *o = (fd >= 0 && fd < FILES_MAX) ? use(slots[fd].open) : NULL;
+	pthread_mutex_unlock(&files_lock);
+	return o;
+}
+
+static struct open *find(int fd)
+{
+	return find_in(files, fd);
+}
+
+/* Give one the first file descriptor that's free, from this on. (-1: there isn't one. It's still the caller's then) */
+static int add(struct open *o, int from, bool cloexec)
+{
+	pthread_mutex_lock(&files_lock);
+	int fd = from;
+	while (fd < FILES_MAX && files[fd].open != NULL)
+		fd++;
+	if (fd < FILES_MAX)
+		files[fd] = (struct slot){ o, cloexec };
+	pthread_mutex_unlock(&files_lock);
+	return (fd < FILES_MAX) ? fd : -1;
+}
+
+/* Put one in a slot, instead of what's there (NULL: nothing). It's true if something was */
+static bool put(struct slot *slot, struct open *o, bool cloexec, int *result)
+{
+	pthread_mutex_lock(&files_lock);
+	struct open *old = slot->open;
+	*slot = (struct slot){ o, cloexec };
+	pthread_mutex_unlock(&files_lock);
+	*result = (old != NULL) ? unuse(old) : 0;
+	return old != NULL;
+}
+
+static struct open *new_open(int kind, int flags)
+{
+	struct open *o = calloc(1, sizeof(*o));
+	if (o != NULL) {
+		o->kind = kind;
+		o->refs = 1;
+		o->flags = flags;
+		pthread_mutex_init(&o->lock, NULL);
+	}
+	return o;
+}
+
+int __libc_add_stream(const stream_hooks *h, void *cookie)
+{
+	struct open *o = new_open(STREAM, O_RDWR);
+	if (o == NULL)
+		return -1;
+	o->stream = h;
+	o->cookie = cookie;
+	const int fd = add(o, 0, false);
+	if (fd < 0)
+		free(o); /* (it isn't closed) */
+	return fd;
+}
+
+void *__libc_get_stream(int fd, const stream_hooks *h)
+{
+	struct open *o = find(fd);
+	void *cookie = (o != NULL && o->kind == STREAM && o->stream == h) ? o->cookie : NULL;
+	if (o != NULL)
+		unuse(o);
+	return cookie;
+}
+
+void __files_given(const char *types)
+{
+	for (int fd = 0; fd < FILES_MAX && *types != '\0'; fd++, types++) {
+		int nothing;
+		if (*types == FILE_TYPE_TERMINAL && fd < 3)
+			continue; /* (it can still be __libc_set_stdio's) */
+		struct open *o = NULL;
+		if (*types == FILE_TYPE_TERMINAL) {
+			o = use(&terminals[1]);
+		} else if (*types != FILE_TYPE_NONE && (o = new_open(GIVEN, O_RDWR)) != NULL) {
+			o->fd = fd;
+			o->type = *types;
+		}
+		put(&files[fd], o, false, &nothing);
+	}
+}
+
+/* ---- Paths ---- */
 
 /* How big is it ? (-1: there isn't one, or it's too big for off_t) */
 static off_t get_size(int *error, const char *path)
@@ -120,145 +225,464 @@ static int prepare(int *error, const char *name, int flags)
 		| ((flags & O_TRUNC) ? FILE_TRUNCATE : 0));
 }
 
+static struct open *open_path(int *error, const char *name, int flags)
+{
+	char path[FILE_PATH_MAX];
+	const int bad = __libc_full_path(name, path);
+	if (bad != 0) {
+		*error = -bad;
+		return NULL;
+	}
+	if (prepare(error, path, flags) < 0)
+		return NULL;
+	struct open *o = new_open(REGULAR, flags & (O_ACCMODE | O_APPEND));
+	if (o != NULL && (o->path = strdup(path)) == NULL) {
+		free(o);
+		o = NULL;
+	}
+	if (o == NULL)
+		*error = ENOMEM;
+	return o;
+}
+
 int file_open(int *error, const char *name, int flags)
 {
-	const int i = find_unused();
-	if (i == MAX_FILES)
-		return fail(error, EMFILE);
-	if (prepare(error, name, flags) < 0)
+	struct open *o = open_path(error, name, flags);
+	if (o == NULL)
 		return -1;
-	files[i].path = strdup(name);
-	files[i].at = 0;
-	files[i].flags = flags;
-	return files[i].path != NULL ? FIRST + i : fail(error, ENOMEM);
+	const int fd = add(o, 0, flags & O_CLOEXEC);
+	if (fd < 0) {
+		unuse(o);
+		return fail(error, EMFILE);
+	}
+	return fd;
 }
 
 int file_unlink(int *error, const char *name)
 {
-	return change(error, name, FILE_DELETE);
+	char path[FILE_PATH_MAX];
+	const int bad = __libc_full_path(name, path);
+	return bad != 0 ? fail(error, -bad) : change(error, path, FILE_DELETE);
 }
 
-int file_fcntl(int *error, int fd, int what, int arg)
+static void describe(struct stat *pstat, mode_t mode, off_t size)
 {
-	struct file *s = find_stream(fd);
-	if (s != NULL && what == F_SETFL) {
-		const int got = s->stream->set_flags(s->cookie, arg);
-		if (got >= 0)
-			s->flags = O_RDWR | (arg & O_NONBLOCK);
-		return answer(error, got);
-	}
-	if (s != NULL && what == F_GETFL)
-		return s->flags;
-	if (s != NULL)
-		return (what == F_GETFD || what == F_SETFD) ? 0 : fail(error, EINVAL);
-	const struct file *f = find(fd);
-	if (f == NULL)
-		return fail(error, EBADF);
-	if (what == F_GETFL)
-		return f->flags & (O_ACCMODE | O_APPEND);
-	return (what == F_GETFD || what == F_SETFD) ? 0 : fail(error, EINVAL);
+	memset(pstat, 0, sizeof(*pstat));
+	pstat->st_mode = mode;
+	pstat->st_nlink = 1;
+	pstat->st_size = size;
+	pstat->st_blksize = BLOCK;
 }
 
-int file_close(int *error, int fd)
-{
-	struct file *s = find_stream(fd);
-	if (s != NULL) {
-		const stream_hooks *h = s->stream;
-		s->stream = NULL;
-		return answer(error, h->close(s->cookie));
-	}
-	struct file *f = find(fd);
-	if (f == NULL)
-		return fail(error, EBADF);
-	free(f->path);
-	f->path = NULL;
-	return 0;
-}
-
-ssize_t file_read(int *error, int fd, void *buf, size_t count)
-{
-	const struct file *s = find_stream(fd);
-	if (s != NULL)
-		return answer(error, s->stream->read(s->cookie, buf, count));
-	struct file *f = find(fd);
-	if (f == NULL || (f->flags & O_ACCMODE) == O_WRONLY)
-		return fail(error, EBADF);
-	if (count > (size_t)(LONG_MAX - f->at))
-		count = LONG_MAX - f->at;
-	int got = (hooks != NULL) ? hooks->read(f->path, f->at, buf, count, NULL) : -EIO;
-	if (got < 0)
-		return fail(error, -got);
-	f->at += got;
-	return got;
-}
-
-ssize_t file_write(int *error, int fd, const void *buf, size_t count)
-{
-	const struct file *s = find_stream(fd);
-	if (s != NULL)
-		return answer(error, s->stream->write(s->cookie, buf, count));
-	struct file *f = find(fd);
-	const u32 how = (f != NULL && (f->flags & O_APPEND)) ? FILE_APPEND : 0;
-	u64 size;
-	if (f == NULL || (f->flags & O_ACCMODE) == O_RDONLY)
-		return fail(error, EBADF);
-	if (count == 0)
-		return 0;
-	if (count > (size_t)(LONG_MAX - f->at))
-		return fail(error, EFBIG);
-	int got = (hooks != NULL) ? hooks->write(f->path, f->at, buf, count, how, &size) : -EIO;
-	if (got < 0)
-		return fail(error, -got);
-	f->at = (how & FILE_APPEND) ? (off_t)size : f->at + got;
-	return got;
-}
-
-off_t file_lseek(int *error, int fd, off_t pos, int whence)
-{
-	struct file *f = find(fd);
-	off_t from;
-	if (f == NULL)
-		return fail(error, find_stream(fd) != NULL ? ESPIPE : EBADF);
-	if (whence == SEEK_SET)
-		from = 0;
-	else if (whence == SEEK_CUR)
-		from = f->at;
-	else if (whence == SEEK_END)
-		from = get_size(error, f->path);
-	else
-		return fail(error, EINVAL);
-	if (from < 0)
-		return -1;
-	if (pos < -from)
-		return fail(error, EINVAL);
-	if (pos > LONG_MAX - from)
-		return fail(error, EOVERFLOW);
-	f->at = from + pos;
-	return f->at;
-}
-
-int file_stat(int *error, const char *path, struct stat *pstat)
+/* (its whole path) */
+static int stat_path(int *error, const char *path, struct stat *pstat)
 {
 	int why = 0;
 	const off_t size = get_size(&why, path);
 	const bool directory = (size < 0 && why == EISDIR);
 	if (size < 0 && !directory)
 		return fail(error, why);
-	memset(pstat, 0, sizeof(*pstat));
-	pstat->st_mode = (directory ? S_IFDIR : S_IFREG) | S_IRUSR | S_IRGRP | S_IROTH;
-	pstat->st_nlink = 1;
-	pstat->st_size = directory ? 0 : size;
-	pstat->st_blksize = BLOCK;
+	describe(pstat, (directory ? S_IFDIR : S_IFREG) | S_IRUSR | S_IRGRP | S_IROTH, directory ? 0 : size);
 	return 0;
+}
+
+int file_stat(int *error, const char *name, struct stat *pstat)
+{
+	char path[FILE_PATH_MAX];
+	const int bad = __libc_full_path(name, path);
+	return bad != 0 ? fail(error, -bad) : stat_path(error, path, pstat);
+}
+
+/* ---- Using one. These return -EBADF and so on ---- */
+
+static int read_file(struct open *o, void *to, size_t count)
+{
+	pthread_mutex_lock(&o->lock);
+	if (count > (size_t)(LONG_MAX - o->at))
+		count = LONG_MAX - o->at;
+	const int got = (hooks != NULL) ? hooks->read(o->path, o->at, to, count, NULL) : -EIO;
+	if (got > 0)
+		o->at += got;
+	pthread_mutex_unlock(&o->lock);
+	return got;
+}
+
+static int write_file(struct open *o, const void *from, size_t count)
+{
+	const u32 how = (o->flags & O_APPEND) ? FILE_APPEND : 0;
+	u64 size = 0;
+	int got = -EFBIG;
+	pthread_mutex_lock(&o->lock);
+	if (count <= (size_t)(LONG_MAX - o->at))
+		got = (hooks != NULL) ? hooks->write(o->path, o->at, from, count, how, &size) : -EIO;
+	if (got >= 0)
+		o->at = (how & FILE_APPEND) ? (off_t)size : o->at + got;
+	pthread_mutex_unlock(&o->lock);
+	return got;
+}
+
+static int read_open(struct open *o, void *to, size_t max)
+{
+	if ((o->flags & O_ACCMODE) == O_WRONLY)
+		return -EBADF;
+	switch (o->kind) {
+		case TERMINAL:
+			return terminal_read(to, max);
+		case REGULAR:
+			return read_file(o, to, max);
+		case STREAM:
+			return o->stream->read(o->cookie, to, max);
+		case PIPE:
+			return pipe_read(o->pipe, to, max);
+		default:
+			return __program_read(o->fd, to, max);
+	}
+}
+
+static int write_open(struct open *o, const void *from, size_t count)
+{
+	if ((o->flags & O_ACCMODE) == O_RDONLY)
+		return -EBADF;
+	if (count == 0)
+		return 0;
+	if (count > INT_MAX)
+		count = INT_MAX;
+	switch (o->kind) {
+		case TERMINAL:
+			return terminal_write(o->fd, from, count);
+		case REGULAR:
+			return write_file(o, from, count);
+		case STREAM:
+			return o->stream->write(o->cookie, from, count);
+		case PIPE:
+			return pipe_write(o->pipe, from, count);
+		default:
+			return __program_write(o->fd, from, count);
+	}
+}
+
+static s64 seek_open(struct open *o, s64 pos, int whence)
+{
+	if (o->kind == GIVEN)
+		return __program_seek(o->fd, pos, whence);
+	if (o->kind != REGULAR)
+		return -ESPIPE;
+	int error = 0;
+	s64 from = 0;
+	pthread_mutex_lock(&o->lock);
+	if (whence == SEEK_CUR)
+		from = o->at;
+	else if (whence == SEEK_END)
+		from = get_size(&error, o->path);
+	else if (whence != SEEK_SET)
+		error = EINVAL;
+	s64 result = -error;
+	if (error == 0) {
+		if (pos < -from)
+			result = -EINVAL;
+		else if (pos > LONG_MAX - from)
+			result = -EOVERFLOW;
+		else
+			result = o->at = from + pos;
+	}
+	pthread_mutex_unlock(&o->lock);
+	return result;
+}
+
+/* ---- System calls ---- */
+
+int file_close(int *error, int fd)
+{
+	int got;
+	if (fd < 0 || fd >= FILES_MAX || !put(&files[fd], NULL, false, &got))
+		return fail(error, EBADF);
+	return answer(error, got);
+}
+
+ssize_t file_read(int *error, int fd, void *buf, size_t count)
+{
+	struct open *o = find(fd);
+	if (o == NULL)
+		return fail(error, EBADF);
+	const int got = read_open(o, buf, count);
+	unuse(o);
+	return answer(error, got);
+}
+
+ssize_t file_write(int *error, int fd, const void *buf, size_t count)
+{
+	struct open *o = find(fd);
+	if (o == NULL)
+		return fail(error, EBADF);
+	const int got = write_open(o, buf, count);
+	unuse(o);
+	if (got == -EPIPE)
+		raise(SIGPIPE);
+	return answer(error, got);
+}
+
+off_t file_lseek(int *error, int fd, off_t pos, int whence)
+{
+	struct open *o = find(fd);
+	if (o == NULL)
+		return fail(error, EBADF);
+	const s64 at = seek_open(o, pos, whence);
+	unuse(o);
+	if (at > LONG_MAX)
+		return fail(error, EOVERFLOW);
+	return at < 0 ? fail(error, -at) : (off_t)at;
+}
+
+static char type_of(const struct open *o)
+{
+	switch (o->kind) {
+		case TERMINAL:
+			return FILE_TYPE_TERMINAL;
+		case REGULAR:
+			return FILE_TYPE_FILE;
+		case STREAM:
+			return FILE_TYPE_SOCKET;
+		case PIPE:
+			return FILE_TYPE_PIPE;
+		default:
+			return o->type;
+	}
 }
 
 int file_fstat(int *error, int fd, struct stat *pstat)
 {
-	const struct file *f = find(fd);
-	if (find_stream(fd) != NULL) {
-		memset(pstat, 0, sizeof(*pstat));
-		pstat->st_mode = S_IFSOCK;
+	struct open *o = find(fd);
+	int result = 0;
+	if (o == NULL)
+		return fail(error, EBADF);
+	if (o->kind == REGULAR) {
+		result = stat_path(error, o->path, pstat);
+	} else if (o->kind == GIVEN && o->type == FILE_TYPE_FILE) {
+		/* (all that they can say is where it is) */
+		const s64 at = __program_seek(o->fd, 0, SEEK_CUR), end = __program_seek(o->fd, 0, SEEK_END);
+		if (at >= 0)
+			__program_seek(o->fd, at, SEEK_SET);
+		describe(pstat, S_IFREG | S_IRUSR | S_IWUSR, end >= 0 ? end : 0);
+	} else {
+		const char type = type_of(o);
+		describe(pstat, type == FILE_TYPE_TERMINAL ? S_IFCHR : type == FILE_TYPE_PIPE ? S_IFIFO : S_IFSOCK, 0);
+	}
+	unuse(o);
+	return result;
+}
+
+/* (stdout is written a line at a time if it is) */
+int file_isatty(int *error, int fd)
+{
+	struct open *o = find(fd);
+	const bool is = o != NULL && type_of(o) == FILE_TYPE_TERMINAL;
+	if (!is)
+		*error = (o != NULL) ? ENOTTY : EBADF;
+	if (o != NULL)
+		unuse(o);
+	return is;
+}
+
+static int set_flags(struct open *o, int flags)
+{
+	int got = 0;
+	if (o->kind == STREAM) {
+		got = o->stream->set_flags(o->cookie, flags);
+		if (got >= 0)
+			o->flags = O_RDWR | (flags & O_NONBLOCK);
+	} else if (o->kind == REGULAR) {
+		o->flags = (o->flags & O_ACCMODE) | (flags & O_APPEND);
+	} else if (flags & O_NONBLOCK) {
+		got = -EINVAL; /* (nothing else has it yet) */
+	}
+	return got;
+}
+
+int file_fcntl(int *error, int fd, int what, int arg)
+{
+	struct open *o = find(fd);
+	int got = -EINVAL;
+	if (o == NULL)
+		return fail(error, EBADF);
+	if (what == F_GETFL) {
+		got = o->flags;
+	} else if (what == F_SETFL) {
+		got = set_flags(o, arg);
+	} else if (what == F_GETFD) {
+		got = files[fd].cloexec ? FD_CLOEXEC : 0;
+	} else if (what == F_SETFD) {
+		files[fd].cloexec = arg & FD_CLOEXEC;
+		got = 0;
+	} else if ((what == F_DUPFD || what == F_DUPFD_CLOEXEC) && arg >= 0 && arg < FILES_MAX) {
+		got = add(use(o), arg, what == F_DUPFD_CLOEXEC);
+		if (got < 0) {
+			unuse(o);
+			got = -EMFILE;
+		}
+	}
+	unuse(o);
+	return answer(error, got);
+}
+
+int dup(int fd)
+{
+	return fcntl(fd, F_DUPFD, 0);
+}
+
+static int dup_to(int from, int to, bool cloexec)
+{
+	int nothing;
+	struct open *o = find(from);
+	if (o == NULL || to < 0 || to >= FILES_MAX) {
+		if (o != NULL)
+			unuse(o);
+		errno = EBADF;
+		return -1;
+	}
+	put(&files[to], o, cloexec, &nothing);
+	return to;
+}
+
+int dup2(int from, int to)
+{
+	return (from == to) ? (fcntl(from, F_GETFD) < 0 ? -1 : to) : dup_to(from, to, false);
+}
+
+int dup3(int from, int to, int flags)
+{
+	if (from == to) {
+		errno = EINVAL;
+		return -1;
+	}
+	return dup_to(from, to, flags & O_CLOEXEC);
+}
+
+int pipe2(int fds[2], int flags)
+{
+	struct pipe *p = pipe_new();
+	struct open *ends[2] = { new_open(PIPE, O_RDONLY), new_open(PIPE, O_WRONLY) };
+	if (p == NULL || ends[0] == NULL || ends[1] == NULL) {
+		if (p != NULL) {
+			pipe_close(p, false);
+			pipe_close(p, true);
+		}
+		free(ends[0]);
+		free(ends[1]);
+		errno = ENOMEM;
+		return -1;
+	}
+	ends[0]->pipe = ends[1]->pipe = p;
+	int got[2];
+	for (int i = 0; i < 2; i++)
+		got[i] = add(ends[i], 0, flags & O_CLOEXEC);
+	if (got[0] >= 0 && got[1] >= 0) {
+		fds[0] = got[0];
+		fds[1] = got[1];
 		return 0;
 	}
-	return f != NULL ? file_stat(error, f->path, pstat) : fail(error, EBADF);
+	for (int i = 0; i < 2; i++) {
+		if (got[i] >= 0)
+			close(got[i]);
+		else
+			unuse(ends[i]);
+	}
+	errno = EMFILE;
+	return -1;
+}
+
+int pipe(int fds[2])
+{
+	return pipe2(fds, 0);
+}
+
+/* ---- What's for a program that this one starts ---- */
+
+child_files *__child_files_copy(void)
+{
+	child_files *c = calloc(1, sizeof(*c));
+	if (c == NULL)
+		return NULL;
+	pthread_mutex_lock(&files_lock);
+	for (int i = 0; i < FILES_MAX; i++)
+		c->files[i] = (struct slot){ use(files[i].open), files[i].cloexec };
+	pthread_mutex_unlock(&files_lock);
+	return c;
+}
+
+int __child_files_open(child_files *c, int fd, const char *path, int flags)
+{
+	int error, nothing;
+	if (fd < 0 || fd >= FILES_MAX)
+		return -EBADF;
+	struct open *o = open_path(&error, path, flags);
+	if (o == NULL)
+		return -error;
+	put(&c->files[fd], o, flags & O_CLOEXEC, &nothing);
+	return 0;
+}
+
+int __child_files_dup2(child_files *c, int from, int to)
+{
+	int nothing;
+	struct open *o = find_in(c->files, from);
+	if (o == NULL || to < 0 || to >= FILES_MAX) {
+		if (o != NULL)
+			unuse(o);
+		return -EBADF;
+	}
+	put(&c->files[to], o, false, &nothing); /* (from == to: it only changes that) */
+	return 0;
+}
+
+int __child_files_close(child_files *c, int fd)
+{
+	int nothing;
+	return (fd >= 0 && fd < FILES_MAX && put(&c->files[fd], NULL, false, &nothing)) ? 0 : -EBADF;
+}
+
+void __child_files_ready(child_files *c, char types[FILES_MAX + 1])
+{
+	for (int i = 0; i < FILES_MAX; i++) {
+		if (c->files[i].cloexec)
+			__child_files_close(c, i);
+		types[i] = (c->files[i].open != NULL) ? type_of(c->files[i].open) : FILE_TYPE_NONE;
+	}
+	types[FILES_MAX] = '\0';
+}
+
+int __child_files_read(child_files *c, int fd, void *to, size_t max)
+{
+	struct open *o = find_in(c->files, fd);
+	if (o == NULL)
+		return -EBADF;
+	const int got = read_open(o, to, max);
+	unuse(o);
+	return got;
+}
+
+int __child_files_write(child_files *c, int fd, const void *from, size_t count)
+{
+	struct open *o = find_in(c->files, fd);
+	if (o == NULL)
+		return -EBADF;
+	const int got = write_open(o, from, count);
+	unuse(o);
+	return got;
+}
+
+s64 __child_files_seek(child_files *c, int fd, s64 pos, int whence)
+{
+	struct open *o = find_in(c->files, fd);
+	if (o == NULL)
+		return -EBADF;
+	const s64 at = seek_open(o, pos, whence);
+	unuse(o);
+	return at;
+}
+
+void __child_files_free(child_files *c)
+{
+	for (int i = 0; i < FILES_MAX; i++)
+		__child_files_close(c, i);
+	free(c);
 }

@@ -7,7 +7,6 @@
 #include <sys/stat.h>
 #include "sys/types.h"
 
-bool file_is_open(int fd); /* is it one of ours ? */
 int file_open(int *error, const char *name, int flags);
 int file_close(int *error, int fd);
 ssize_t file_read(int *error, int fd, void *buf, size_t count);
@@ -17,5 +16,19 @@ int file_fcntl(int *error, int fd, int what, int arg);
 off_t file_lseek(int *error, int fd, off_t pos, int whence);
 int file_stat(int *error, const char *path, struct stat *pstat);
 int file_fstat(int *error, int fd, struct stat *pstat);
+int file_isatty(int *error, int fd);
+
+/* What stdin, stdout and stderr are, unless whoever started the program gave it something else.
+ * (freestanding.c has these) */
+ssize_t terminal_read(void *buf, size_t count);
+ssize_t terminal_write(int fd, const void *buf, size_t count);
+
+/* An end of a pipe. Reading waits until there's something, or no writer (0), and writing until there's
+ * room for it, or no reader (-EPIPE) */
+struct pipe;
+struct pipe *pipe_new(void); /* (with both ends) */
+void pipe_close(struct pipe *p, bool writer);
+int pipe_read(struct pipe *p, void *to, size_t max);
+int pipe_write(struct pipe *p, const void *from, size_t count);
 
 #endif

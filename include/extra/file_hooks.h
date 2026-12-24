@@ -23,4 +23,12 @@ typedef struct file_hooks_s {
 
 void __libc_set_files(const file_hooks *hooks);
 
+// The whole path of what a program calls a file, which can be from the directory that it's in (chdir's).
+// Returns 0, or -ENAMETOOLONG or -ENOENT. The path is like /home/dir/file, without any . or ..
+#define FILE_PATH_MAX 256 // (with the 0 that ends it: VFS's VFS_PATH_MAX)
+int __libc_full_path(const char *name, char path[FILE_PATH_MAX]);
+// (the same, from another directory)
+int __libc_full_path_from(const char *directory, const char *name, char path[FILE_PATH_MAX]);
+bool __libc_has_files(void);
+
 #endif

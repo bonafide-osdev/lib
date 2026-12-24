@@ -7,15 +7,22 @@
 // How a program's started, and what it says to whoever started it (if they want to know).
 //
 // Its stack pointer is the address of a program_block, or 0. This has the same layout as other
-// systems' have: how many arguments there are, their addresses and a NULL, the environment's (there
-// isn't any yet) and a NULL, and then pairs of what something is and its value
+// systems' have: how many arguments there are, their addresses and a NULL, the environment's
+// and a NULL, and then pairs of what something is and its value
 #define PROGRAM_CONNECTION 0x1000 // its cap for whoever started it (id)
+#define PROGRAM_SIGNALS 0x1001 // and the one that signals come from (see extra/signals.h)
+#define PROGRAM_ID 0x1002 // getpid's
+#define PROGRAM_DIRECTORY 0x1003 // the directory it's in (the address of its path)
+#define PROGRAM_FILES 0x1004 // what file descriptors it has (the same: see extra/child_files.h)
 
-// That's where stdin, stdout and stderr go. It sends one of these, and waits for the answer, which
-// is another. (PROGRAM_ENDED doesn't have one)
-#define PROGRAM_WRITE 0x09B1 // data, which is for stdout or stderr
-#define PROGRAM_READ 0x09B2 // up to length of stdin. (The answer has it. None: there won't be any more)
-#define PROGRAM_ENDED 0x09B3 // status is what it returned from main, or gave exit
+// That's where stdin, stdout and stderr go, and any other files that it was given. It sends one of
+// these, and waits for the answer, which is another. (PROGRAM_ENDED doesn't have one.) status is
+// which file descriptor, and in the answer it's 0, or -EBADF or another of errno's
+#define PROGRAM_WRITE 0x09B1 // data. (The answer's length is how much of it)
+#define PROGRAM_READ 0x09B2 // up to length. (The answer has it. None: there won't be any more)
+#define PROGRAM_ENDED 0x09B3 // status is what it returned from main, or gave exit. length: or the signal that ended it
+#define PROGRAM_SEEK 0x09B4 // data is a program_seek, and so is the answer's: at is where it is now
+#define PROGRAM_CLOSE 0x09B5 // it won't use that one again
 
 #define PROGRAM_IO_MAX 4096 // the most data in one
 
@@ -27,8 +34,18 @@ typedef struct program_io_s {
 	char data[];
 } program_io;
 
+typedef struct program_seek_s {
+	s64 at;
+	int whence; // (lseek's)
+	int pad;
+} program_seek;
+
 // (libc's own. cstart.c and the system calls use these)
-void __program_connected(cap_id cap);
-void __program_ended(int status);
+void __program_connected(cap_id cap, const char *files);
+void __program_ended(int status, int signal);
+int __program_read(int fd, void *to, size_t max);
+int __program_write(int fd, const void *from, size_t count);
+s64 __program_seek(int fd, s64 pos, int whence);
+void __program_close(int fd);
 
 #endif

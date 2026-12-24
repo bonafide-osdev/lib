@@ -5,9 +5,12 @@
  */
 
 #include <stdlib.h>
+#include <unistd.h>
 
 #include "extra/libraries.h"
+#include "extra/file_hooks.h"
 #include "extra/program_io.h"
+#include "extra/signals.h"
 #include "sys/cap.h"
 #include "threads.h"
 
@@ -50,11 +53,27 @@ void __BFOS_start(pointer *block)
 		argc = (int)*block++;
 		argv = (char **)block;
 		block += argc + 1;
-		while (*block++ != 0) ; // (the environment)
+		if (*block != 0)
+			environ = (char **)block;
+		while (*block++ != 0) ;
+		cap_id connection = { CAP_ALL }, signals = { CAP_ALL };
+		const char *files = NULL;
 		for (; block[0] != 0; block += 2) {
 			if (block[0] == PROGRAM_CONNECTION)
-				__program_connected((cap_id){ .id = (u32)block[1] });
+				connection.id = (u32)block[1];
+			else if (block[0] == PROGRAM_SIGNALS)
+				signals.id = (u32)block[1];
+			else if (block[0] == PROGRAM_ID)
+				__set_pid((int)block[1]);
+			else if (block[0] == PROGRAM_DIRECTORY)
+				chdir((const char *)block[1]);
+			else if (block[0] == PROGRAM_FILES)
+				files = (const char *)block[1];
 		}
+		if (connection.id != CAP_ALL)
+			__program_connected(connection, files);
+		if (signals.id != CAP_ALL)
+			__signals_from(signals);
 	}
 	// (before any that the constructors add, so it's the last to run)
 	atexit(call_destructors);

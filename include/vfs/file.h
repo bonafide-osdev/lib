@@ -99,7 +99,8 @@ typedef struct vfs_file_answer_s {
 } vfs_file_answer;
 
 // These are in libvfs, for programs that auth knows (see auth/auth.h).
-// (Another thread that's waiting for any message could get the answers to these)
+// (Another thread that's waiting for any message could get the answers to these.) Their paths can be from
+// the directory that the program's in too (chdir's)
 
 // Read some of a file. Returns how many bytes (0 at its end), or -1. size gets the size of
 // the whole file (it can be NULL)
