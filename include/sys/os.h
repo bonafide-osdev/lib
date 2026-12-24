@@ -55,6 +55,8 @@ bool set_thread_data(void *data);
 void *get_thread_data(void);
 
 // Process
+// (machine_type is another machine, if force_local isn't set and that's a cluster_machine's host in hex. The
+// thread waits for it to answer, here and below)
 cap_id create_process(bool force_local , char *machine_type , size_t size);
 bool process_map(cap_id cap, pointer start, pointer local, size_t size);
 bool process_map_read_only(cap_id cap, pointer start, pointer local, size_t size);
