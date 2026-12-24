@@ -50,6 +50,7 @@ typedef enum {
 	vfs_file_read_only,
 	vfs_file_exists, // (VFS_FILE_NEW)
 	vfs_file_full, // there's no room for it
+	vfs_file_bad_name, // the file system can't have one that's called that
 } vfs_file_status;
 
 // (VFS_FILE_LIST) the answer's data is an array of these. (For a file, it's just that one)

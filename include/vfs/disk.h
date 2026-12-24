@@ -12,6 +12,7 @@
 #define VFS_DISK_FS_DRIVER 0xF5FD
 
 #define VFS_DISK_READ 0xF5D1
+#define VFS_DISK_WRITE 0xF5D3
 
 // (VFS_DISK_REGISTER) a driver tells VFS that it has a disk
 typedef struct vfs_disk_register_s {
@@ -30,7 +31,7 @@ typedef struct vfs_disk_fs_driver_s {
 	cap_id cap; // to talk to the FS driver with
 } vfs_disk_fs_driver;
 
-// The most that can be read at once, in bytes
+// The most that can be read, or written, at once, in bytes
 #define VFS_DISK_READ_MAX 8192
 
 // (VFS_DISK_READ) read some blocks. VFS and the FS driver that has the disk can ask
@@ -51,5 +52,18 @@ typedef struct vfs_disk_read_reply_s {
 	u32 count; // how many blocks there are here (0: it couldn't read them)
 	char data[];
 } vfs_disk_read_reply;
+
+// (VFS_DISK_WRITE) write some blocks. Only the FS driver that has the disk asks. The answer's a
+// vfs_disk_read_reply without data: count is how many were written (0: it didn't work, but
+// some of them could have been)
+typedef struct vfs_disk_write_s {
+	vfs_packet header;
+	u32 localid;
+	u32 uid;
+	u64 block;
+	u32 count;
+	u32 pad;
+	char data[];
+} vfs_disk_write;
 
 #endif
