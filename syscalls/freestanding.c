@@ -1,11 +1,12 @@
-/* A set of system calls that only talks to the kernel. There are no files:
- * what's written to stdout and stderr goes to the debug port. */
+/* A set of system calls that only talks to the kernel. What's written to stdout
+ * and stderr goes to the debug port, and files.c does files. */
 
 #include <errno.h>
 #include <string.h>
 #include "extra/stdio_hooks.h"
 #include "sys/os.h"
 
+#include "files.h"
 #include "libc-syscalls.h"
 
 static bool is_open(int fd)
@@ -21,8 +22,7 @@ static int fail(int *error, int reason)
 
 static int fs_close(int *error, int fd)
 {
-	(void)fd;
-	return fail(error, EBADF);
+	return file_close(error, fd);
 }
 
 /* (the kernel can't end a process yet, only a thread, and can't be told the
@@ -45,7 +45,7 @@ static int fs_fcntl(int *error, int fd, int flag, int arg)
 static int fs_fstat(int *error, int fd, struct stat *pstat)
 {
 	if (!is_open(fd))
-		return fail(error, EBADF);
+		return file_fstat(error, fd, pstat);
 	memset(pstat, 0, sizeof(*pstat));
 	pstat->st_mode = S_IFCHR;
 	return 0;
@@ -80,7 +80,7 @@ static int fs_isatty(int *error, int fd)
 {
 	if (is_open(fd))
 		return 1;
-	*error = EBADF;
+	*error = file_is_open(fd) ? ENOTTY : EBADF;
 	return 0;
 }
 
@@ -102,17 +102,13 @@ static int fs_link(int *error, const char *old, const char *new)
 
 static off_t fs_lseek(int *error, int fd, off_t pos, int whence)
 {
-	(void)pos;
-	(void)whence;
-	return fail(error, is_open(fd) ? ESPIPE : EBADF);
+	return is_open(fd) ? fail(error, ESPIPE) : file_lseek(error, fd, pos, whence);
 }
 
 static int fs_open(int *error, const char *name, int flags, int mode)
 {
-	(void)name;
-	(void)flags;
 	(void)mode;
-	return fail(error, ENOENT);
+	return file_open(error, name, flags);
 }
 
 static const stdio_hooks *hooks = NULL;
@@ -125,15 +121,13 @@ void __libc_set_stdio(const stdio_hooks *h)
 static ssize_t fs_read(int *error, int fd, void *buf, size_t count)
 {
 	if (fd != 0)
-		return fail(error, EBADF);
+		return file_read(error, fd, buf, count);
 	return hooks ? hooks->read(buf, count) : 0; /* (0: the end of it) */
 }
 
 static int fs_stat(int *error, const char *file, struct stat *pstat)
 {
-	(void)file;
-	(void)pstat;
-	return fail(error, ENOENT);
+	return file_stat(error, file, pstat);
 }
 
 static clock_t fs_times(int *error, struct tms *buf)

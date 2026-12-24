@@ -54,4 +54,7 @@ int vfs_read(const char *path, u64 offset, void *to, size_t max, u64 *size);
 // empty, or it's bigger than max
 void *vfs_load(const char *path, size_t *size, size_t max);
 
+// Call this, and libc's files (fopen, open, stat, ...) are VFS's. They can only be read so far
+void vfs_files_for_libc(void);
+
 #endif
