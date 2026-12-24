@@ -40,6 +40,8 @@ typedef struct fs_driver_s {
 	bool (*is_ours)(const fs_disk *disk, const void *data, char label[16]);
 	// It's been given to us. false: it can't be used
 	bool (*start)(fs_disk *disk);
+	// It's gone, so forget it. (NULL: there's nothing to do)
+	void (*stop)(fs_disk *disk);
 	// Read some of a file. *count is how much there's room for, and then how much there was
 	vfs_file_status (*read)(fs_disk *disk, const char *path, u64 offset, void *to, u32 *count, u64 *size);
 	// Some of what's in a directory (skipping first of them), or just the file if it's one. Returns

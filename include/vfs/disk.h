@@ -10,6 +10,7 @@
 
 #define VFS_DISK_REGISTER 0xF5DA
 #define VFS_DISK_FS_DRIVER 0xF5FD
+#define VFS_DISK_GONE 0xF5DE
 
 #define VFS_DISK_READ 0xF5D1
 #define VFS_DISK_WRITE 0xF5D3
@@ -24,6 +25,12 @@ typedef struct vfs_disk_register_s {
 	u32 readable; // can we read the disk ? (kinda useless if we can't)
 	u32 writable; // can we write to the disk ?
 } vfs_disk_register;
+
+// (VFS_DISK_GONE) the driver doesn't have it any more: a disc was taken out
+typedef struct vfs_disk_gone_s {
+	vfs_packet header;
+	u32 localid;
+} vfs_disk_gone;
 
 // (VFS_DISK_FS_DRIVER) VFS tells a driver that an FS driver has one of its disks now
 typedef struct vfs_disk_fs_driver_s {
