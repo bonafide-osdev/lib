@@ -37,6 +37,7 @@ typedef struct cluster_machine_s {
 	u32 state; // cluster_state
 	u32 arch; // cluster_arch
 	u32 silence; // how long since it last said something, in 100ths of a second
+	u32 host; // what our kernel calls it, to start programs on it (0: it can't). See loader/start.h
 } cluster_machine;
 
 // (CLUSTER_MACHINE) a program asks about one of them
