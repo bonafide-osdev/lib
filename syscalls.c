@@ -236,3 +236,20 @@ void *get_thread_data(void){
 bool debug_char(char c){
 	syscall( 33 , (u8)c , 0 , 0 , 0 , bool );
 }
+
+// these are for the one program that connects the kernel to other machines (cluster)
+cap_id net_connect(void){
+	syscall_cap( 34 , 0 , 0 , 0 );
+}
+
+cap_id net_machine_up(u32 machine){
+	syscall_cap( 35 , machine , 0 , 0 );
+}
+
+bool net_machine_gone(u32 machine){
+	syscall( 36 , machine , 0 , 0 , 0 , bool );
+}
+
+bool net_recv(u32 machine, const void *data, size_t size){
+	syscall( 37 , machine , data , size , 0 , bool );
+}

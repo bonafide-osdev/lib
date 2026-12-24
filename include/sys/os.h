@@ -72,6 +72,22 @@ bool wait_irq(u8 irq);
 // Time (in 100ths of a second)
 bool get_time(u64 *time);
 
+// Other machines. These are for the program that connects the kernel to them ("cluster"), and
+// only NPM has them. A machine is any number but 0 and the last two, and has to have a new one
+// each time that it's found.
+// Get a cap that the kernel's messages for other machines come from: each one is a u32, which is
+// the machine, and then what net_recv has to be given there. They all have to get there, in
+// order. (0: there's another program that does this, or the kernel can't)
+#define NET_MESSAGE_MAX 0x11000 // the most that one can be
+cap_id net_connect(void);
+// There's a machine that we can talk to now. Returns a cap to the program that calls this there (which has
+// to know about us too, before it gets anything from us). 0: it didn't work
+cap_id net_machine_up(u32 machine);
+// It's gone, so every cap that goes there is dead
+bool net_machine_gone(u32 machine);
+// Something has come from it. false: give up on it, as this can't be done
+bool net_recv(u32 machine, const void *data, size_t size);
+
 
 #ifdef __cplusplus
 };
