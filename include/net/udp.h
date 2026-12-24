@@ -10,7 +10,9 @@
 #define NET_UDP_CLOSE 0x0DB2
 #define NET_UDP_SEND 0x0DB3
 #define NET_UDP_RECV 0x0DB4
+#define NET_DEVICE_INFO 0x0DB5
 
+#define NET_IP_EVERYONE 0xFFFFFFFF // send to this, and it's for everyone on the networks that we're on
 #define NET_UDP_MAX 1472 // the most data that a packet can have (they can't be split up)
 
 typedef enum {
@@ -43,6 +45,18 @@ typedef struct net_udp_data_s {
 	u8 data[];
 } net_udp_data;
 
+// (NET_DEVICE_INFO) what a network card is doing. A program sends a net_udp_ask, and port is which
+// one (from 0). net's answer has this as its data. (net_udp_nothing: there isn't one)
+typedef struct net_device_info_s {
+	u32 ip; // (0: it hasn't got an address yet)
+	u32 netmask;
+	u32 gateway; // (0: there isn't one)
+	u32 dns;
+	u32 link_local; // is it one that we chose, as there's no DHCP server ?
+	u8 mac[6];
+	u8 pad[2];
+} net_device_info;
+
 // These are in libudp, for programs that auth knows (see auth/auth.h).
 // (Another thread that's waiting for any message could get the answers to these)
 
@@ -55,6 +69,8 @@ bool udp_send(u16 port, u32 their_ip, u16 their_port, const void *data, size_t l
 // a second). Returns its length (any more than max is lost), or -1: there wasn't one. their_ip
 // and their_port can be NULL
 int udp_recv(u16 port, void *to, size_t max, u32 wait, u32 *their_ip, u16 *their_port);
+// Get what a network card is doing (from 0). false: there isn't one
+bool net_device(u32 which, net_device_info *info);
 // Read an address like "10.0.2.2"
 bool udp_address(const char *text, u32 *ip);
 
