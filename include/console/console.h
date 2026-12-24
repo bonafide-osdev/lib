@@ -69,13 +69,29 @@ typedef struct console_ident_s {
 #define CONSOLE_KP_NUM_LOCK 0x10
 #define CONSOLE_KP_CAPS_LOCK 0x20
 
+// A key's value is its char, or one of these if it doesn't have one
+enum {
+	CONSOLE_KEY_DELETE = 0x7F,
+	CONSOLE_KEY_F1 = 0x80, // (and the rest are after it, up to F12)
+	CONSOLE_KEY_F12 = 0x8B,
+	CONSOLE_KEY_UP = 0x90,
+	CONSOLE_KEY_DOWN,
+	CONSOLE_KEY_LEFT,
+	CONSOLE_KEY_RIGHT,
+	CONSOLE_KEY_HOME,
+	CONSOLE_KEY_END,
+	CONSOLE_KEY_PAGE_UP,
+	CONSOLE_KEY_PAGE_DOWN,
+	CONSOLE_KEY_INSERT,
+};
+
 // (CONSOLE_KEYPRESS) a key was pressed on a keyboard
 typedef struct console_keypress_s {
 	console_packet header;
 	u32 id; // from the console
 	u32 keymasks; // CONSOLE_KP_*
 	u8 scancode;
-	u8 value; // its char
+	u8 value; // its char, or a CONSOLE_KEY_*
 	u8 pad[2];
 } console_keypress;
 
@@ -128,7 +144,7 @@ typedef struct console_input_s {
 	u32 valid; // is there a key ?
 	u32 keymasks; // CONSOLE_KP_*
 	u8 scancode;
-	u8 value; // its char
+	u8 value; // its char, or a CONSOLE_KEY_*
 	u8 pad[6];
 } console_input;
 

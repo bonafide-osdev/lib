@@ -33,8 +33,15 @@ bool con_write_s(const con *c, char data);
 // on to the next row at the end of one, but nothing's moved up at the last one. This
 // doesn't change where con_writes_s is
 bool con_write_b(const con *c, const char *data, size_t length, size_2d pos);
-// The next key that was pressed (its char). -1: there isn't one.
+// The next key that was pressed. false: there isn't one.
 // (Another thread that's waiting for any message could get the answer to this)
+typedef struct con_key_s {
+	u8 value; // its char, or a CONSOLE_KEY_* (see console/console.h)
+	u8 scancode;
+	u32 keymasks; // what else was pressed: CONSOLE_KP_*
+} con_key;
+bool con_read_key(const con *c, con_key *key);
+// The next char that was typed (keys that don't have one are missed). -1: there isn't one
 int con_read_s(const con *c);
 
 #endif
