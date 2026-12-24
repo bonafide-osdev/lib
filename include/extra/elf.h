@@ -89,6 +89,10 @@ typedef struct {
 #define PT_NOTE		4
 #define PT_SHLIB	5
 #define PT_PHDR		6
+#define PT_TLS		7	// (variables that each thread has)
+#define PT_GNU_EH_FRAME	0x6474e550
+#define PT_GNU_RELRO	0x6474e552
+#define PT_GNU_PROPERTY	0x6474e553
 #define PT_GNU_STACK	0x6474e551	// (whether the stack is executable)
 
 // p_flags
@@ -147,6 +151,7 @@ typedef struct {
 #define DT_FINI_ARRAY	26
 #define DT_INIT_ARRAYSZ	27
 #define DT_FINI_ARRAYSZ	28
+#define DT_RELR		36	// (packed)
 
 typedef struct {
 	Elf32_Word st_name;
@@ -210,6 +215,7 @@ typedef Elf64_Dyn Elf_Dyn;
 typedef Elf64_Sym Elf_Sym;
 typedef Elf64_Rela Elf_Reloc;
 #define DT_RELOC DT_RELA
+#define DT_OTHER_RELOC DT_REL
 #define DT_RELOCSZ DT_RELASZ
 #define ELF_R_SYM(info) ((u32)((info) >> 32))
 #define ELF_R_TYPE(info) ((u32)(info))
@@ -222,6 +228,7 @@ typedef Elf32_Dyn Elf_Dyn;
 typedef Elf32_Sym Elf_Sym;
 typedef Elf32_Rel Elf_Reloc;
 #define DT_RELOC DT_REL
+#define DT_OTHER_RELOC DT_RELA
 #define DT_RELOCSZ DT_RELSZ
 #define ELF_R_SYM(info) ((info) >> 8)
 #define ELF_R_TYPE(info) ((info) & 0xff)
