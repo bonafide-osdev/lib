@@ -44,6 +44,7 @@ typedef struct vfs_fs_is_disk_s {
 	u32 readable; // can we read the disk ?
 	u32 writable; // can we write to the disk ?
 	u32 pad; // (so it's the same for x86 and AMD64)
+	char label[16]; // (the FS driver's accept) what the disk's called, if it is. Ended by a 0
 	char data[]; // (data)
 } vfs_fs_is_disk;
 

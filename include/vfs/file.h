@@ -31,10 +31,13 @@
 // the FS driver. (VFS_FILE_LIST) or the same for what's in a directory: offset is which to start
 // with (from 0), and count is still in bytes. (VFS_MOUNTS) or what VFS has file systems on.
 // (VFS_FILE_SYNC) or for the whole file system that's in the path to be safe if the power goes.
-// The path's one of these (and the FS driver only gets the last part):
-//  /dir/file       on whichever disk has it. A new one's on the first that can be written to
-//  :2:/dir/file    on VFS's disk 2
-//  :mem:/dir/file  on the file system with that name, if it doesn't use a disk
+// A path always says which mount point it's on. These are the same (and the FS driver only gets the
+// last part):
+//  :home:/dir/file
+//  /home/dir/file   as programs from Linux would have it
+// A mount point's name is the disk's label, or its number (VFS's id) if it doesn't have one or
+// another has it already. Or it's the file system's own name if it doesn't use a disk ("mem").
+// "/" isn't on any: it's a directory of them
 typedef struct vfs_file_ask_s {
 	vfs_packet header;
 	u64 offset; // where to start
@@ -74,7 +77,7 @@ typedef struct vfs_mount_s {
 	u32 whole; // the disk that it's a partition of (0: it isn't one)
 	u32 writable; // can files on it be written ?
 	u32 pad;
-	char name[16]; // what paths call it: ":2:/file" is for "2"
+	char name[16]; // the mount point's: ":home:/file" is on "home"
 	char type[16]; // what sort of file system it is
 } vfs_mount;
 
@@ -101,7 +104,7 @@ int vfs_read(const char *path, u64 offset, void *to, size_t max, u64 *size);
 int vfs_write(const char *path, u64 offset, const void *from, size_t count, u32 flags, u64 *size);
 bool vfs_delete(const char *path);
 // Get some of what's in a directory, starting with this one (from 0). Returns how many (0: there
-// are no more), or -1. If the path doesn't say which file system, it's the first that has it
+// are no more), or -1. (For "/", it's the mount points)
 int vfs_list(const char *path, u32 first, vfs_file_entry *entries, size_t max);
 // The same, for the file systems that there are
 int vfs_mounts(u32 first, vfs_mount *mounts, size_t max);
