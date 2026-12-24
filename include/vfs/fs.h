@@ -34,7 +34,8 @@ typedef struct vfs_fs_is_disk_s {
 	u32 state; // vfs_fs_is_disk_state
 	u32 id; // VFS's id for the disk
 	u64 blocks; // how many blocks the disk is made up of
-	u64 start; // (req, data) the first block
+	u64 start; // (req, data) the first block. (VFS's accept) what the disk's driver calls the first
+	           // one: it's not 0 for a partition, so add it to every block that the driver's asked for
 	u32 count; // (req, data) how many
 	u32 block_size;
 	u32 localid; // (VFS's accept) the disk's driver's id for it
