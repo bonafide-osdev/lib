@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-// Wait for sockets. (These are in libudp, and so is select. TCP only, so far)
+// Wait for sockets. (These are in libudp, and so is select)
 #define POLLIN 0x0001
 #define POLLOUT 0x0004
 #define POLLERR 0x0008

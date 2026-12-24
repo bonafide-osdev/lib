@@ -11,6 +11,7 @@
 #define NET_UDP_SEND 0x0DB3
 #define NET_UDP_RECV 0x0DB4
 #define NET_DEVICE_INFO 0x0DB5
+#define NET_UDP_PEEK 0x0DB7 // (0x0DB6 is NET_PING)
 
 #define NET_IP_EVERYONE 0xFFFFFFFF // send to this, and it's for everyone on the networks that we're on
 #define NET_UDP_MAX 8192 // the most data that a packet can have
@@ -26,7 +27,7 @@ typedef enum {
 	net_udp_refused, // (NET_UDP_RECV) nobody has a port that this sent to: their_ip and their_port
 } net_udp_status;
 
-// (NET_UDP_OPEN, NET_UDP_CLOSE, NET_UDP_RECV) what a program asks. net answers with a
+// (NET_UDP_OPEN, NET_UDP_CLOSE, NET_UDP_RECV, NET_UDP_PEEK) what a program asks. net answers with a
 // net_udp_data for all but NET_UDP_CLOSE
 typedef struct net_udp_ask_s {
 	net_packet header;
@@ -43,7 +44,8 @@ typedef struct net_udp_data_s {
 	u32 port; // ours
 	u32 their_ip;
 	u32 their_port;
-	u32 length; // how much data there is (only NET_UDP_RECV's answer has any)
+	u32 length; // how much data there is (only NET_UDP_RECV's answer has any. NET_UDP_PEEK's is the
+		// same as that would be, but without the data, and net still has it)
 	u8 data[];
 } net_udp_data;
 
@@ -71,6 +73,9 @@ bool udp_send(u16 port, u32 their_ip, u16 their_port, const void *data, size_t l
 // a second). Returns its length (any more than max is lost), -1: there wasn't one, or
 // -2: nobody has the port that one of ours went to. their_ip and their_port can be NULL
 int udp_recv(u16 port, void *to, size_t max, u32 wait, u32 *their_ip, u16 *their_port);
+// Is there one, and who is it from ? (It's still there for udp_recv.) Returns 0 if there is, or the
+// same as udp_recv
+int udp_peek(u16 port, u32 *their_ip, u16 *their_port);
 // Get what a network card is doing (from 0). false: there isn't one
 bool net_device(u32 which, net_device_info *info);
 // Read an address like "10.0.2.2"
