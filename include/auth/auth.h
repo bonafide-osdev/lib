@@ -6,6 +6,7 @@
 
 #define AUTH_AUTH_USER 0xAA0
 #define AUTH_ADD_SERV 0xAA5
+#define AUTH_ADD_PROGRAM 0xAA6
 #define AUTH_GET_SERVICE 0xA65
 #define AUTH_SERVICE_CAP 0xA5C
 #define AUTH_BECOME_USER 0xAB0
@@ -24,6 +25,12 @@ typedef struct auth_s {
 // (AUTH_ADD_SERV) a program: the data is its name (with no 0 at the end), and the
 // cap to talk to it with is sent with the message. auth sends it on to the program,
 // which can talk to auth from then on
+
+// (AUTH_ADD_PROGRAM) a program that a user has started: it's theirs, and isn't a service.
+// auth sends it an AUTH_ADD_SERV (with no name). Only loader can send this
+typedef struct auth_add_program_s {
+	u32 user;
+} auth_add_program;
 
 // (AUTH_GET_SERVICE) the data is the name of a program, and auth's answer has a new
 // cap to talk to it with (none: there isn't one)
