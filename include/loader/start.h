@@ -15,7 +15,7 @@ typedef struct loader_start_s {
 	u32 data_length; // (without these two)
 	u32 user; // whose it'll be. Only for a program that nobody's logged in to: otherwise it's that user's
 	bool ok;
-	bool connect; // send a cap for it with the answer: see extra/program_io.h
+	bool connect; // send two caps with the answer: one to talk to it (see extra/program_io.h), and its process
 	char name[256]; // ("crash", or a path for VFS: "/dir/program.bin". It's ended by a 0)
 	u32 count; // how many arguments it has (0: only its name)
 	u32 length; // of all of them
@@ -30,12 +30,21 @@ bool program_start(const char *name, u32 user);
 // The same, but it doesn't wait for the answer, which comes from program_loader()
 bool program_ask(const char *name, u32 user);
 cap_id program_loader(void);
-// Start one with arguments. (The first is what it's called, as main gets it.) If cap isn't NULL, it
-// gets one that what it reads and prints comes from, for program_wait
-bool program_run(const char *name, size_t count, char *const arguments[], u32 user, cap_id *cap);
-// Print what a program prints, and give it what's typed here, until it ends. Returns what it did
-// (or gave exit), or PROGRAM_CRASHED. The cap's destroyed
-int program_wait(cap_id cap);
-#define PROGRAM_CRASHED -1000 // (it ended without saying)
+
+// One that's running
+typedef struct program_s {
+	cap_id connection; // what it reads and prints comes from this
+	cap_id process; // (process_destroy ends it)
+} program;
+
+// Start one with arguments. (The first is what it's called, as main gets it.) If p isn't NULL, it's
+// for program_wait
+bool program_run(const char *name, size_t count, char *const arguments[], u32 user, program *p);
+// Print what a program prints, and give it what's typed here, until it ends. Ctrl-C ends it, if
+// what's typed here comes from a console. Returns what it did (or gave exit), or one of these. p's caps
+// are destroyed
+int program_wait(program *p);
+#define PROGRAM_CRASHED -1000 // it ended without saying
+#define PROGRAM_STOPPED -1001 // it was Ctrl-C
 
 #endif

@@ -59,6 +59,9 @@ cap_id create_process(bool force_local , char *machine_type , size_t size);
 bool process_map(cap_id cap, pointer start, pointer local, size_t size);
 bool process_map_read_only(cap_id cap, pointer start, pointer local, size_t size);
 bool process_thread_create(cap_id cap, pointer start, pointer stack);
+// End a process, whatever it's doing, or this one: that's all of its threads
+bool process_destroy(cap_id cap);
+void process_exit(void) __attribute__((noreturn));
 // Say what this process is, for debugging (up to 16 chars)
 void set_description(const char *description);
 // Print a character wherever the kernel's debug output goes. (printf is easier)

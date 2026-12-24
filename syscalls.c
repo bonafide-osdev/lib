@@ -253,3 +253,15 @@ bool net_machine_gone(u32 machine){
 bool net_recv(u32 machine, const void *data, size_t size){
 	syscall( 37 , machine , data , size , 0 , bool );
 }
+
+bool process_destroy(cap_id cap){
+	syscall( 38 , cap.id , 0 , 0 , 0 , bool );
+}
+
+static bool exit_process(void){
+	syscall( 39 , 0 , 0 , 0 , 0 , bool );
+}
+
+void process_exit(void){
+	while(1) exit_process();
+}

@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <string.h>
 #include "extra/program_io.h"
 #include "extra/stdio_hooks.h"
@@ -27,13 +28,11 @@ static int fs_close(int *error, int fd)
 	return file_close(error, fd);
 }
 
-/* (the kernel can't end a process yet, only a thread, and can't be told the
- * status. Whoever started it can) */
+/* (the kernel can't be told the status. Whoever started it can) */
 static __attribute__((noreturn)) void fs_exit(int status)
 {
 	__program_ended(status);
-	thread_destroy_self();
-	while (1) ;
+	process_exit();
 }
 
 static int fs_fcntl(int *error, int fd, int flag, int arg)
@@ -126,10 +125,46 @@ void __libc_set_first_stdio(const stdio_hooks *h)
 	hooks = first_hooks = h;
 }
 
+static char unread[256]; /* what's been put back */
+static size_t unread_length;
+static pthread_mutex_t unread_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static size_t take_unread(void *data, size_t max)
+{
+	pthread_mutex_lock(&unread_lock);
+	const size_t length = (max < unread_length) ? max : unread_length;
+	memcpy(data, unread, length);
+	unread_length -= length;
+	memmove(unread, unread + length, unread_length);
+	pthread_mutex_unlock(&unread_lock);
+	return length;
+}
+
+void __libc_unread(const void *data, size_t length)
+{
+	pthread_mutex_lock(&unread_lock);
+	const size_t room = sizeof(unread) - unread_length;
+	length = (length < room) ? length : room;
+	memcpy(unread + unread_length, data, length);
+	unread_length += length;
+	pthread_mutex_unlock(&unread_lock);
+}
+
+int __libc_try_read(void *data, size_t max)
+{
+	if (hooks == NULL || hooks->try_read == NULL)
+		return -1;
+	const size_t length = take_unread(data, max);
+	return (length > 0) ? length : hooks->try_read(data, max);
+}
+
 static ssize_t fs_read(int *error, int fd, void *buf, size_t count)
 {
 	if (fd != 0)
 		return file_read(error, fd, buf, count);
+	const size_t length = take_unread(buf, count);
+	if (length > 0)
+		return length;
 	return hooks ? hooks->read(buf, count) : 0; /* (0: the end of it) */
 }
 
