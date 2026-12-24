@@ -64,6 +64,8 @@ typedef struct user_mp_s {
 // These are in libauth, for programs that loader tells auth about.
 // Wait for auth to say hello. This has to be first
 bool auth_init_connect(void);
+// Or for loader, which auth hears from first: this is the cap for it
+void auth_use(cap_id cap);
 // The cap that auth's messages come from
 cap_id auth_get_cap(void);
 bool auth_user_compare(user_t u1, user_t u2); // are they the same user?
