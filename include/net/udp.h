@@ -13,7 +13,8 @@
 #define NET_DEVICE_INFO 0x0DB5
 
 #define NET_IP_EVERYONE 0xFFFFFFFF // send to this, and it's for everyone on the networks that we're on
-#define NET_UDP_MAX 1472 // the most data that a packet can have (they can't be split up)
+#define NET_UDP_MAX 8192 // the most data that a packet can have
+#define NET_UDP_WHOLE 1472 // and that isn't split up on the way (if part of one's lost, so is all of it)
 
 typedef enum {
 	net_udp_ok = 1,
@@ -22,6 +23,7 @@ typedef enum {
 	net_udp_no_way, // no network card has an address, or not one that can get there
 	net_udp_nothing, // no packet came in time
 	net_udp_error,
+	net_udp_refused, // (NET_UDP_RECV) nobody has a port that this sent to: their_ip and their_port
 } net_udp_status;
 
 // (NET_UDP_OPEN, NET_UDP_CLOSE, NET_UDP_RECV) what a program asks. net answers with a
@@ -66,8 +68,8 @@ void udp_close(u16 port);
 // Send a packet from a port that's ours. (true doesn't mean that it got there)
 bool udp_send(u16 port, u32 their_ip, u16 their_port, const void *data, size_t length);
 // Get the next packet that came to a port of ours, or wait for one (this long, in 100ths of
-// a second). Returns its length (any more than max is lost), or -1: there wasn't one. their_ip
-// and their_port can be NULL
+// a second). Returns its length (any more than max is lost), -1: there wasn't one, or
+// -2: nobody has the port that one of ours went to. their_ip and their_port can be NULL
 int udp_recv(u16 port, void *to, size_t max, u32 wait, u32 *their_ip, u16 *their_port);
 // Get what a network card is doing (from 0). false: there isn't one
 bool net_device(u32 which, net_device_info *info);

@@ -34,6 +34,7 @@ typedef enum {
 	net_tcp_lost, // they didn't answer for too long
 	net_tcp_in_use, // another program has that port
 	net_tcp_no_way, // no network card has an address, or not one that can get there
+	net_tcp_unreachable, // no computer has that address, or the network can't get there
 	net_tcp_error, // that can't be done with this socket, or there's no memory
 } net_tcp_status;
 
