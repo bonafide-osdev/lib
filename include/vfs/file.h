@@ -35,8 +35,11 @@
 // last part):
 //  :home:/dir/file
 //  /home/dir/file   as programs from Linux would have it
-// A mount point's name is the disk's label, or its number (VFS's id) if it doesn't have one or
-// another has it already. Or it's the file system's own name if it doesn't use a disk ("mem").
+// Each user has their own mount points, which auth knows (see auth_get_mount): one is a directory
+// that's on some file system. They can have all of the file systems too, by their own names: that's
+// the disk's label, or its number (VFS's id) if it doesn't have one or another has it already. Or
+// it's what the file system is called if it doesn't use a disk ("mem"). A path can't get out of its
+// mount point with "..".
 // "/" isn't on any: it's a directory of them
 typedef struct vfs_file_ask_s {
 	vfs_packet header;
@@ -45,6 +48,8 @@ typedef struct vfs_file_ask_s {
 	u32 count; // how many bytes
 	u32 disk; // (for the FS driver: VFS's id for it)
 	u32 flags; // (VFS_FILE_WRITE)
+	u32 user; // whose mount points, if the program isn't a user's itself (0: all file systems)
+	u32 pad;
 	char path[VFS_PATH_MAX];
 	char data[]; // (VFS_FILE_WRITE)
 } vfs_file_ask;
@@ -111,6 +116,9 @@ int vfs_mounts(u32 first, vfs_mount *mounts, size_t max);
 // Wait until everything that's been written is safe, even if the power goes. false: it might not be.
 // (It happens by itself about a second after it's written. sync and fsync do this too)
 bool vfs_sync(void);
+// Use this user's mount points from now on (0: all of the file systems). It's for programs that
+// aren't any user's, but do things for them: it changes nothing for the others
+void vfs_for_user(u32 user);
 // Get memory (balloc's: bunalloc it) with a whole file in it. NULL: it couldn't be read, it's
 // empty, or it's bigger than max
 void *vfs_load(const char *path, size_t *size, size_t max);

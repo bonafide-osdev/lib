@@ -10,6 +10,7 @@
 #define AUTH_GET_SERVICE 0xA65
 #define AUTH_SERVICE_CAP 0xA5C
 #define AUTH_BECOME_USER 0xAB0
+#define AUTH_GET_MOUNT 0xAB5
 
 typedef struct user_s {
 	u64 uid;
@@ -52,14 +53,19 @@ typedef struct user_auth_s {
 	bool success;
 } user_auth_t;
 
-typedef struct user_mp_s {
-	u32 device; // device | partition
-	u32 permissions; // CHANGE | WRITE | READ
-	bool valid; // is it valid (did the MP even exist ?) ?
-	char dname[32]; // global name for the device, from devmgr
-	int path_length; // how long is the rest of the path
-	char path[]; // rest of the path on the device/partition
-} user_mp_t;
+// (AUTH_GET_MOUNT) one of a user's mount points: what they can use, and what they call it. auth
+// sends it back, with the rest of it. (Only for VFS)
+typedef struct auth_get_mount_s {
+	u32 user;
+	u32 index; // (from 0)
+	u32 permissions; // AUTH_MOUNT_* (0: there are no more)
+	char name[16]; // (these are ended by a 0) "*": all of the file systems, by their own names
+	char disk[16]; // or what the file system's own name is
+	char path[128]; // and the directory on it that they get
+} auth_get_mount_t;
+
+#define AUTH_MOUNT_READ 1
+#define AUTH_MOUNT_WRITE 2
 
 // These are in libauth, for programs that loader tells auth about.
 // Wait for auth to say hello. This has to be first
@@ -75,7 +81,9 @@ cap_id auth_get_service(const char *name);
 // This program is that user's from now on: services are told so when it gets caps for
 // them. false: that isn't their password
 bool auth_become_user(const char *name, const char *pass);
-// auth can say that someone has a cap for us (AUTH_SERVICE_CAP) while those two wait
+// Get one of a user's mount points. false: there isn't one with this index
+bool auth_get_mount(u32 user, u32 index, auth_get_mount_t *mount);
+// auth can say that someone has a cap for us (AUTH_SERVICE_CAP) while those three wait
 // for its answer. This gets the next of them. false: there are no more
 bool auth_kept_client(auth_service_cap *client);
 
