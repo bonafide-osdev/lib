@@ -37,9 +37,8 @@ static __attribute__((noreturn)) void fs_exit(int status)
 
 static int fs_fcntl(int *error, int fd, int flag, int arg)
 {
-	(void)arg;
 	if (!is_open(fd))
-		return file_fcntl(error, fd, flag);
+		return file_fcntl(error, fd, flag, arg);
 	if (flag == F_GETFL)
 		return O_RDWR;
 	return (flag == F_GETFD || flag == F_SETFD) ? 0 : fail(error, EINVAL);

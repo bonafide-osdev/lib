@@ -1,4 +1,4 @@
-/* Files, for newlib. Nothing else knows that one is open: this remembers what it's
+/* Files (and what else has a file descriptor), for newlib. Nothing else knows that one is open: this remembers what it's
  * called, and where in it the program is up to. (So if it's deleted, it's gone) */
 
 #include <errno.h>
@@ -8,6 +8,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "extra/file_hooks.h"
+#include "extra/stream_hooks.h"
 
 #include "files.h"
 
@@ -16,9 +17,11 @@
 #define BLOCK 8192 /* (how much stdio reads at once) */
 
 struct file {
-	char *path; /* (NULL: it isn't open) */
+	char *path; /* (NULL: it isn't a file that's open) */
 	off_t at;
 	int flags; /* (open's) */
+	const stream_hooks *stream; /* (NULL: it isn't something else) */
+	void *cookie;
 };
 
 static struct file files[MAX_FILES];
@@ -42,9 +45,45 @@ static struct file *find(int fd)
 	return &files[fd - FIRST];
 }
 
+static struct file *find_stream(int fd)
+{
+	if (fd < FIRST || fd >= FIRST + MAX_FILES || files[fd - FIRST].stream == NULL)
+		return NULL;
+	return &files[fd - FIRST];
+}
+
 bool file_is_open(int fd)
 {
-	return find(fd) != NULL;
+	return find(fd) != NULL || find_stream(fd) != NULL;
+}
+
+static int find_unused(void)
+{
+	int i = 0;
+	while (i < MAX_FILES && file_is_open(FIRST + i))
+		i++;
+	return i;
+}
+
+int __libc_add_stream(const stream_hooks *h, void *cookie)
+{
+	const int i = find_unused();
+	if (i == MAX_FILES)
+		return -1;
+	files[i] = (struct file){ .stream = h, .cookie = cookie, .flags = O_RDWR };
+	return FIRST + i;
+}
+
+void *__libc_get_stream(int fd, const stream_hooks *h)
+{
+	const struct file *f = find_stream(fd);
+	return (f != NULL && f->stream == h) ? f->cookie : NULL;
+}
+
+/* What one of those returned, as a system call does */
+static int answer(int *error, int got)
+{
+	return got < 0 ? fail(error, -got) : got;
 }
 
 /* How big is it ? (-1: there isn't one, or it's too big for off_t) */
@@ -83,9 +122,7 @@ static int prepare(int *error, const char *name, int flags)
 
 int file_open(int *error, const char *name, int flags)
 {
-	int i = 0;
-	while (i < MAX_FILES && files[i].path != NULL)
-		i++;
+	const int i = find_unused();
 	if (i == MAX_FILES)
 		return fail(error, EMFILE);
 	if (prepare(error, name, flags) < 0)
@@ -101,8 +138,19 @@ int file_unlink(int *error, const char *name)
 	return change(error, name, FILE_DELETE);
 }
 
-int file_fcntl(int *error, int fd, int what)
+int file_fcntl(int *error, int fd, int what, int arg)
 {
+	struct file *s = find_stream(fd);
+	if (s != NULL && what == F_SETFL) {
+		const int got = s->stream->set_flags(s->cookie, arg);
+		if (got >= 0)
+			s->flags = O_RDWR | (arg & O_NONBLOCK);
+		return answer(error, got);
+	}
+	if (s != NULL && what == F_GETFL)
+		return s->flags;
+	if (s != NULL)
+		return (what == F_GETFD || what == F_SETFD) ? 0 : fail(error, EINVAL);
 	const struct file *f = find(fd);
 	if (f == NULL)
 		return fail(error, EBADF);
@@ -113,6 +161,12 @@ int file_fcntl(int *error, int fd, int what)
 
 int file_close(int *error, int fd)
 {
+	struct file *s = find_stream(fd);
+	if (s != NULL) {
+		const stream_hooks *h = s->stream;
+		s->stream = NULL;
+		return answer(error, h->close(s->cookie));
+	}
 	struct file *f = find(fd);
 	if (f == NULL)
 		return fail(error, EBADF);
@@ -123,6 +177,9 @@ int file_close(int *error, int fd)
 
 ssize_t file_read(int *error, int fd, void *buf, size_t count)
 {
+	const struct file *s = find_stream(fd);
+	if (s != NULL)
+		return answer(error, s->stream->read(s->cookie, buf, count));
 	struct file *f = find(fd);
 	if (f == NULL || (f->flags & O_ACCMODE) == O_WRONLY)
 		return fail(error, EBADF);
@@ -137,6 +194,9 @@ ssize_t file_read(int *error, int fd, void *buf, size_t count)
 
 ssize_t file_write(int *error, int fd, const void *buf, size_t count)
 {
+	const struct file *s = find_stream(fd);
+	if (s != NULL)
+		return answer(error, s->stream->write(s->cookie, buf, count));
 	struct file *f = find(fd);
 	const u32 how = (f != NULL && (f->flags & O_APPEND)) ? FILE_APPEND : 0;
 	u64 size;
@@ -158,7 +218,7 @@ off_t file_lseek(int *error, int fd, off_t pos, int whence)
 	struct file *f = find(fd);
 	off_t from;
 	if (f == NULL)
-		return fail(error, EBADF);
+		return fail(error, find_stream(fd) != NULL ? ESPIPE : EBADF);
 	if (whence == SEEK_SET)
 		from = 0;
 	else if (whence == SEEK_CUR)
@@ -195,5 +255,10 @@ int file_stat(int *error, const char *path, struct stat *pstat)
 int file_fstat(int *error, int fd, struct stat *pstat)
 {
 	const struct file *f = find(fd);
+	if (find_stream(fd) != NULL) {
+		memset(pstat, 0, sizeof(*pstat));
+		pstat->st_mode = S_IFSOCK;
+		return 0;
+	}
 	return f != NULL ? file_stat(error, f->path, pstat) : fail(error, EBADF);
 }
