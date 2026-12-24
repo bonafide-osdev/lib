@@ -1,13 +1,14 @@
 // POSIX threads, on top of the system calls. newlib's pthread.h and sys/_pthreadtypes.h
 // declare them. What's waited for here is looked at again each time that this thread
 // gets to run: the kernels have nothing to sleep on yet.
-// (Not here: condition variables, cancelling, and most attributes)
+// (Not here: cancelling, and most attributes)
 
 #include <errno.h>
 #include <pthread.h>
 #include <reent.h>
 #include <sched.h>
 #include <stdlib.h>
+#include <sys/time.h>
 
 #include "sys/os.h"
 #include "extra/threads.h"
@@ -207,6 +208,60 @@ int pthread_mutexattr_settype(pthread_mutexattr_t *attr, int type) {
 int pthread_mutexattr_gettype(const pthread_mutexattr_t *attr, int *type) {
 	*type = attr->type;
 	return 0;
+}
+
+// ---- Condition variables ----
+// Each is a number that a signal changes. (They all wake up then, which signal can do too)
+#define PATIENCE 1000 // how many times to look before it's likely to be long, so that it sleeps
+
+int pthread_cond_init(pthread_cond_t *cond, const pthread_condattr_t *attr) {
+	(void)attr;
+	*cond = PTHREAD_COND_INITIALIZER;
+	return 0;
+}
+
+int pthread_cond_destroy(pthread_cond_t *cond) {
+	(void)cond;
+	return 0;
+}
+
+int pthread_cond_broadcast(pthread_cond_t *cond) {
+	__atomic_add_fetch(cond, 1, __ATOMIC_RELEASE);
+	return 0;
+}
+
+int pthread_cond_signal(pthread_cond_t *cond) {
+	return pthread_cond_broadcast(cond);
+}
+
+static bool is_past(const struct timespec *when) {
+	struct timeval now;
+	gettimeofday(&now, NULL);
+	return now.tv_sec > when->tv_sec || (now.tv_sec == when->tv_sec && now.tv_usec * 1000 >= when->tv_nsec);
+}
+
+// (until can be NULL)
+int pthread_cond_timedwait(pthread_cond_t *cond, pthread_mutex_t *mutex, const struct timespec *until) {
+	const pthread_cond_t before = __atomic_load_n(cond, __ATOMIC_ACQUIRE); // (what's signalled once the mutex is unlocked changes it)
+	int result = pthread_mutex_unlock(mutex);
+	if (result != 0)
+		return result;
+	for (int i = 0; __atomic_load_n(cond, __ATOMIC_ACQUIRE) == before; i++) {
+		if (until != NULL && is_past(until)) {
+			result = ETIMEDOUT;
+			break;
+		}
+		if (i < PATIENCE)
+			yield();
+		else
+			thread_sleep(1);
+	}
+	pthread_mutex_lock(mutex);
+	return result;
+}
+
+int pthread_cond_wait(pthread_cond_t *cond, pthread_mutex_t *mutex) {
+	return pthread_cond_timedwait(cond, mutex, NULL);
 }
 
 // ---- Once ----
