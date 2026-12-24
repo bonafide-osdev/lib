@@ -12,6 +12,7 @@
 #define NET_UDP_RECV 0x0DB4
 #define NET_DEVICE_INFO 0x0DB5
 #define NET_UDP_PEEK 0x0DB7 // (0x0DB6 is NET_PING)
+#define NET_DEVICE_SET 0x0DB8
 
 #define NET_IP_EVERYONE 0xFFFFFFFF // send to this, and it's for everyone on the networks that we're on
 #define NET_UDP_MAX 8192 // the most data that a packet can have
@@ -25,6 +26,7 @@ typedef enum {
 	net_udp_nothing, // no packet came in time
 	net_udp_error,
 	net_udp_refused, // (NET_UDP_RECV) nobody has a port that this sent to: their_ip and their_port
+	net_udp_not_allowed, // (NET_DEVICE_SET) this user can't do that
 } net_udp_status;
 
 // (NET_UDP_OPEN, NET_UDP_CLOSE, NET_UDP_RECV, NET_UDP_PEEK) what a program asks. net answers with a
@@ -57,9 +59,29 @@ typedef struct net_device_info_s {
 	u32 gateway; // (0: there isn't one)
 	u32 dns;
 	u32 link_local; // is it one that we chose, as there's no DHCP server ?
+	u32 by_hand; // or that someone did (NET_DEVICE_SET) ?
 	u8 mac[6];
 	u8 pad[2];
 } net_device_info;
+
+typedef enum {
+	net_set_auto = 1, // get it all from a DHCP server, which is what happens at first
+	net_set_address, // use these: ip, netmask, gateway and dns (the last two can be 0)
+	net_set_dns, // only change the dns (0: use the DHCP server's)
+} net_set_what;
+
+// (NET_DEVICE_SET) say what a network card's address is, until BFOS starts again. The user has to be
+// allowed to (see auth.h's AUTH_RIGHT_NETWORK). net's answer has no data
+typedef struct net_device_set_s {
+	net_packet header;
+	u32 uid;
+	u32 which; // (from 0)
+	u32 what; // net_set_what
+	u32 ip;
+	u32 netmask;
+	u32 gateway;
+	u32 dns;
+} net_device_set;
 
 // These are in libudp, for programs that auth knows (see auth/auth.h).
 // (Another thread that's waiting for any message could get the answers to these)
@@ -78,6 +100,9 @@ int udp_recv(u16 port, void *to, size_t max, u32 wait, u32 *their_ip, u16 *their
 int udp_peek(u16 port, u32 *their_ip, u16 *their_port);
 // Get what a network card is doing (from 0). false: there isn't one
 bool net_device(u32 which, net_device_info *info);
+// Say what its address is: what (and what it needs) are filled in. Returns a net_udp_status
+// (net_udp_nothing: there isn't one, net_udp_error: it can't be that)
+int net_device_change(u32 which, const net_device_set *set);
 // Read an address like "10.0.2.2"
 bool udp_address(const char *text, u32 *ip);
 

@@ -41,7 +41,10 @@ typedef struct auth_add_program_s {
 typedef struct auth_service_cap_s {
 	cap_id cap; // the program's end of it
 	u32 user; // who they were when they asked for it (0: nobody's logged in)
+	u32 rights; // and what they're allowed to do: AUTH_RIGHT_*
 } auth_service_cap;
+
+#define AUTH_RIGHT_NETWORK 1 // say what the network cards' addresses are
 
 // (AUTH_AUTH_USER) is this really that user ? auth sends it back, with the answer.
 // (AUTH_BECOME_USER) the same, and if it is, the program that asked is that user's
