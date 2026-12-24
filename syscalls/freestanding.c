@@ -2,6 +2,7 @@
  * and stderr goes to the debug port, and files.c does files. */
 
 #include <errno.h>
+#include <fcntl.h>
 #include <string.h>
 #include "extra/stdio_hooks.h"
 #include "sys/os.h"
@@ -37,7 +38,11 @@ static __attribute__((noreturn)) void fs_exit(int status)
 static int fs_fcntl(int *error, int fd, int flag, int arg)
 {
 	(void)arg;
-	return is_open(fd) ? fail(error, EINVAL) : file_fcntl(error, fd, flag);
+	if (!is_open(fd))
+		return file_fcntl(error, fd, flag);
+	if (flag == F_GETFL)
+		return O_RDWR;
+	return (flag == F_GETFD || flag == F_SETFD) ? 0 : fail(error, EINVAL);
 }
 
 static int fs_fstat(int *error, int fd, struct stat *pstat)
