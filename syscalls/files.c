@@ -489,30 +489,62 @@ int file_stat(int *error, const char *name, struct stat *pstat)
 
 /* ---- Using one. These return -EBADF and so on ---- */
 
+/* (the hooks do up to 8 KB each time, but programs expect all of what they ask a file for) */
+
 static int read_file(struct open *o, void *to, size_t count)
 {
 	pthread_mutex_lock(&o->lock);
 	if (count > (size_t)(LONG_MAX - o->at))
 		count = LONG_MAX - o->at;
-	const int got = (hooks != NULL) ? hooks->read(o->path, o->at, to, count, NULL) : -EIO;
-	if (got > 0)
-		o->at += got;
+	if (count > INT_MAX)
+		count = INT_MAX;
+	size_t done = 0;
+	u64 size = 0;
+	int got;
+	do {
+		got = (hooks != NULL) ? hooks->read(o->path, o->at, (char *)to + done, count - done, &size) : -EIO;
+		if (got > 0) {
+			o->at += got;
+			done += got;
+		}
+	} while (got > 0 && done < count && (u64)o->at < size);
 	pthread_mutex_unlock(&o->lock);
-	return got;
+	return done > 0 ? (int)done : got;
 }
 
 static int write_file(struct open *o, const void *from, size_t count)
 {
 	const u32 how = (o->flags & O_APPEND) ? FILE_APPEND : 0;
 	u64 size = 0;
+	size_t done = 0;
 	int got = -EFBIG;
 	pthread_mutex_lock(&o->lock);
-	if (count <= (size_t)(LONG_MAX - o->at))
-		got = (hooks != NULL) ? hooks->write(o->path, o->at, from, count, how, &size) : -EIO;
-	if (got >= 0)
-		o->at = (how & FILE_APPEND) ? (off_t)size : o->at + got;
+	if (count <= (size_t)(LONG_MAX - o->at)) {
+		do {
+			got = (hooks != NULL) ? hooks->write(o->path, o->at, (const char *)from + done, count - done, how, &size) : -EIO;
+			if (got >= 0)
+				o->at = (how & FILE_APPEND) ? (off_t)size : o->at + got;
+			if (got > 0)
+				done += got;
+		} while (got > 0 && done < count);
+	}
 	pthread_mutex_unlock(&o->lock);
-	return got;
+	return done > 0 ? (int)done : got;
+}
+
+/* (one that this was started with. Only files are sure to have more) */
+static int read_given(struct open *o, void *to, size_t max)
+{
+	size_t done = 0;
+	int got;
+	if (max > INT_MAX)
+		max = INT_MAX;
+	do {
+		got = __program_read(o->fd, (char *)to + done, max - done);
+		if (got > 0)
+			done += got;
+	} while (got > 0 && done < max && o->type == FILE_TYPE_FILE);
+	return done > 0 ? (int)done : got;
 }
 
 static int read_open(struct open *o, void *to, size_t max)
@@ -531,7 +563,7 @@ static int read_open(struct open *o, void *to, size_t max)
 		case NOWHERE:
 			return 0;
 		default:
-			return __program_read(o->fd, to, max);
+			return read_given(o, to, max);
 	}
 }
 

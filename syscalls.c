@@ -258,6 +258,10 @@ bool process_destroy(cap_id cap){
 	syscall( 38 , cap.id , 0 , 0 , 0 , bool );
 }
 
+size_t memory_unused(void){
+	syscall( 41 , 0 , 0 , 0 , 0 , size_t );
+}
+
 static bool exit_process(void){
 	syscall( 39 , 0 , 0 , 0 , 0 , bool );
 }
