@@ -77,6 +77,7 @@ u32 process_move(cap_id cap, u32 machine);
 #define MOVE_BUSY 5 // something else is being moved, or it's waiting for another machine to do something
 #define MOVE_SILENT 6 // that machine, or one that it's connected to, isn't answering
 #define MOVE_UNLIKE 7 // its processor can't do everything that this one can (or its kernel's different)
+#define MOVE_UNREACHABLE 8 // a machine that it's connected to, or that started it, can't talk to that one
 #define MOVE_RESULT(MOVED) ((MOVED) & 0xFF) // (one of those)
 #define MOVE_WHY(MOVED) ((MOVED) >> 8) // which of these, added together
 #define MOVE_TIED_MEMORY 1 // palloc
