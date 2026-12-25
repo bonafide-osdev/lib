@@ -18,6 +18,7 @@ typedef struct loader_start_s {
 	u32 host; // which machine to start it on (a cluster_machine's host. 0: this one)
 	bool connect; // send three caps with the answer: one to talk to it (see extra/program_io.h), one to send it
 	              // signals with (see extra/signals.h), and its process
+	bool process; // or only send the last of those
 	char name[256]; // ("crash", or a path for VFS: "/dir/program.bin". It's ended by a 0)
 	u32 pid; // (the answer has it)
 	u32 count; // how many arguments it has (0: only its name)
@@ -63,6 +64,7 @@ typedef struct program_details_s {
 	char *const *environment;
 	const char *files;
 	const char *directory; // (NULL: the one that this program's in)
+	bool apart; // it has a console of its own, and p only gets its process and its pid
 } program_details;
 bool program_run_with(const program_details *d, program *p);
 #define PROGRAM_CRASHED -1000 // it ended without saying
