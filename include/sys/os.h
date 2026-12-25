@@ -71,6 +71,9 @@ void set_description(const char *description);
 // Print a character wherever the kernel's debug output goes. (printf is easier)
 bool debug_char(char c);
 
+// How many pages (of 4 KB) could still be allocated, by anyone
+size_t memory_unused(void);
+
 // IO Ports
 bool grab_ioports(u16 port, size_t size);
 bool release_ioports(u16 port, size_t size);
