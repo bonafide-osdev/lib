@@ -66,6 +66,21 @@ bool process_thread_create(cap_id cap, pointer start, pointer stack);
 // End a process, whatever it's doing, or this one: that's all of its threads
 bool process_destroy(cap_id cap);
 void process_exit(void) __attribute__((noreturn));
+// Move a process, whatever it's doing, to another machine: a cluster_machine's host (see net/cluster.h). If cap's id is
+// 0, it's this one. The process can't tell that it's happened, and nor can whatever it's connected to. Only NPM can
+u32 process_move(cap_id cap, u32 machine);
+#define MOVE_FAILED 0
+#define MOVE_DONE 1
+#define MOVE_TIED 2 // it's used something that belongs to its machine (MOVE_WHY says what)
+#define MOVE_NO_MACHINE 3
+#define MOVE_RESULT(MOVED) ((MOVED) & 0xFF) // (one of those)
+#define MOVE_WHY(MOVED) ((MOVED) >> 8) // which of these, added together
+#define MOVE_TIED_MEMORY 1 // palloc
+#define MOVE_TIED_PORTS 2 // grab_ioports
+#define MOVE_TIED_IRQ 4 // wait_irq
+#define MOVE_TIED_MODULE 8 // map_module
+#define MOVE_TIED_NET 16 // net_connect
+#define MOVE_TIED_SHARED 32 // ipmm_create, by either process
 // Say what this process is, for debugging (up to 16 chars)
 void set_description(const char *description);
 // Print a character wherever the kernel's debug output goes. (printf is easier)

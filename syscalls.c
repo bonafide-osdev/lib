@@ -265,3 +265,7 @@ static bool exit_process(void){
 void process_exit(void){
 	while(1) exit_process();
 }
+
+u32 process_move(cap_id cap, u32 machine){
+	syscall( 40 , cap.id , machine , 0 , 0 , u32 );
+}
