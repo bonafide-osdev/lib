@@ -66,7 +66,7 @@ bool process_thread_create(cap_id cap, pointer start, pointer stack);
 // End a process, whatever it's doing, or this one: that's all of its threads
 bool process_destroy(cap_id cap);
 void process_exit(void) __attribute__((noreturn));
-// Move a process, whatever it's doing, to another machine: a cluster_machine's host (see net/cluster.h). If cap's id is
+// Move a process, whatever it's doing, to another machine: a cluster_machine's id (see net/cluster.h). If cap's id is
 // 0, it's this one. The process can't tell that it's happened, and nor can whatever it's connected to. Only NPM can
 u32 process_move(cap_id cap, u32 machine);
 #define MOVE_FAILED 0
@@ -75,7 +75,8 @@ u32 process_move(cap_id cap, u32 machine);
 #define MOVE_NO_MACHINE 3
 #define MOVE_NO_MEMORY 4 // it doesn't have room for it
 #define MOVE_BUSY 5 // something else is being moved, or it's waiting for another machine to do something
-#define MOVE_SILENT 6 // a machine that it's connected to isn't answering
+#define MOVE_SILENT 6 // that machine, or one that it's connected to, isn't answering
+#define MOVE_UNLIKE 7 // its processor can't do everything that this one can (or its kernel's different)
 #define MOVE_RESULT(MOVED) ((MOVED) & 0xFF) // (one of those)
 #define MOVE_WHY(MOVED) ((MOVED) >> 8) // which of these, added together
 #define MOVE_TIED_MEMORY 1 // palloc
@@ -106,8 +107,9 @@ bool get_time(u64 *time);
 #define NET_MESSAGE_MAX 0x11000 // the most that one can be
 cap_id net_connect(void);
 // There's a machine that we can talk to now. Returns a cap to the program that calls this there (which has
-// to know about us too, before it gets anything from us). 0: it didn't work
-cap_id net_machine_up(u32 machine);
+// to know about us too, before it gets anything from us). 0: it didn't work. id is what every machine calls it (a
+// cluster_machine's), and our_id is the same for this one
+cap_id net_machine_up(u32 machine, u32 id, u32 our_id);
 // It's gone, so every cap that goes there is dead
 bool net_machine_gone(u32 machine);
 // Something has come from it. false: give up on it, as this can't be done

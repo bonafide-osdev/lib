@@ -242,8 +242,8 @@ cap_id net_connect(void){
 	syscall_cap( 34 , 0 , 0 , 0 );
 }
 
-cap_id net_machine_up(u32 machine){
-	syscall_cap( 35 , machine , 0 , 0 );
+cap_id net_machine_up(u32 machine, u32 id, u32 our_id){
+	syscall_cap( 35 , machine , id , our_id );
 }
 
 bool net_machine_gone(u32 machine){
