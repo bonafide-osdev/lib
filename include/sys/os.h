@@ -74,7 +74,8 @@ u32 process_move(cap_id cap, u32 machine);
 #define MOVE_TIED 2 // it's used something that belongs to its machine (MOVE_WHY says what)
 #define MOVE_NO_MACHINE 3
 #define MOVE_NO_MEMORY 4 // it doesn't have room for it
-#define MOVE_BUSY 5 // it's waiting for another machine to do something. It can be moved once it has
+#define MOVE_BUSY 5 // something else is being moved, or it's waiting for another machine to do something
+#define MOVE_SILENT 6 // a machine that it's connected to isn't answering
 #define MOVE_RESULT(MOVED) ((MOVED) & 0xFF) // (one of those)
 #define MOVE_WHY(MOVED) ((MOVED) >> 8) // which of these, added together
 #define MOVE_TIED_MEMORY 1 // palloc
