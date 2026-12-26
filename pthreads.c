@@ -129,6 +129,32 @@ int pthread_attr_getdetachstate(const pthread_attr_t *attr, int *state) {
 	return 0;
 }
 
+// ---- Waiting ----
+#define PATIENCE 1000 // how many times to look before it's likely to be long, so that it sleeps
+
+// (looks is how many times it's looked)
+static void wait_a_bit(int looks) {
+	if (looks < PATIENCE)
+		yield();
+	else
+		thread_sleep(1);
+}
+
+static bool is_time(const struct timespec *when) {
+	return when->tv_nsec >= 0 && when->tv_nsec < 1000000000;
+}
+
+static bool is_past(const struct timespec *when) {
+	struct timeval now;
+	gettimeofday(&now, NULL);
+	return now.tv_sec > when->tv_sec || (now.tv_sec == when->tv_sec && now.tv_usec * 1000 >= when->tv_nsec);
+}
+
+// (they're the same one: see clock_gettime)
+static bool is_clock(clockid_t clock) {
+	return clock == CLOCK_REALTIME || clock == CLOCK_MONOTONIC;
+}
+
 // ---- Mutexes ----
 // (exit_thread in threads.c unlocks one too. PTHREAD_MUTEX_INITIALIZER is all 0)
 
@@ -164,14 +190,29 @@ int pthread_mutex_trylock(pthread_mutex_t *mutex) {
 	return EBUSY;
 }
 
-int pthread_mutex_lock(pthread_mutex_t *mutex) {
+// (until can be NULL)
+static int lock_until(pthread_mutex_t *mutex, const struct timespec *until) {
 	// Give up our time slice while someone else holds it
 	while (pthread_mutex_trylock(mutex) != 0) {
 		if (mutex->type == PTHREAD_MUTEX_ERRORCHECK && is_mine(mutex))
 			return EDEADLK;
+		if (until != NULL && is_past(until))
+			return ETIMEDOUT;
 		yield();
 	}
 	return 0;
+}
+
+int pthread_mutex_lock(pthread_mutex_t *mutex) {
+	return lock_until(mutex, NULL);
+}
+
+int pthread_mutex_timedlock(pthread_mutex_t *mutex, const struct timespec *until) {
+	return is_time(until) ? lock_until(mutex, until) : EINVAL;
+}
+
+int pthread_mutex_clocklock(pthread_mutex_t *mutex, clockid_t clock, const struct timespec *until) {
+	return is_clock(clock) ? pthread_mutex_timedlock(mutex, until) : EINVAL;
 }
 
 int pthread_mutex_unlock(pthread_mutex_t *mutex) {
@@ -212,7 +253,6 @@ int pthread_mutexattr_gettype(const pthread_mutexattr_t *attr, int *type) {
 
 // ---- Condition variables ----
 // Each is a number that a signal changes. (They all wake up then, which signal can do too)
-#define PATIENCE 1000 // how many times to look before it's likely to be long, so that it sleeps
 
 int pthread_cond_init(pthread_cond_t *cond, const pthread_condattr_t *attr) {
 	(void)attr;
@@ -234,12 +274,6 @@ int pthread_cond_signal(pthread_cond_t *cond) {
 	return pthread_cond_broadcast(cond);
 }
 
-static bool is_past(const struct timespec *when) {
-	struct timeval now;
-	gettimeofday(&now, NULL);
-	return now.tv_sec > when->tv_sec || (now.tv_sec == when->tv_sec && now.tv_usec * 1000 >= when->tv_nsec);
-}
-
 // (until can be NULL)
 int pthread_cond_timedwait(pthread_cond_t *cond, pthread_mutex_t *mutex, const struct timespec *until) {
 	const pthread_cond_t before = __atomic_load_n(cond, __ATOMIC_ACQUIRE); // (what's signalled once the mutex is unlocked changes it)
@@ -251,10 +285,7 @@ int pthread_cond_timedwait(pthread_cond_t *cond, pthread_mutex_t *mutex, const s
 			result = ETIMEDOUT;
 			break;
 		}
-		if (i < PATIENCE)
-			yield();
-		else
-			thread_sleep(1);
+		wait_a_bit(i);
 	}
 	pthread_mutex_lock(mutex);
 	return result;
@@ -262,6 +293,81 @@ int pthread_cond_timedwait(pthread_cond_t *cond, pthread_mutex_t *mutex, const s
 
 int pthread_cond_wait(pthread_cond_t *cond, pthread_mutex_t *mutex) {
 	return pthread_cond_timedwait(cond, mutex, NULL);
+}
+
+int pthread_cond_clockwait(pthread_cond_t *cond, pthread_mutex_t *mutex, clockid_t clock, const struct timespec *until) {
+	return is_clock(clock) ? pthread_cond_timedwait(cond, mutex, until) : EINVAL;
+}
+
+// ---- Read/write locks ----
+// Each is how many threads are reading, or this
+#define WRITING 0x80000000
+
+int pthread_rwlock_init(pthread_rwlock_t *lock, const pthread_rwlockattr_t *attr) {
+	(void)attr;
+	*lock = PTHREAD_RWLOCK_INITIALIZER;
+	return 0;
+}
+
+int pthread_rwlock_destroy(pthread_rwlock_t *lock) {
+	(void)lock;
+	return 0;
+}
+
+int pthread_rwlock_tryrdlock(pthread_rwlock_t *lock) {
+	pthread_rwlock_t readers = __atomic_load_n(lock, __ATOMIC_RELAXED);
+	do {
+		if (readers == WRITING)
+			return EBUSY;
+	} while (!__atomic_compare_exchange_n(lock, &readers, readers + 1, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED));
+	return 0;
+}
+
+int pthread_rwlock_trywrlock(pthread_rwlock_t *lock) {
+	pthread_rwlock_t nobody = 0;
+	return __atomic_compare_exchange_n(lock, &nobody, WRITING, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED) ? 0 : EBUSY;
+}
+
+// (until can be NULL)
+static int rwlock_until(pthread_rwlock_t *lock, int (*try)(pthread_rwlock_t *), const struct timespec *until) {
+	for (int i = 0; try(lock) != 0; i++) {
+		if (until != NULL && is_past(until))
+			return ETIMEDOUT;
+		wait_a_bit(i);
+	}
+	return 0;
+}
+
+int pthread_rwlock_rdlock(pthread_rwlock_t *lock) {
+	return rwlock_until(lock, pthread_rwlock_tryrdlock, NULL);
+}
+
+int pthread_rwlock_wrlock(pthread_rwlock_t *lock) {
+	return rwlock_until(lock, pthread_rwlock_trywrlock, NULL);
+}
+
+int pthread_rwlock_timedrdlock(pthread_rwlock_t *lock, const struct timespec *until) {
+	return is_time(until) ? rwlock_until(lock, pthread_rwlock_tryrdlock, until) : EINVAL;
+}
+
+int pthread_rwlock_timedwrlock(pthread_rwlock_t *lock, const struct timespec *until) {
+	return is_time(until) ? rwlock_until(lock, pthread_rwlock_trywrlock, until) : EINVAL;
+}
+
+int pthread_rwlock_clockrdlock(pthread_rwlock_t *lock, clockid_t clock, const struct timespec *until) {
+	return is_clock(clock) ? pthread_rwlock_timedrdlock(lock, until) : EINVAL;
+}
+
+int pthread_rwlock_clockwrlock(pthread_rwlock_t *lock, clockid_t clock, const struct timespec *until) {
+	return is_clock(clock) ? pthread_rwlock_timedwrlock(lock, until) : EINVAL;
+}
+
+int pthread_rwlock_unlock(pthread_rwlock_t *lock) {
+	if (__atomic_load_n(lock, __ATOMIC_RELAXED) == WRITING)
+		__atomic_store_n(lock, 0, __ATOMIC_RELEASE);
+	else
+		__atomic_sub_fetch(lock, 1, __ATOMIC_RELEASE);
+	return 0;
 }
 
 // ---- Once ----
