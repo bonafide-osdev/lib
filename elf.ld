@@ -21,13 +21,15 @@ SECTIONS
 		*(.gnu.linkonce.t.*)
 	} :text
 
-	/* Code and data on separate pages (svn r662) */
-	.rodata ALIGN(0x1000) :
+	.rodata :
 	{
 		*(.rodata)
 		*(.rodata.*)
 		*(.gnu.linkonce.r.*)
 	}
+	/* Code and data on separate pages, as loader makes all of a segment writable if any
+	   of its pages has data in it */
+	. = ALIGN(0x1000);
 	/* The data and bss, for phobos's garbage collector (svn r643) */
 	start_of_data = . ;
 	.data :	
