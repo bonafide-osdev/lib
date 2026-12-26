@@ -23,12 +23,23 @@ typedef struct loader_start_s {
 	u32 pid; // (the answer has it)
 	u32 count; // how many arguments it has (0: only its name)
 	u32 variables; // and how many in its environment
-	u32 length; // of all of the text
+	u32 length; // of the text here
 	char text[]; // (each is ended by a 0. The answer doesn't have them) The arguments, the environment, which
 	             // directory it's in, and what files it has (see PROGRAM_FILES. "": stdin, stdout and stderr)
 } loader_start;
 
-#define LOADER_TEXT_MAX 14000 // (16 KB of messages can wait for someone)
+#define LOADER_TEXT_MAX 14000 // in one message (16 KB of messages can wait for someone)
+#define LOADER_TEXT_ALL (256 * 1024) // for one program
+
+// (LOADER_MORE) text that doesn't fit in the next LOADER_START's message: it goes before that one's. loader
+// sends each of these back, without the text, before there can be another
+#define LOADER_MORE 0x10AE
+typedef struct loader_more_s {
+	u32 type;
+	u32 data_length; // (without these two)
+	bool ok; // (loader's answer. If it isn't, loader has forgotten what came before too)
+	char text[];
+} loader_more;
 
 // (libauth) Start a program: user's (from auth), or 0 for the same user as this one. true: it
 // has started, though it could still go wrong
