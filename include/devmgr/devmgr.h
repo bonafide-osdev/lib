@@ -10,6 +10,7 @@
 #define DEVMGR_BUS_GET_INFO 0xDB61
 #define DEVMGR_DRIVER_SET_INFO 0xDD51
 #define DEVMGR_DRIVER_FIND_DEVICE 0xDDFD
+#define DEVMGR_DRIVER_FIND_CLASS 0xDDFC
 #define DEVMGR_DEVICE_GET_INFO 0xDD61
 #define DEVMGR_DRIVER_ADD_DEVICE 0xDDAD
 #define DEVMGR_ADD_ENGINE 0xDAE
@@ -61,7 +62,14 @@ typedef struct devmgr_dbad_s {
 } devmgr_bus_add_device;
 
 // What can be asked about a device
-typedef enum { devmgr_none, devmgr_io, devmgr_irq, devmgr_mem, devmgr_vendev, devmgr_cust } devmgr_info_type;
+typedef enum { devmgr_none, devmgr_io, devmgr_irq, devmgr_mem, devmgr_vendev, devmgr_cust, devmgr_class } devmgr_info_type;
+
+// What sort of device one is, as its bus says it: devmgr_class's answer (in start). PCI and USB both have these
+// three numbers (USB calls the last one the protocol), but they don't mean the same things
+#define DEVMGR_CLASS(class, subclass, interface) (((u32)(class) << 16) | ((u32)(subclass) << 8) | (u32)(interface))
+// Which parts of that have to be the same
+#define DEVMGR_CLASS_ALL 0xFFFFFF
+#define DEVMGR_CLASS_SUBCLASS 0xFFFF00 // (whatever its interface is)
 
 typedef struct devmgr_dbgip_s {
 	u64 start; // the start of what was asked for (devmgr_vendev: the vendor's id, devmgr_irq: which one)
@@ -106,6 +114,17 @@ typedef struct devmgr_ddfd_s {
 	u32 dev; // and the vendor's id for the device
 	u32 Did; // the id that this driver has for the device (from devmgr)
 } devmgr_driver_find_device;
+
+// (DEVMGR_DRIVER_FIND_CLASS) a driver can drive all devices of this sort on this sort of bus. devmgr sends
+// a devmgr_driver_find_device for each. (Those that another driver knows the ids of are for that one, if it's
+// here first)
+typedef struct devmgr_ddfc_s {
+	devmgr_packet header;
+	devmgr_driver_ids id;
+	char bus[16]; // the bus's name (ended by a 0)
+	u32 sort; // (see DEVMGR_CLASS)
+	u32 mask; // which bits of it have to be the same
+} devmgr_driver_find_class;
 
 // (DEVMGR_DEVICE_GET_INFO) a driver asks something about one of its devices, and
 // devmgr sends this back, with the answer
@@ -159,6 +178,9 @@ bool devmgr_driv_init(const char *name, const char *subclass, const char *class)
 cap_id devmgr_get_cap(void);
 // Ask for all of the devices of this sort
 bool devmgr_driv_find_devices(u32 vend, u32 dev);
+// Ask for all of those that are this sort, on this sort of bus ("PCI"), whoever made them:
+// such as DEVMGR_CLASS(1, 6, 1) and DEVMGR_CLASS_ALL. They come in the same way
+bool devmgr_driv_find_class(const char *bus, u32 sort, u32 mask);
 // Ask something about a device (dev is our id for it). extra says which part, for
 // devmgr_cust
 bool devmgr_dev_get_info(u32 dev, devmgr_info_type dit, u32 extra);
