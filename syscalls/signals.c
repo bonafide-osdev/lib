@@ -16,6 +16,7 @@
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER; /* (for all of these) */
 static pthread_cond_t handled = PTHREAD_COND_INITIALIZER; /* a handler has returned */
+static pthread_cond_t changed = PTHREAD_COND_INITIALIZER; /* there could be more pending */
 static struct sigaction actions[NSIG];
 static sigset_t blocked, pending;
 static sigset_t running; /* whose handlers are */
@@ -59,6 +60,7 @@ void __signal_arrived(int sig)
 		return;
 	pthread_mutex_lock(&lock);
 	pending |= BIT(sig);
+	pthread_cond_broadcast(&changed); /* (sigwait could be waiting for it) */
 	while ((pending & BIT(sig)) && !((blocked | running) & BIT(sig))) {
 		struct sigaction *a = &actions[sig];
 		const _sig_func_ptr handler = a->sa_handler;
@@ -275,6 +277,18 @@ int sigsuspend(const sigset_t *set)
 	pthread_mutex_unlock(&lock);
 	sigprocmask(SIG_SETMASK, &before, NULL);
 	return fail(EINTR);
+}
+
+/* Wait for one of these, which have to be blocked, instead of having its handler run */
+int sigwait(const sigset_t *set, int *sig)
+{
+	pthread_mutex_lock(&lock);
+	while (!(pending & *set))
+		pthread_cond_wait(&changed, &lock);
+	*sig = __builtin_ctzl(pending & *set);
+	pending &= ~BIT(*sig);
+	pthread_mutex_unlock(&lock);
+	return 0;
 }
 
 int pause(void)
