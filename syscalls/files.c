@@ -93,6 +93,15 @@ int __libc_make_link(const char *path, const char *to)
 	return (hooks != NULL) ? hooks->write(path, 0, to, strlen(to), FILE_CREATE | FILE_NEW | FILE_LINK, NULL) : -ENOENT;
 }
 
+int __libc_set_time(const char *path, bool follow, time_t when)
+{
+	char full[FILE_PATH_MAX], real[FILE_PATH_MAX];
+	int got = __libc_full_path(path, full);
+	if (got == 0)
+		got = __libc_real_path(full, follow, real, NULL);
+	return got < 0 ? got : hooks->write(real, when, "", 0, FILE_TIME, NULL);
+}
+
 /* ---- What's open ---- */
 
 static struct open *use(struct open *o)

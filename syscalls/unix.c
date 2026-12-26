@@ -172,42 +172,26 @@ struct group *getgrnam(const char *name) { return (strcmp(name, "users") == 0) ?
 /* (loader started it, as far as it knows) */
 pid_t getppid(void) { return 1; }
 
-/* The file systems say when a file was changed, but can't be told. Now is when it's written to, so that
- * writes what's there already */
-static int change_now(const char *path)
+/* (They only keep when it was changed, and not when it was read) */
+static int set_time(const char *path, bool follow, time_t when)
 {
-	char first;
-	const int fd = open(path, O_RDWR);
-	if (fd < 0)
-		return -1;
-	const ssize_t got = read(fd, &first, 1);
-	const bool ok = (got == 0) ? ftruncate(fd, 0) == 0
-		: got == 1 && lseek(fd, 0, SEEK_SET) == 0 && write(fd, &first, 1) == 1;
-	return (close(fd) == 0 && ok) ? 0 : -1;
+	const int got = __libc_set_time(path, follow, when);
+	return got < 0 ? fail(-got) : 0;
 }
 
 int utimes(const char *path, const struct timeval times[2])
 {
-	struct stat s;
-	if (stat(path, &s) < 0)
-		return -1;
-	if (times == NULL && S_ISREG(s.st_mode))
-		return change_now(path);
-	return fail(ENOSYS);
+	return set_time(path, true, times == NULL ? time(NULL) : times[1].tv_sec);
 }
 
 int utimensat(int directory, const char *path, const struct timespec times[2], int flags)
 {
-	struct stat s;
 	if (directory != AT_FDCWD && path[0] != '/')
 		return fail(ENOSYS);
-	if ((flags & AT_SYMLINK_NOFOLLOW) && lstat(path, &s) == 0 && S_ISLNK(s.st_mode))
-		return fail(ENOSYS); /* (it's about the link, and not where that goes) */
 	if (times != NULL && times[1].tv_nsec == UTIME_OMIT)
 		return access(path, F_OK);
 	const bool now = (times == NULL || times[1].tv_nsec == UTIME_NOW);
-	const struct timeval both[2] = { { 0, 0 }, { now ? 0 : times[1].tv_sec, 0 } };
-	return utimes(path, now ? NULL : both);
+	return set_time(path, !(flags & AT_SYMLINK_NOFOLLOW), now ? time(NULL) : times[1].tv_sec);
 }
 
 int clock_settime(clockid_t which, const struct timespec *t)

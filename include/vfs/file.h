@@ -30,6 +30,8 @@
 #define VFS_FILE_RENAME 0x40 // (by itself) the data is its new path, with the 0 that ends it. If there's a file there, this
                              // takes its place. It can be a directory, but then nothing can be there
 #define VFS_FILE_LINK 0x100 // with CREATE and NEW: make a symbolic link. The data is where it goes (without a 0)
+#define VFS_FILE_TIME 0x200 // (by itself) offset is when it was changed (see vfs_file_entry), instead of now. It can be a
+                            // directory, or a link itself
 // (VFS_FILE_READ, VFS_FILE_LIST, VFS_FILE_PATH) and what to do if it's a link itself: say what's in it, or
 // about it, instead of going where it goes
 #define VFS_FILE_NO_FOLLOW 0x80
@@ -143,7 +145,7 @@ int vfs_mounts(u32 first, vfs_mount *mounts, size_t max);
 // size can be NULL. Returns VFS_ENTRY_*, or -ENOENT or another of errno's
 int vfs_real_path(const char *path, bool follow, char to[VFS_PATH_MAX], u64 *size);
 // Wait until everything that's been written is safe, even if the power goes. false: it might not be.
-// (It happens by itself about a second after it's written. sync and fsync do this too)
+// (It happens by itself about a second after it's written, or 5 if the disk is busy. sync and fsync do this too)
 bool vfs_sync(void);
 // Use this user's mount points from now on (0: all of the file systems). It's for programs that
 // aren't any user's, but do things for them: it changes nothing for the others

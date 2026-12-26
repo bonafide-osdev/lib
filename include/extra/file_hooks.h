@@ -11,6 +11,7 @@
 #define FILE_DELETE 0x10 // no: delete it
 #define FILE_DIRECTORY 0x20 // it's a directory: only to make or delete it
 #define FILE_RENAME 0x40 // from is its new path, with a 0 at its end
+#define FILE_TIME 0x200 // offset is when it was changed, in seconds from the start of 1970
 #define FILE_LINK 0x100 // it's a symbolic link: from is where it goes. (With CREATE and NEW)
 
 // What sort of thing is it ? (These are VFS's too)
@@ -49,6 +50,7 @@ bool __libc_has_files(void);
 int __libc_real_path(const char *path, bool follow, char to[FILE_PATH_MAX], u64 *size);
 int __libc_read_link(const char *path, char *to, size_t max);
 int __libc_make_link(const char *path, const char *to);
+int __libc_set_time(const char *path, bool follow, time_t when); // (its errors are errno's, with a -)
 
 // What _exit calls first. (vfork's child isn't a process, so it only looks as if it ends)
 void __libc_set_exit(void (*first)(int status));
