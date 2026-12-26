@@ -107,21 +107,27 @@ int fchmod(int fd, mode_t mode)
 	return fstat(fd, &s);
 }
 
-static int own(const char *path, uid_t user, gid_t group)
+static int own(uid_t user, gid_t group)
 {
-	struct stat s;
-	if (stat(path, &s) < 0)
-		return -1;
 	return ((user == getuid() || user == (uid_t)-1) && (group == getgid() || group == (gid_t)-1)) ? 0 : fail(EPERM);
 }
 
-int chown(const char *path, uid_t user, gid_t group) { return own(path, user, group); }
-int lchown(const char *path, uid_t user, gid_t group) { return own(path, user, group); }
+int chown(const char *path, uid_t user, gid_t group)
+{
+	struct stat s;
+	return (stat(path, &s) < 0) ? -1 : own(user, group);
+}
+
+int lchown(const char *path, uid_t user, gid_t group)
+{
+	struct stat s;
+	return (lstat(path, &s) < 0) ? -1 : own(user, group);
+}
 
 int fchown(int fd, uid_t user, gid_t group)
 {
 	struct stat s;
-	return (fstat(fd, &s) < 0) ? -1 : own("/", user, group);
+	return (fstat(fd, &s) < 0) ? -1 : own(user, group);
 }
 
 int getgroups(int max, gid_t groups[])
@@ -192,9 +198,11 @@ int utimes(const char *path, const struct timeval times[2])
 
 int utimensat(int directory, const char *path, const struct timespec times[2], int flags)
 {
-	(void)flags;
+	struct stat s;
 	if (directory != AT_FDCWD && path[0] != '/')
 		return fail(ENOSYS);
+	if ((flags & AT_SYMLINK_NOFOLLOW) && lstat(path, &s) == 0 && S_ISLNK(s.st_mode))
+		return fail(ENOSYS); /* (it's about the link, and not where that goes) */
 	if (times != NULL && times[1].tv_nsec == UTIME_OMIT)
 		return access(path, F_OK);
 	const bool now = (times == NULL || times[1].tv_nsec == UTIME_NOW);
@@ -209,47 +217,13 @@ int clock_settime(clockid_t which, const struct timespec *t)
 	return fail(EPERM);
 }
 
-/* There aren't any links, or files for devices */
-int symlink(const char *path, const char *name)
-{
-	(void)path;
-	(void)name;
-	return fail(EPERM);
-}
-
+/* There aren't any files for devices */
 int mknod(const char *path, mode_t mode, dev_t device)
 {
 	(void)path;
 	(void)mode;
 	(void)device;
 	return fail(EPERM);
-}
-
-int lstat(const char *restrict path, struct stat *restrict s)
-{
-	return stat(path, s);
-}
-
-ssize_t readlink(const char *restrict path, char *restrict to, size_t size)
-{
-	struct stat s;
-	(void)to;
-	(void)size;
-	return (stat(path, &s) < 0) ? -1 : fail(EINVAL);
-}
-
-char *realpath(const char *restrict path, char *restrict to)
-{
-	char whole[FILE_PATH_MAX];
-	struct stat s;
-	const int got = __libc_full_path(path, whole);
-	if (got < 0) {
-		errno = -got;
-		return NULL;
-	}
-	if (stat(whole, &s) < 0)
-		return NULL;
-	return (to != NULL) ? strcpy(to, whole) : strdup(whole);
 }
 
 /* ---- Random numbers ---- */

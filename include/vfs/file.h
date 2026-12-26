@@ -13,6 +13,7 @@
 #define VFS_FILE_LIST 0xF5F15
 #define VFS_FILE_SYNC 0xF5F5C
 #define VFS_MOUNTS 0xF5F70
+#define VFS_FILE_PATH 0xF5F9A
 
 // The most that can be read or written at once, in bytes. (Only 16 KiB of messages can wait
 // for someone)
@@ -28,11 +29,17 @@
 #define VFS_FILE_DIRECTORY 0x20 // with CREATE and NEW: make a directory. With DELETE: delete one that's empty
 #define VFS_FILE_RENAME 0x40 // (by itself) the data is its new path, with the 0 that ends it. If there's a file there, this
                              // takes its place. It can be a directory, but then nothing can be there
+#define VFS_FILE_LINK 0x100 // with CREATE and NEW: make a symbolic link. The data is where it goes (without a 0)
+// (VFS_FILE_READ, VFS_FILE_LIST, VFS_FILE_PATH) and what to do if it's a link itself: say what's in it, or
+// about it, instead of going where it goes
+#define VFS_FILE_NO_FOLLOW 0x80
 
 // (VFS_FILE_READ, VFS_FILE_WRITE) read or write some of a file. A program asks VFS, which asks
 // the FS driver. (VFS_FILE_LIST) or the same for what's in a directory: offset is which to start
 // with (from 0), and count is still in bytes. (VFS_MOUNTS) or what VFS has file systems on.
 // (VFS_FILE_SYNC) or for the whole file system that's in the path to be safe if the power goes.
+// (VFS_FILE_PATH) or for where something really is: VFS answers with its path, without any links, "."
+// or "..", and with a 0 at its end. It's /mount/dir/file, and the status says which sort of thing it is.
 // A path always says which mount point it's on. These are the same (and the FS driver only gets the
 // last part):
 //  :home:/dir/file
@@ -40,16 +47,22 @@
 // Each user has their own mount points, which auth knows (see auth_get_mount): one is a directory
 // that's on some file system. They can have all of the file systems too, by their own names: that's
 // the disk's label, or its number (VFS's id) if it doesn't have one or another has it already. Or
-// it's what the file system is called if it doesn't use a disk ("mem"). A path can't get out of its
-// mount point with "..".
-// "/" isn't on any: it's a directory of them
+// it's what the file system is called if it doesn't use a disk ("mem"). "/" isn't on any: it's a directory
+// of them, and it's what's above each one. (So with "..", a path can only get to the user's others.)
+//
+// A symbolic link has any path in it: those that don't start with "/" or ":" are from the directory that
+// the link's in. Only VFS follows them, as they can go to another file system. A driver that gets to one
+// says vfs_file_link, and its answer's data is where it goes. size is how much of the path was for
+// the link and what's before it. If that's all of it, it's only for reading the link or writing to it: to
+// delete it, rename it, or make something new it's just a name, and VFS_FILE_LIST has its entry.
+// ".." is what's above the place that a link goes to, as in unix. Drivers never get those, or "."
 typedef struct vfs_file_ask_s {
 	vfs_packet header;
 	u64 offset; // where to start
 	u32 uid; // comes back with the answer
 	u32 count; // how many bytes
 	u32 disk; // (for the FS driver: VFS's id for it)
-	u32 flags; // (VFS_FILE_WRITE)
+	u32 flags;
 	u32 user; // whose mount points, if the program isn't a user's itself (0: all file systems)
 	u32 pad;
 	char path[VFS_PATH_MAX];
@@ -68,12 +81,20 @@ typedef enum {
 	vfs_file_not_directory, // it has to be a directory
 	vfs_file_not_empty, // the directory has something in it
 	vfs_file_other_disk, // (VFS_FILE_RENAME) its new path is on another file system
+	vfs_file_link, // it's a link (see above). Programs only get this if they said VFS_FILE_NO_FOLLOW
+	vfs_file_many_links, // they go to each other, or there are more than anyone needs
+	vfs_file_no_links, // (VFS_FILE_LINK) the file system can't have them
+	vfs_file_long_path, // it is once its links have been followed
 } vfs_file_status;
+
+#define VFS_ENTRY_FILE 0
+#define VFS_ENTRY_DIRECTORY 1
+#define VFS_ENTRY_LINK 2
 
 // (VFS_FILE_LIST) the answer's data is an array of these. (For a file, it's just that one)
 typedef struct vfs_file_entry_s {
 	u64 size;
-	u32 directory; // is it one ? (or a file)
+	u32 directory; // is it one ? (VFS_ENTRY_*)
 	u32 time; // when it was last changed, in seconds from the start of 1970 (0: nobody knows)
 	char name[VFS_PATH_MAX];
 } vfs_file_entry;
@@ -98,7 +119,7 @@ typedef struct vfs_file_answer_s {
 	u32 count; // how many bytes there are here (less than what was asked for: that's the end),
 	           // or were written
 	u32 pad;
-	char data[]; // (not for VFS_FILE_WRITE)
+	char data[]; // (not for VFS_FILE_WRITE, unless a driver says that there's a link)
 } vfs_file_answer;
 
 // These are in libvfs, for programs that auth knows (see auth/auth.h).
@@ -118,6 +139,9 @@ bool vfs_rename(const char *path, const char *new_path);
 int vfs_list(const char *path, u32 first, vfs_file_entry *entries, size_t max);
 // The same, for the file systems that there are
 int vfs_mounts(u32 first, vfs_mount *mounts, size_t max);
+// Find out where something really is (see VFS_FILE_PATH). follow: if it's a link itself, where that goes.
+// size can be NULL. Returns VFS_ENTRY_*, or -ENOENT or another of errno's
+int vfs_real_path(const char *path, bool follow, char to[VFS_PATH_MAX], u64 *size);
 // Wait until everything that's been written is safe, even if the power goes. false: it might not be.
 // (It happens by itself about a second after it's written. sync and fsync do this too)
 bool vfs_sync(void);

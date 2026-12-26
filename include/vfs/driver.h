@@ -52,7 +52,13 @@ typedef struct fs_driver_s {
 	// Nothing's been written for a second, or someone wants it all to be safe: write anything that's
 	// been left until later. (NULL: there never is)
 	bool (*tidy)(fs_disk *disk);
+	bool links; // can it make symbolic links ?
 } fs_driver;
+
+// There's a symbolic link in a path (see vfs/file.h). end is how much of the path is for it and what's before
+// it, and to is where it goes. It's for VFS to follow, so read and write return what this does, and
+// list anything. (Unless it's all of the path: then list has to have its entry as well)
+vfs_file_status fs_link(size_t end, const char *to, size_t length);
 
 // Be a driver. It only returns if it couldn't start
 int fs_driver_main(const fs_driver *fs);

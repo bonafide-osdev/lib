@@ -13,27 +13,31 @@
 static char current[FILE_PATH_MAX] = "/";
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 
-/* Add what's in part to path, one name at a time. (path is "", or it starts with a / and doesn't end with one) */
-static bool add_names(char path[FILE_PATH_MAX], const char *part)
+/* Add what's in names to path. (path is "", or it starts with a / and doesn't end with one.) What's in path has no
+ * links in it, so .. can take out the last of that. But after something from names, only VFS knows what's above it */
+static bool add_names(char path[FILE_PATH_MAX], const char *names)
 {
 	size_t length = strlen(path);
-	while (*part != '\0') {
-		const size_t name = strcspn(part, "/");
-		if (name == 2 && part[0] == '.' && part[1] == '.') {
+	bool known = true;
+	while (*names != '\0') {
+		const size_t name = strcspn(names, "/");
+		const bool up = (name == 2 && names[0] == '.' && names[1] == '.');
+		if (up && known) {
 			char *last = strrchr(path, '/');
 			if (last != NULL)
 				*last = '\0';
 			length = strlen(path);
-		} else if (name > 0 && !(name == 1 && part[0] == '.')) {
+		} else if (name > 0 && !(name == 1 && names[0] == '.')) {
 			if (length + 1 + name >= FILE_PATH_MAX)
 				return false;
 			path[length++] = '/';
-			memcpy(path + length, part, name);
+			memcpy(path + length, names, name);
 			length += name;
 			path[length] = '\0';
+			known = false;
 		}
-		part += name;
-		part += (*part == '/');
+		names += name;
+		names += (*names == '/');
 	}
 	return true;
 }
@@ -71,21 +75,17 @@ int __libc_full_path(const char *name, char path[FILE_PATH_MAX])
 
 int chdir(const char *name)
 {
-	char path[FILE_PATH_MAX];
-	struct stat s;
-	const int bad = __libc_full_path(name, path);
-	if (bad != 0) {
-		errno = -bad;
-		return -1;
-	}
+	char path[FILE_PATH_MAX], real[FILE_PATH_MAX];
+	int got = __libc_full_path(name, path);
 	/* (before it has any files it can't look. It's from whoever started it, which did) */
-	if (__libc_has_files()) {
-		if (stat(path, &s) != 0)
-			return -1;
-		if (!S_ISDIR(s.st_mode)) {
-			errno = ENOTDIR;
-			return -1;
-		}
+	if (got == 0 && __libc_has_files()) {
+		got = __libc_real_path(path, true, real, NULL);
+		strcpy(path, got >= 0 ? real : "");
+		got = (got == FILE_IS_FILE) ? -ENOTDIR : got;
+	}
+	if (got < 0) {
+		errno = -got;
+		return -1;
 	}
 	pthread_mutex_lock(&lock);
 	strcpy(current, path);

@@ -28,7 +28,7 @@ struct open {
 	int flags; /* (open's) */
 	int fd; /* (TERMINAL: 0, 1 or 2. GIVEN: what whoever started us knows it as) */
 	char type; /* (GIVEN) FILE_TYPE_* */
-	char *path; /* (REGULAR) it changes if it's renamed, with lock and files_lock */
+	char *path; /* (REGULAR) where it really is. It changes if it's renamed, with lock and files_lock */
 	bool gone; /* (REGULAR) it's been deleted: path is what it's called until it's closed */
 	off_t at;
 	pthread_mutex_t lock; /* (for at) */
@@ -76,6 +76,21 @@ static int fail(int *error, int reason)
 static int answer(int *error, int got)
 {
 	return got < 0 ? fail(error, -got) : got;
+}
+
+int __libc_real_path(const char *path, bool follow, char to[FILE_PATH_MAX], u64 *size)
+{
+	return (hooks != NULL) ? hooks->real(path, follow, to, size) : -ENOENT;
+}
+
+int __libc_read_link(const char *path, char *to, size_t max)
+{
+	return (hooks != NULL) ? hooks->read_link(path, to, max) : -ENOENT;
+}
+
+int __libc_make_link(const char *path, const char *to)
+{
+	return (hooks != NULL) ? hooks->write(path, 0, to, strlen(to), FILE_CREATE | FILE_NEW | FILE_LINK, NULL) : -ENOENT;
 }
 
 /* ---- What's open ---- */
@@ -218,18 +233,31 @@ static int change(int *error, const char *path, u32 how)
 	return got < 0 ? fail(error, -got) : 0;
 }
 
+/* Change a file's path to where it really is */
+static int find_file(int *error, char path[FILE_PATH_MAX])
+{
+	char real[FILE_PATH_MAX];
+	const int got = __libc_real_path(path, true, real, NULL);
+	if (got != FILE_IS_FILE)
+		return fail(error, got < 0 ? -got : EISDIR);
+	strcpy(path, real);
+	return 0;
+}
+
 /* Make it, empty it, or see that it's there, as flags says */
-static int prepare(int *error, const char *name, int flags)
+static int prepare(int *error, char path[FILE_PATH_MAX], int flags)
 {
 	const bool excl = (flags & O_CREAT) && (flags & O_EXCL);
 	if ((flags & O_ACCMODE) == O_RDONLY && !(flags & O_TRUNC) && !excl) {
-		if (get_size(error, name) >= 0)
+		if (find_file(error, path) == 0)
 			return 0;
 		if (!(flags & O_CREAT) || *error != ENOENT)
 			return -1;
 	}
-	return change(error, name, ((flags & O_CREAT) ? FILE_CREATE : 0) | (excl ? FILE_NEW : 0)
-		| ((flags & O_TRUNC) ? FILE_TRUNCATE : 0));
+	if (change(error, path, ((flags & O_CREAT) ? FILE_CREATE : 0) | (excl ? FILE_NEW : 0)
+			| ((flags & O_TRUNC) ? FILE_TRUNCATE : 0)) < 0)
+		return -1;
+	return find_file(error, path);
 }
 
 /* There are no files for devices, but everything from unix expects this one */
@@ -270,6 +298,20 @@ int file_open(int *error, const char *name, int flags)
 		return fail(error, EMFILE);
 	}
 	return fd;
+}
+
+/* Those that are open are where they really are, so to look for one of them this has to be too. (Not where it goes, if
+ * it's a link: that's what's deleted or renamed) */
+static void find_for_open(char path[FILE_PATH_MAX])
+{
+	char real[FILE_PATH_MAX];
+	bool any = false;
+	pthread_mutex_lock(&files_lock);
+	for (int fd = 0; fd < FILES_MAX && !any; fd++)
+		any = files[fd].open != NULL && files[fd].open->kind == REGULAR;
+	pthread_mutex_unlock(&files_lock);
+	if (any && __libc_real_path(path, false, real, NULL) >= 0)
+		strcpy(path, real);
 }
 
 /* Does this program have it open ? */
@@ -348,6 +390,7 @@ int file_unlink(int *error, const char *name)
 	const int bad = __libc_full_path(name, path);
 	if (bad != 0)
 		return fail(error, -bad);
+	find_for_open(path);
 	return hide(path) ? 0 : change(error, path, FILE_DELETE);
 }
 
@@ -359,11 +402,14 @@ int _rename_r(struct _reent *r, const char *old, const char *new)
 	if (got == 0)
 		got = __libc_full_path(new, to);
 	if (got == 0)
+		find_for_open(from);
+	if (got == 0)
 		got = (hooks != NULL) ? hooks->write(from, 0, to, strlen(to) + 1, FILE_RENAME, NULL) : -ENOENT;
 	if (got < 0) {
 		r->_errno = -got;
 		return -1;
 	}
+	find_for_open(to);
 	follow(from, to, false);
 	return 0;
 }
@@ -458,33 +504,55 @@ static void describe(struct stat *pstat, mode_t mode, off_t size)
 	pstat->st_nlink = 1;
 	pstat->st_size = size;
 	pstat->st_blksize = BLOCK;
+	/* (nothing knows whose it is, so it's ours: see chown) */
+	pstat->st_uid = getuid();
+	pstat->st_gid = getgid();
 }
 
-/* (its whole path) */
-static int stat_path(int *error, const char *path, struct stat *pstat)
+/* (its whole path.) links: if it's a link, is it about where that goes ? */
+static int stat_path(int *error, const char *path, bool links, struct stat *pstat)
 {
-	int why = 0;
+	char real[FILE_PATH_MAX];
+	u64 size;
 	if (is_nowhere(path)) {
 		describe(pstat, S_IFCHR | 0666, 0);
 		return 0;
 	}
-	const off_t size = get_size(&why, path);
-	const bool directory = (size < 0 && why == EISDIR);
-	if (size < 0 && !directory)
-		return fail(error, why);
+	const int got = __libc_real_path(path, links, real, &size);
+	if (got < 0)
+		return fail(error, -got);
+	if (size > LONG_MAX)
+		return fail(error, EOVERFLOW);
 	/* (nothing says who can do what: it can be read, and it could be a program. Writing it might not work) */
-	describe(pstat, (directory ? S_IFDIR : S_IFREG) | 0755, directory ? 0 : size);
-	pstat->st_ino = number_of(path);
-	if (!directory)
-		pstat->st_mtime = pstat->st_ctime = pstat->st_atime = hooks->changed(path);
+	describe(pstat, got == FILE_IS_DIRECTORY ? S_IFDIR | 0755 : got == FILE_IS_LINK ? S_IFLNK | 0777 : S_IFREG | 0755,
+		got == FILE_IS_DIRECTORY ? 0 : size);
+	pstat->st_ino = number_of(real);
+	if (got != FILE_IS_DIRECTORY)
+		pstat->st_mtime = pstat->st_ctime = pstat->st_atime = hooks->changed(real);
 	return 0;
+}
+
+static int stat_name(int *error, const char *name, bool links, struct stat *pstat)
+{
+	char path[FILE_PATH_MAX];
+	const size_t length = strlen(name);
+	const bool slash = (length > 0 && name[length - 1] == '/'); /* (then it has to be a directory, or a link to one) */
+	const int bad = __libc_full_path(name, path);
+	if (bad != 0)
+		return fail(error, -bad);
+	if (stat_path(error, path, links || slash, pstat) != 0)
+		return -1;
+	return slash && !S_ISDIR(pstat->st_mode) ? fail(error, ENOTDIR) : 0;
 }
 
 int file_stat(int *error, const char *name, struct stat *pstat)
 {
-	char path[FILE_PATH_MAX];
-	const int bad = __libc_full_path(name, path);
-	return bad != 0 ? fail(error, -bad) : stat_path(error, path, pstat);
+	return stat_name(error, name, true, pstat);
+}
+
+int lstat(const char *restrict name, struct stat *restrict pstat)
+{
+	return stat_name(&errno, name, false, pstat);
 }
 
 /* ---- Using one. These return -EBADF and so on ---- */
@@ -690,7 +758,7 @@ int file_fstat(int *error, int fd, struct stat *pstat)
 		return fail(error, EBADF);
 	if (o->kind == REGULAR) {
 		pthread_mutex_lock(&o->lock);
-		result = stat_path(error, o->path, pstat);
+		result = stat_path(error, o->path, true, pstat);
 		pthread_mutex_unlock(&o->lock);
 	} else if (o->kind == GIVEN && o->type == FILE_TYPE_FILE) {
 		/* (all that they can say is where it is) */
