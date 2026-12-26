@@ -394,6 +394,26 @@ int file_unlink(int *error, const char *name)
 	return hide(path) ? 0 : change(error, path, FILE_DELETE);
 }
 
+/* (newlib's own one is only unlink, but it's for empty directories too) */
+int _remove_r(struct _reent *r, const char *name)
+{
+	int error = 0;
+	int got = file_unlink(&error, name);
+	if (got < 0 && error == EISDIR) {
+		char path[FILE_PATH_MAX];
+		const int bad = __libc_full_path(name, path);
+		got = bad != 0 ? fail(&error, -bad) : change(&error, path, FILE_DELETE | FILE_DIRECTORY);
+	}
+	if (got < 0)
+		r->_errno = error;
+	return got;
+}
+
+int remove(const char *name)
+{
+	return _remove_r(_REENT, name);
+}
+
 /* (newlib's own one uses link and unlink) */
 int _rename_r(struct _reent *r, const char *old, const char *new)
 {
