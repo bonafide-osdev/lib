@@ -24,11 +24,12 @@ ssize_t terminal_read(void *buf, size_t count);
 ssize_t terminal_write(int fd, const void *buf, size_t count);
 
 /* An end of a pipe. Reading waits until there's something, or no writer (0), and writing until there's
- * room for it, or no reader (-EPIPE) */
+ * room for it, or no reader (-EPIPE). Without wait they return -PROGRAM_LATER */
 struct pipe;
 struct pipe *pipe_new(void); /* (with both ends) */
 void pipe_close(struct pipe *p, bool writer);
-int pipe_read(struct pipe *p, void *to, size_t max);
-int pipe_write(struct pipe *p, const void *from, size_t count);
+int pipe_read(struct pipe *p, void *to, size_t max, bool wait);
+int pipe_write(struct pipe *p, const void *from, size_t count, bool wait);
+int pipe_events(struct pipe *p, bool writer); /* (see __libc_pipe_events) */
 
 #endif

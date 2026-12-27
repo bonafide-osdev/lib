@@ -630,21 +630,22 @@ static int write_file(struct open *o, const void *from, size_t count)
 }
 
 /* (one that this was started with. Only files are sure to have more) */
-static int read_given(struct open *o, void *to, size_t max)
+static int read_given(struct open *o, void *to, size_t max, bool wait)
 {
 	size_t done = 0;
 	int got;
 	if (max > INT_MAX)
 		max = INT_MAX;
 	do {
-		got = __program_read(o->fd, (char *)to + done, max - done);
+		got = __program_read(o->fd, (char *)to + done, max - done, wait);
 		if (got > 0)
 			done += got;
 	} while (got > 0 && done < max && o->type == FILE_TYPE_FILE);
 	return done > 0 ? (int)done : got;
 }
 
-static int read_open(struct open *o, void *to, size_t max)
+/* (wait is for pipes: see files.h) */
+static int read_open(struct open *o, void *to, size_t max, bool wait)
 {
 	if ((o->flags & O_ACCMODE) == O_WRONLY)
 		return -EBADF;
@@ -656,15 +657,15 @@ static int read_open(struct open *o, void *to, size_t max)
 		case STREAM:
 			return o->stream->read(o->cookie, to, max);
 		case PIPE:
-			return pipe_read(o->pipe, to, max);
+			return pipe_read(o->pipe, to, max, wait);
 		case NOWHERE:
 			return 0;
 		default:
-			return read_given(o, to, max);
+			return read_given(o, to, max, wait);
 	}
 }
 
-static int write_open(struct open *o, const void *from, size_t count)
+static int write_open(struct open *o, const void *from, size_t count, bool wait)
 {
 	if ((o->flags & O_ACCMODE) == O_RDONLY)
 		return -EBADF;
@@ -680,11 +681,11 @@ static int write_open(struct open *o, const void *from, size_t count)
 		case STREAM:
 			return o->stream->write(o->cookie, from, count);
 		case PIPE:
-			return pipe_write(o->pipe, from, count);
+			return pipe_write(o->pipe, from, count, wait);
 		case NOWHERE:
 			return count;
 		default:
-			return __program_write(o->fd, from, count);
+			return __program_write(o->fd, from, count, wait);
 	}
 }
 
@@ -728,14 +729,20 @@ int file_close(int *error, int fd)
 	return answer(error, got);
 }
 
+/* (for this program itself, and not one that it started) */
+static bool waits(const struct open *o)
+{
+	return o->kind == STREAM || !(o->flags & O_NONBLOCK);
+}
+
 ssize_t file_read(int *error, int fd, void *buf, size_t count)
 {
 	struct open *o = find(fd);
 	if (o == NULL)
 		return fail(error, EBADF);
-	const int got = read_open(o, buf, count);
+	const int got = read_open(o, buf, count, waits(o));
 	unuse(o);
-	return answer(error, got);
+	return answer(error, got == -PROGRAM_LATER ? -EAGAIN : got);
 }
 
 ssize_t file_write(int *error, int fd, const void *buf, size_t count)
@@ -743,11 +750,11 @@ ssize_t file_write(int *error, int fd, const void *buf, size_t count)
 	struct open *o = find(fd);
 	if (o == NULL)
 		return fail(error, EBADF);
-	const int got = write_open(o, buf, count);
+	const int got = write_open(o, buf, count, waits(o));
 	unuse(o);
 	if (got == -EPIPE)
 		raise(SIGPIPE);
-	return answer(error, got);
+	return answer(error, got == -PROGRAM_LATER ? -EAGAIN : got);
 }
 
 off_t file_lseek(int *error, int fd, off_t pos, int whence)
@@ -824,6 +831,8 @@ static int set_flags(struct open *o, int flags)
 			o->flags = O_RDWR | (flags & O_NONBLOCK);
 	} else if (o->kind == REGULAR) {
 		o->flags = (o->flags & O_ACCMODE) | (flags & O_APPEND);
+	} else if (type_of(o) == FILE_TYPE_PIPE) {
+		o->flags = (o->flags & O_ACCMODE) | (flags & O_NONBLOCK);
 	} else if (flags & O_NONBLOCK) {
 		got = -EINVAL; /* (nothing else has it yet) */
 	}
@@ -892,7 +901,7 @@ int dup3(int from, int to, int flags)
 int pipe2(int fds[2], int flags)
 {
 	struct pipe *p = pipe_new();
-	struct open *ends[2] = { new_open(PIPE, O_RDONLY), new_open(PIPE, O_WRONLY) };
+	struct open *ends[2] = { new_open(PIPE, O_RDONLY | (flags & O_NONBLOCK)), new_open(PIPE, O_WRONLY | (flags & O_NONBLOCK)) };
 	if (p == NULL || ends[0] == NULL || ends[1] == NULL) {
 		if (p != NULL) {
 			pipe_close(p, false);
@@ -925,6 +934,16 @@ int pipe2(int fds[2], int flags)
 int pipe(int fds[2])
 {
 	return pipe2(fds, 0);
+}
+
+int __libc_pipe_events(int fd)
+{
+	struct open *o = find(fd);
+	if (o == NULL)
+		return -1;
+	const int events = (o->kind == PIPE) ? pipe_events(o->pipe, (o->flags & O_ACCMODE) == O_WRONLY) : -1;
+	unuse(o);
+	return events;
 }
 
 /* ---- What's for a program that this one starts ---- */
@@ -987,7 +1006,7 @@ int __child_files_read(child_files *c, int fd, void *to, size_t max)
 	struct open *o = find_in(c->files, fd);
 	if (o == NULL)
 		return -EBADF;
-	const int got = read_open(o, to, max);
+	const int got = read_open(o, to, max, false);
 	unuse(o);
 	return got;
 }
@@ -997,7 +1016,7 @@ int __child_files_write(child_files *c, int fd, const void *from, size_t count)
 	struct open *o = find_in(c->files, fd);
 	if (o == NULL)
 		return -EBADF;
-	const int got = write_open(o, from, count);
+	const int got = write_open(o, from, count, false);
 	unuse(o);
 	return got;
 }

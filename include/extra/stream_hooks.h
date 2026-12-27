@@ -21,6 +21,13 @@ int __libc_add_stream(const stream_hooks *hooks, void *cookie);
 // The cookie of a file descriptor. (NULL: it isn't one of these)
 void *__libc_get_stream(int fd, const stream_hooks *hooks);
 
+// (for poll) What can be done with an end of a pipe without waiting. -1: it isn't one, or it was given to this program
+// by who started it, who isn't asked
+#define PIPE_CAN_READ 1
+#define PIPE_CAN_WRITE 2
+#define PIPE_OVER 4 // the other end is closed
+int __libc_pipe_events(int fd);
+
 #ifdef __cplusplus
 };
 #endif

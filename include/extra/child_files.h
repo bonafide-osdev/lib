@@ -6,7 +6,8 @@
 // The files that a program gives one that it starts (libauth's posix_spawn does). They're still this
 // program's: the child asks us to read and write them (see extra/program_io.h), so they're both at
 // the same place in a file, and a pipe or a socket can be one.
-// These return what read and so on do, or -EBADF or another of errno's
+// These return what read and so on do, or -EBADF or another of errno's. If a pipe would have to be
+// waited for, reading and writing return -PROGRAM_LATER instead
 
 #define FILES_MAX 64 // how many file descriptors a program can have
 

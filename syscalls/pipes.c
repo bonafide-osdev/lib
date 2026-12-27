@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "extra/program_io.h"
+#include "extra/stream_hooks.h"
 #include "files.h"
 
 #define SIZE 65536
@@ -42,11 +44,16 @@ void pipe_close(struct pipe *p, bool writer)
 		free(p);
 }
 
-int pipe_read(struct pipe *p, void *to, size_t max)
+int pipe_read(struct pipe *p, void *to, size_t max, bool wait)
 {
 	pthread_mutex_lock(&p->lock);
-	while (p->length == 0 && p->open[1] && max > 0)
+	while (p->length == 0 && p->open[1] && max > 0) {
+		if (!wait) {
+			pthread_mutex_unlock(&p->lock);
+			return -PROGRAM_LATER;
+		}
 		pthread_cond_wait(&p->changed, &p->lock);
+	}
 	const size_t count = (max < p->length) ? max : p->length;
 	const size_t first = (count < SIZE - p->at) ? count : SIZE - p->at; /* (it goes around) */
 	memcpy(to, p->data + p->at, first);
@@ -59,16 +66,16 @@ int pipe_read(struct pipe *p, void *to, size_t max)
 	return count;
 }
 
-int pipe_write(struct pipe *p, const void *from, size_t count)
+int pipe_write(struct pipe *p, const void *from, size_t count, bool wait)
 {
 	size_t done = 0;
 	pthread_mutex_lock(&p->lock);
 	while (done < count) {
 		/* (a small write isn't mixed with another's) */
 		const size_t left = count - done, needs = (left <= PIPE_BUF) ? left : 1;
-		while (SIZE - p->length < needs && p->open[0])
+		while (wait && SIZE - p->length < needs && p->open[0])
 			pthread_cond_wait(&p->changed, &p->lock);
-		if (!p->open[0])
+		if (!p->open[0] || SIZE - p->length < needs)
 			break;
 		const size_t end = (p->at + p->length) % SIZE;
 		size_t part = SIZE - p->length;
@@ -79,6 +86,16 @@ int pipe_write(struct pipe *p, const void *from, size_t count)
 		done += part;
 		pthread_cond_broadcast(&p->changed);
 	}
+	const bool gone = !p->open[0];
 	pthread_mutex_unlock(&p->lock);
-	return (done > 0 || count == 0) ? (int)done : -EPIPE;
+	return (done > 0 || count == 0) ? (int)done : gone ? -EPIPE : -PROGRAM_LATER;
+}
+
+int pipe_events(struct pipe *p, bool writer)
+{
+	pthread_mutex_lock(&p->lock);
+	const bool gone = !p->open[!writer];
+	const int events = writer ? ((gone || SIZE - p->length >= PIPE_BUF) ? PIPE_CAN_WRITE : 0) : (p->length > 0) ? PIPE_CAN_READ : 0;
+	pthread_mutex_unlock(&p->lock);
+	return events | (gone ? PIPE_OVER : 0);
 }

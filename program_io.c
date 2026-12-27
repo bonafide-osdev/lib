@@ -33,29 +33,47 @@ static int talk(u32 type, int fd, size_t length, size_t data)
 	return m.io.status < 0 ? m.io.status : (int)m.io.length;
 }
 
-int __program_write(int fd, const void *from, size_t count)
+/* (with the lock) Let other threads have a turn while this one waits. tries is how many times it's been */
+static void wait_more(int *tries)
+{
+	pthread_mutex_unlock(&lock);
+	if (*tries < 20)
+		yield();
+	else
+		thread_sleep(*tries < 200 ? 1 : 5);
+	++*tries;
+	pthread_mutex_lock(&lock);
+}
+
+int __program_write(int fd, const void *from, size_t count, bool wait)
 {
 	size_t done = 0;
-	int got = 0;
+	int got = 0, tries = 0;
 	pthread_mutex_lock(&lock);
 	while (done < count) {
 		const size_t part = (count - done < PROGRAM_IO_MAX) ? count - done : PROGRAM_IO_MAX;
 		memcpy(m.io.data, (const char *)from + done, part);
 		got = talk(PROGRAM_WRITE, fd, part, part);
+		if (got == -PROGRAM_LATER && wait) {
+			wait_more(&tries);
+			continue;
+		}
 		if (got <= 0 || (size_t)got > part)
 			break;
 		done += got;
+		tries = 0;
 	}
 	pthread_mutex_unlock(&lock);
 	return (done == 0 && got < 0) ? got : (int)done;
 }
 
-/* (nothing else can be written while this waits) */
-int __program_read(int fd, void *to, size_t max)
+int __program_read(int fd, void *to, size_t max, bool wait)
 {
 	pthread_mutex_lock(&lock);
 	const size_t most = (max < PROGRAM_IO_MAX) ? max : PROGRAM_IO_MAX;
-	int got = talk(PROGRAM_READ, fd, most, 0);
+	int got, tries = 0;
+	while ((got = talk(PROGRAM_READ, fd, most, 0)) == -PROGRAM_LATER && wait)
+		wait_more(&tries);
 	if (got > (int)most)
 		got = -EIO;
 	if (got > 0)
@@ -87,12 +105,12 @@ static int terminal_in = 0, terminal_out = 1;
 
 static bool io_write(const void *data, size_t length)
 {
-	return __program_write(terminal_out, data, length) >= 0;
+	return __program_write(terminal_out, data, length, true) >= 0;
 }
 
 static size_t io_read(void *data, size_t max)
 {
-	const int got = __program_read(terminal_in, data, max);
+	const int got = __program_read(terminal_in, data, max, true);
 	return got > 0 ? got : 0;
 }
 

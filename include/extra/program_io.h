@@ -17,12 +17,16 @@
 
 // That's where stdin, stdout and stderr go, and any other files that it was given. It sends one of
 // these, and waits for the answer, which is another. (PROGRAM_ENDED doesn't have one.) status is
-// which file descriptor, and in the answer it's 0, or -EBADF or another of errno's
+// which file descriptor, and in the answer it's 0, or -EBADF or another of errno's. Or it's
+// -PROGRAM_LATER: reading or writing would have to wait, so ask again. (Then another of its
+// threads can do something else meanwhile. A terminal or a socket still makes them all wait)
 #define PROGRAM_WRITE 0x09B1 // data. (The answer's length is how much of it)
 #define PROGRAM_READ 0x09B2 // up to length. (The answer has it. None: there won't be any more)
 #define PROGRAM_ENDED 0x09B3 // status is what it returned from main, or gave exit. length: or the signal that ended it
 #define PROGRAM_SEEK 0x09B4 // data is a program_seek, and so is the answer's: at is where it is now
 #define PROGRAM_CLOSE 0x09B5 // it won't use that one again
+
+#define PROGRAM_LATER 0x1000 // (errno's are all less)
 
 #define PROGRAM_IO_MAX 4096 // the most data in one
 
@@ -43,8 +47,9 @@ typedef struct program_seek_s {
 // (libc's own. cstart.c and the system calls use these)
 void __program_connected(cap_id cap, const char *files);
 void __program_ended(int status, int signal);
-int __program_read(int fd, void *to, size_t max);
-int __program_write(int fd, const void *from, size_t count);
+// (wait: or else these can return -PROGRAM_LATER)
+int __program_read(int fd, void *to, size_t max, bool wait);
+int __program_write(int fd, const void *from, size_t count, bool wait);
 s64 __program_seek(int fd, s64 pos, int whence);
 void __program_close(int fd);
 
