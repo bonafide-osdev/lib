@@ -20,6 +20,10 @@
 #define DEVMGR_DRIVER_LOST 0xDD15
 #define DEVMGR_DRIVER_ABOUT 0xDDAB
 #define DEVMGR_DRIVER_RESTART 0xDD5A
+#define DEVMGR_BUS_REMOVE_DEVICE 0xDB6D
+#define DEVMGR_BUS_CONNECT 0xDBC0
+#define DEVMGR_DEVICE_CONNECT 0xDDC0
+#define DEVMGR_DEVICE_GONE 0xDD60
 
 // What every packet that devmgr is sent (or sends) starts with. (devmgr_mesgs.d
 // in devmgr has all of these too, for D)
@@ -64,6 +68,25 @@ typedef struct devmgr_dbad_s {
 	u32 Did; // the driver's id for it
 	u32 status; // DEVICE_CONNECTED | DEVICE_ACTIVE
 } devmgr_bus_add_device;
+
+// (DEVMGR_BUS_REMOVE_DEVICE) a device isn't there any more, on a bus where they can come and go. If the same one's
+// back, that's a new device. There's no answer
+typedef struct devmgr_dbrd_s {
+	devmgr_packet header;
+	devmgr_bus_ids id;
+	u32 Did; // the driver's id for it. DEVMGR_REST: every one that was there before the bus's driver was started again,
+	         // and hasn't been found since
+} devmgr_bus_remove_device;
+#define DEVMGR_REST 0xFFFFFFFF
+
+// (DEVMGR_BUS_CONNECT) a device's driver wants to talk to its bus's driver, about only that device. (There isn't an
+// answer: closing the cap is a no.) It's for buses whose devices can't be used without them, such as USB
+typedef struct devmgr_dbc_s {
+	devmgr_packet header;
+	devmgr_bus_ids id;
+	u32 Did; // the driver's id for the device
+	cap_id cap; // to talk to its driver with
+} devmgr_bus_connect;
 
 // What can be asked about a device
 typedef enum { devmgr_none, devmgr_io, devmgr_irq, devmgr_mem, devmgr_vendev, devmgr_cust, devmgr_class,
@@ -143,6 +166,18 @@ typedef struct devmgr_ddgi_s {
 	u32 pad; // (so it's the same for x86 and AMD64)
 	devmgr_bus_get_info_part info; // (the answer. devmgr_cust: extra says which part)
 } devmgr_device_get_info;
+
+// (DEVMGR_DEVICE_CONNECT) a driver wants to talk to the driver of the bus that one of its devices is on. devmgr sends
+// it back with a cap for that: once there is one, if that's being started again. (If that driver ends, the cap's dead.
+// Then ask again: it's either that, or a DEVMGR_DEVICE_GONE)
+typedef struct devmgr_ddc_s {
+	devmgr_packet header;
+	devmgr_driver_ids id;
+	u32 Did; // (as in devmgr_driver_find_device)
+} devmgr_device_connect;
+
+// (DEVMGR_DEVICE_GONE) devmgr tells a driver that one of its devices has been unplugged. That id isn't used again
+typedef devmgr_device_connect devmgr_device_gone;
 
 // (DEVMGR_DRIVER_ADD_DEVICE) a driver has a device that isn't on a bus. devmgr sends
 // it back with the device's id
@@ -242,6 +277,8 @@ bool devmgr_driv_find_class(const char *bus, u32 sort, u32 mask);
 // Ask something about a device (dev is our id for it). extra says which part, for
 // devmgr_cust
 bool devmgr_dev_get_info(u32 dev, devmgr_info_type dit, u32 extra);
+// Ask for a cap to talk to the driver of the bus that it's on. It comes with a DEVMGR_DEVICE_CONNECT
+bool devmgr_dev_connect(u32 dev);
 // There's a device that isn't on a bus, so nothing else could find it (Did is our id
 // for it). This waits for devmgr's id for it, and returns that (0: it didn't work).
 // (A message about something else is lost: so do this before asking for anything)
@@ -252,6 +289,8 @@ u32 devmgr_dev_add_nonPnP(u32 Did);
 bool devmgr_bus_make(const char *name, u32 D, devmgr_bus_ids *bus);
 // There's a device on it (Did is our id for that)
 bool devmgr_bus_new_device(const devmgr_bus_ids *bus, u32 Did, u32 status);
+// It's not there any more. (Or DEVMGR_REST)
+bool devmgr_bus_device_gone(const devmgr_bus_ids *bus, u32 Did);
 
 // And these are for engines.
 // Wait for devmgr to say hello. (cap is from auth_get_service("devmgr"))
