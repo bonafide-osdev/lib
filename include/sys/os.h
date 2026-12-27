@@ -98,6 +98,16 @@ size_t memory_unused(void);
 bool grab_ioports(u16 port, size_t size);
 bool release_ioports(u16 port, size_t size);
 bool wait_irq(u8 irq);
+// The first 16 are wires. The rest are for devices that write a message to memory instead, and this is what one has
+// to write, and where (pci tells them). false: it isn't one of those, or this machine can't do it
+#define MESSAGE_IRQ 16 // the first
+#define MESSAGE_IRQS 64
+struct irq_msg {
+	u64 address;
+	u32 data;
+	u32 zero;
+};
+bool irq_message(u8 irq, struct irq_msg *message);
 
 // Time (in 100ths of a second)
 bool get_time(u64 *time);

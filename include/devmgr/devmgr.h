@@ -94,6 +94,11 @@ typedef enum { devmgr_none, devmgr_io, devmgr_irq, devmgr_mem, devmgr_vendev, de
 	           // the system's memory, or its interrupt, until a driver asks where its ports or memory are
 } devmgr_info_type;
 
+// devmgr_irq's answer is 0 if it hasn't got one that can be waited for. A driver says which it can use (in extra):
+#define DEVMGR_IRQ_WIRE 0 // it can be shared, and lasts until the device has been dealt with
+#define DEVMGR_IRQ_MESSAGE 1 // or if the device can, one of its own (from MESSAGE_IRQ on), which only comes once. A PCI
+                             // device with MSI-X uses the first in its table
+
 // What sort of device one is, as its bus says it: devmgr_class's answer (in start). PCI and USB both have these
 // three numbers (USB calls the last one the protocol), but they don't mean the same things
 #define DEVMGR_CLASS(class, subclass, interface) (((u32)(class) << 16) | ((u32)(subclass) << 8) | (u32)(interface))

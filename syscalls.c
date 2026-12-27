@@ -204,6 +204,11 @@ bool wait_irq(u8 irq){
 	syscall( 28 , irq , 0 , 0 , 0 , bool );
 }
 
+// what a device has to write to cause one
+bool irq_message(u8 irq, struct irq_msg *message){
+	syscall( 42 , irq , message , 0 , 0 , bool );
+}
+
 // get the current time, in 100ths of a second since the start of the year 0
 bool get_time(u64 *time){
 	syscall( 29 , time , 0 , 0 , 0 , bool );
