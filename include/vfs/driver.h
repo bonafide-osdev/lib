@@ -17,7 +17,8 @@
 typedef struct fs_disk_s {
 	struct fs_disk_s *next;
 	u32 id; // VFS's for it
-	cap_id driver; // how to talk to the disk's driver
+	cap_id driver; // how to talk to the disk's driver (CAP_ALL: it has ended, and could be started again)
+	bool lost; // that has been too long
 	u32 localid; // its id for the disk
 	u64 first; // and its number for the first block (it could be a partition)
 	u64 blocks; // how many there are

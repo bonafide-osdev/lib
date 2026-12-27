@@ -45,6 +45,7 @@ typedef struct auth_service_cap_s {
 } auth_service_cap;
 
 #define AUTH_RIGHT_NETWORK 1 // say what the network cards' addresses are
+#define AUTH_RIGHT_DRIVERS 2 // restart drivers
 
 // (AUTH_AUTH_USER) is this really that user ? auth sends it back, with the answer.
 // (AUTH_BECOME_USER) the same, and if it is, the program that asked is that user's

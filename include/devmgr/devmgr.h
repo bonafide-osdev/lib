@@ -16,6 +16,10 @@
 #define DEVMGR_ADD_ENGINE 0xDAE
 #define DEVMGR_DRIVER_ENGINE_CONNECT 0xDDEC
 #define DEVMGR_ENGINE_FIND_CLASS 0xDEFC
+#define DEVMGR_DRIVER_OVER 0xDD0E
+#define DEVMGR_DRIVER_LOST 0xDD15
+#define DEVMGR_DRIVER_ABOUT 0xDDAB
+#define DEVMGR_DRIVER_RESTART 0xDD5A
 
 // What every packet that devmgr is sent (or sends) starts with. (devmgr_mesgs.d
 // in devmgr has all of these too, for D)
@@ -62,7 +66,10 @@ typedef struct devmgr_dbad_s {
 } devmgr_bus_add_device;
 
 // What can be asked about a device
-typedef enum { devmgr_none, devmgr_io, devmgr_irq, devmgr_mem, devmgr_vendev, devmgr_cust, devmgr_class } devmgr_info_type;
+typedef enum { devmgr_none, devmgr_io, devmgr_irq, devmgr_mem, devmgr_vendev, devmgr_cust, devmgr_class,
+	devmgr_off // (only devmgr asks this) its driver has ended, so it has to stop: once this is answered, it can't use
+	           // the system's memory, or its interrupt, until a driver asks where its ports or memory are
+} devmgr_info_type;
 
 // What sort of device one is, as its bus says it: devmgr_class's answer (in start). PCI and USB both have these
 // three numbers (USB calls the last one the protocol), but they don't mean the same things
@@ -161,7 +168,58 @@ typedef struct devmgr_defc_s {
 	u32 id; // the engine's
 	u32 wait;
 	char classname[16]; // (ended by a 0)
+	u32 driver; // (the answer) devmgr's id for the driver. One that has crashed and been started again has the same
+	            // one, but another cap
 } devmgr_find_class;
+
+// (DEVMGR_DRIVER_LOST) an engine's driver has ended, and won't be started again. (If it could be, the engine only
+// finds out that its cap is dead, and that comes first)
+typedef struct devmgr_ddl_s {
+	devmgr_packet header;
+	u32 driver;
+} devmgr_driver_lost;
+
+// (DEVMGR_DRIVER_OVER) devmgr tells loader what to do with one of the drivers that it started. Loader answers the last
+// with a DEVMGR_ADD_DRIVER, or with this if it can't
+typedef enum {
+	devmgr_over_end = 1, // end it, if it hasn't
+	devmgr_over_forget, // it's ended, and its devices are off: so anything can use its memory
+	devmgr_over_again // the same, and then start it again
+} devmgr_over;
+typedef struct devmgr_ddo_s {
+	devmgr_packet header;
+	u32 what; // devmgr_over
+	char name[24]; // (as in devmgr_add_driver)
+} devmgr_driver_over;
+
+typedef enum {
+	devmgr_driver_none, // there isn't one
+	devmgr_driver_running,
+	devmgr_driver_starting, // it has ended, and will be back
+	devmgr_driver_ended, // it had nothing to do
+	devmgr_driver_failed // it kept crashing
+} devmgr_driver_state;
+
+// (DEVMGR_DRIVER_ABOUT) a program asks about a driver, and devmgr sends this back with the rest of it
+typedef struct devmgr_dda_s {
+	devmgr_packet header;
+	u32 id; // which one: they're from 1
+	u32 state; // devmgr_driver_state
+	u32 devices; // how many it has
+	u32 restarts; // how many times it has been started again
+	char file[24]; // what loader calls it (these are ended by a 0)
+	char name[16]; // what it calls itself
+	char classname[16];
+} devmgr_driver_about;
+
+// (DEVMGR_DRIVER_RESTART) end a driver, and start it again. (Or only start it, if it had ended.) The user needs
+// AUTH_RIGHT_DRIVERS. devmgr sends it back, with what happened
+typedef enum { devmgr_restart_ok = 1, devmgr_restart_no_driver, devmgr_restart_not_allowed } devmgr_restart_status;
+typedef struct devmgr_ddr_s {
+	devmgr_packet header;
+	u32 status;
+	char name[24]; // the file, without its .bin, or what it calls itself. (Ended by a 0)
+} devmgr_driver_restart;
 
 // (DEVMGR_DRIVER_ENGINE_CONNECT) devmgr tells a driver that an engine has it now
 typedef struct devmgr_ddec_s {
@@ -204,5 +262,14 @@ cap_id devmgr_find_by_class(const char *classname);
 // The same, but it doesn't wait: a DEVMGR_ENGINE_FIND_CLASS comes from devmgr with the
 // cap, once there's a driver. (It's for one: ask again for another)
 bool devmgr_want_class(const char *classname);
+// An engine that has something to keep for a driver that's started again can remember which each cap is for, from the
+// answers' ids. (devmgr_driver_id: 0 if it isn't one of those)
+bool devmgr_remember_driver(cap_id cap, u32 driver);
+u32 devmgr_driver_id(cap_id cap);
+void devmgr_forget_driver(cap_id cap); // (its cap is dead)
+// These are for programs that aren't waiting for a driver, as they wait for the answers.
+// Get what about->id is. false: there isn't one, or devmgr's gone
+bool devmgr_ask_driver(devmgr_driver_about *about);
+devmgr_restart_status devmgr_restart(const char *name);
 
 #endif	/*	_DEVMGR_H */

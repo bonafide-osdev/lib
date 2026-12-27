@@ -29,6 +29,7 @@ typedef enum {
 	                       // disk's driver with: it is now
 	vfs_fs_is_disk_reject, // the FS driver: it's not mine
 	vfs_fs_is_disk_gone, // VFS: it was yours, but it's gone
+	vfs_fs_is_disk_again, // VFS: it's yours, but its driver ended and has been started again. This has a new cap for it
 } vfs_fs_is_disk_state;
 
 // (VFS_FS_IS_DISK) working out which FS driver a disk is for
