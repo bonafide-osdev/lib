@@ -13,6 +13,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "extra/child_files.h"
+#include "extra/children.h"
 #include "extra/file_hooks.h"
 #include "extra/program_io.h"
 #include "extra/stream_hooks.h"
@@ -953,9 +954,14 @@ int __libc_pipe_events(int fd)
 
 /* ---- What's for a program that this one starts ---- */
 
+child_files *__child_files_new(void)
+{
+	return calloc(1, sizeof(child_files));
+}
+
 child_files *__child_files_copy(void)
 {
-	child_files *c = calloc(1, sizeof(*c));
+	child_files *c = __child_files_new();
 	if (c == NULL)
 		return NULL;
 	pthread_mutex_lock(&files_lock);
@@ -1055,61 +1061,154 @@ void __child_files_free(child_files *c)
 
 /* ---- What another process gets, when it takes this one's place ---- */
 
+/* One of what's open, here (table 0) or in what this program started (from 1). false: there are no more */
+struct place {
+	int table, fd;
+	const struct slot *slots;
+};
+
+#define EACH_PLACE(P) struct place P = { 0, -1, files }; next_place(&P);
+
+static bool next_place(struct place *p)
+{
+	child_files *c;
+	while (1) {
+		if (p->slots != NULL && ++p->fd < FILES_MAX) {
+			if (p->slots[p->fd].open != NULL && !p->slots[p->fd].cloexec)
+				return true;
+			continue;
+		}
+		if (!__children_files(p->table, &c))
+			return false;
+		p->table++;
+		p->slots = (c != NULL) ? c->files : NULL;
+		p->fd = -1;
+	}
+}
+
+static struct open *open_at(const struct place *p)
+{
+	return p->slots[p->fd].open;
+}
+
 bool __files_can_move(void)
 {
+	if (!__children_hold())
+		return false;
 	bool can = true;
-	pthread_mutex_lock(&files_lock);
-	for (int fd = 0; fd < FILES_MAX; fd++) {
-		const struct open *o = files[fd].open;
-		if (o != NULL && !files[fd].cloexec && (o->kind == STREAM || o->kind == PIPE))
-			can = false;
-	}
-	pthread_mutex_unlock(&files_lock);
+	for (EACH_PLACE(p))
+		can &= open_at(&p)->kind != STREAM;
+	__children_release();
 	return can;
 }
 
-/* Which file descriptors are for it, and stay open ? */
-static u64 kept_for(const struct open *o)
+static bool is_kept(const struct open *o)
+{
+	for (EACH_PLACE(p)) {
+		if (open_at(&p) == o)
+			return true;
+	}
+	return false;
+}
+
+/* Which file descriptors of one table are for it ? */
+static u64 fds_for(const struct slot *slots, const struct open *o)
 {
 	u64 fds = 0;
-	pthread_mutex_lock(&files_lock);
 	for (int fd = 0; fd < FILES_MAX; fd++) {
-		if (files[fd].open == o && !files[fd].cloexec)
+		if (slots[fd].open == o && !slots[fd].cloexec)
 			fds |= (u64)1 << fd;
 	}
-	pthread_mutex_unlock(&files_lock);
 	return fds;
 }
 
-static int move_file(struct open *o, u64 fds, int (*give)(program_file *f, size_t size))
+/* Is this the first place that has it ? Or, for a pipe, that has either end */
+static bool is_first(const struct place *at, bool pipe)
+{
+	const struct open *o = open_at(at);
+	for (EACH_PLACE(p)) {
+		if (p.table == at->table && p.fd == at->fd)
+			return true;
+		if (open_at(&p) == o || (pipe && open_at(&p)->kind == PIPE && open_at(&p)->pipe == o->pipe))
+			return false;
+	}
+	return true;
+}
+
+static u64 pipe_id(const struct pipe *p)
+{
+	return (pointer)p;
+}
+
+static int move_pipe(struct pipe *p, program_give give)
+{
+	union {
+		program_pipe p;
+		char space[sizeof(program_pipe) + PROGRAM_IO_MAX];
+	} m = { .p = { .type = PROGRAM_PIPE, .pipe = pipe_id(p) } };
+	for (EACH_PLACE(at)) {
+		const struct open *o = open_at(&at);
+		if (o->kind == PIPE && o->pipe == p)
+			m.p.open[(o->flags & O_ACCMODE) == O_WRONLY] = true;
+	}
+	size_t done = 0;
+	int got;
+	do {
+		m.p.length = m.p.open[0] ? pipe_look(p, done, m.p.data, PROGRAM_IO_MAX) : 0; /* (or nobody can read it) */
+		m.p.data_length = sizeof(m.p) - 2 * sizeof(u32) + m.p.length;
+		got = give(&m, sizeof(m.p) + m.p.length, NULL);
+		done += m.p.length;
+	} while (got == 0 && m.p.length > 0);
+	return got;
+}
+
+static int move_file(struct open *o, program_give give)
 {
 	union {
 		program_file f;
 		char space[sizeof(program_file) + FILE_PATH_MAX];
-	} m = { .f = { .type = PROGRAM_FILE, .fds = fds, .kind = o->kind, .flags = o->flags, .number = o->fd, .given = o->type } };
+	} m = { .f = { .type = PROGRAM_FILE, .fds = fds_for(files, o), .kind = o->kind, .flags = o->flags, .number = o->fd, .given = o->type } };
 	pthread_mutex_lock(&o->lock);
 	const char *path = (o->path != NULL) ? o->path : "";
 	const size_t length = strlen(path) + 1; /* (it's never more than FILE_PATH_MAX) */
-	m.f.at = o->at;
+	m.f.at = (o->kind == PIPE) ? (s64)pipe_id(o->pipe) : o->at;
 	m.f.gone = o->gone;
 	memcpy(m.space + offsetof(program_file, path), path, length);
 	pthread_mutex_unlock(&o->lock);
 	const size_t size = offsetof(program_file, path) + length;
 	m.f.data_length = size - 2 * sizeof(u32);
-	return give(&m.f, size);
+	return give(&m.f, size, NULL);
 }
 
-int __files_move(int (*give)(program_file *f, size_t size))
+static int share_file(const struct open *o, program_give give)
+{
+	child_files *c;
+	int got = 0;
+	for (int child = 0; got == 0 && __children_files(child, &c); child++) {
+		program_share s = { .type = PROGRAM_SHARE, .data_length = sizeof(s) - 2 * sizeof(u32), .child = child };
+		s.fds = (c != NULL) ? fds_for(c->files, o) : 0;
+		if (s.fds != 0)
+			got = give(&s, sizeof(s), NULL);
+	}
+	return got;
+}
+
+/* (what this program started is held, and its other threads are about to end) */
+int __files_move(program_give give)
 {
 	int got = 0;
-	for (int fd = 0; fd < FILES_MAX && got == 0; fd++) {
-		struct open *o = find(fd);
-		if (o == NULL)
+	for (EACH_PLACE(p)) {
+		struct open *o = open_at(&p);
+		if (!is_first(&p, false))
 			continue;
-		const u64 fds = kept_for(o);
-		if (fds != 0 && __builtin_ctzll(fds) == fd) /* (once for each) */
-			got = move_file(o, fds, give);
-		unuse(o);
+		if (o->kind == PIPE && is_first(&p, true))
+			got = move_pipe(o->pipe, give);
+		if (got == 0)
+			got = move_file(o, give);
+		if (got == 0)
+			got = share_file(o, give);
+		if (got != 0)
+			break;
 	}
 	return got;
 }
@@ -1119,18 +1218,32 @@ void __files_leave(void (*close_given)(int fd))
 {
 	for (int fd = 0; fd < FILES_MAX; fd++) {
 		const struct open *o = files[fd].open;
-		if (o == NULL || kept_for(o) != 0)
+		if (o == NULL || is_kept(o))
 			continue;
 		bool kept = false; /* (it can have been opened twice) */
-		for (int other = 0; other < FILES_MAX && o->gone; other++) {
-			const struct slot *s = &files[other];
-			kept |= s->open != NULL && !s->cloexec && s->open->gone && strcmp(s->open->path, o->path) == 0;
+		if (o->gone) {
+			for (EACH_PLACE(p))
+				kept |= open_at(&p)->gone && strcmp(open_at(&p)->path, o->path) == 0;
 		}
 		if (o->kind == GIVEN)
 			close_given(o->fd);
 		else if (o->gone && !kept)
 			hooks->write(o->path, 0, "", 0, FILE_DELETE, NULL);
 	}
+}
+
+/* ---- and in the new one ---- */
+
+static struct open *last_taken;
+
+int __files_pipe_taken(const program_pipe *p, size_t size)
+{
+	if (size < sizeof(*p) || p->length != size - sizeof(*p))
+		return -EINVAL;
+	struct pipe *pipe = pipe_taken(p->pipe, p->open[0], p->open[1]);
+	if (pipe == NULL)
+		return -ENOMEM;
+	return (pipe_write(pipe, p->data, p->length, false) == p->length) ? 0 : -EIO;
 }
 
 /* (0, or -ENOMEM) */
@@ -1143,12 +1256,16 @@ int __files_taken(const program_file *f, size_t size)
 	if (f->kind == TERMINAL) {
 		o = use(&terminals[(f->number >= 0 && f->number < 3) ? f->number : 1]);
 	} else {
+		struct pipe *pipe = (f->kind == PIPE) ? pipe_find(f->at) : NULL;
+		if (f->kind == PIPE && pipe == NULL)
+			return -EINVAL;
 		o = new_open(f->kind, f->flags);
 		if (o == NULL)
 			return -ENOMEM;
 		o->fd = f->number;
 		o->type = f->given;
-		o->at = f->at;
+		o->at = (f->kind == PIPE) ? 0 : f->at;
+		o->pipe = pipe;
 		o->gone = f->gone;
 		if (f->kind == REGULAR && (o->path = strdup(f->path)) == NULL) {
 			free(o);
@@ -1161,6 +1278,23 @@ int __files_taken(const program_file *f, size_t size)
 		if (f->fds & ((u64)1 << fd))
 			put(&files[fd], use(o), false, &nothing);
 	}
-	unuse(o);
+	__files_all_taken();
+	last_taken = o; /* (it can be for what the other one started too, or only for that) */
 	return 0;
+}
+
+void __files_shared(child_files *c, u64 fds)
+{
+	int nothing;
+	for (int fd = 0; fd < FILES_MAX && last_taken != NULL; fd++) {
+		if (fds & ((u64)1 << fd))
+			put(&c->files[fd], use(last_taken), false, &nothing);
+	}
+}
+
+void __files_all_taken(void)
+{
+	if (last_taken != NULL)
+		unuse(last_taken);
+	last_taken = NULL;
 }

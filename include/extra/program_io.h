@@ -47,18 +47,26 @@ typedef struct program_seek_s {
 	int pad;
 } program_seek;
 
-// exec: a program has loader start another, which has its pid, and gives it all that it has: its files first,
-// one at a time (each is sent back, as an answer), and then its connection and its signals. The new one waits for those
-// before main. Whoever started the old one only has to use another cap for its process
+// exec: a program has loader start another, which has its pid, and gives it all that it has. The new one waits for that
+// before main. First there's what it has started, and its files and theirs, one at a time. (If one of those can't be
+// taken, the old one goes on as it was.) Then its connection and its signals, and the caps of what it started.
+// Whoever started the old one only has to use another cap for its process. The answer to each, apart from
+// PROGRAM_BECOME and PROGRAM_PENDING, is a program_file, for its status
 #define PROGRAM_FILE 0x09C1
 #define PROGRAM_BECOME 0x09C2 // with two caps: PROGRAM_CONNECTION's and PROGRAM_SIGNALS's
 #define PROGRAM_PENDING 0x09C3 // the last one. set is the signals that came meanwhile
+// (a program with a libc from before these were added ends when it gets one)
+#define PROGRAM_CHILD 0x09C4 // one that it started. They're known by their order after this, from 0
+#define PROGRAM_PIPE 0x09C5 // a pipe, or more of what's in it. This is before the files that are its ends
+#define PROGRAM_SHARE 0x09C6 // a child has the last PROGRAM_FILE too
+#define PROGRAM_CHILD_CAP 0x09C7 // with a cap, if it could be moved (or else it's sent again)
+#define PROGRAM_CHILD_ASKED 0x09C8 // what a child asked for that hasn't been answered, and the cap that came with it
 
 typedef struct program_file_s {
 	u32 type;
 	u32 data_length; // (without these two)
 	u64 fds; // which file descriptors are for it (a bit for each)
-	s64 at;
+	s64 at; // (or which pipe it's an end of)
 	int kind, flags, number; // (all of these are files.c's)
 	int status; // (the answer's: 0, or -ENOMEM)
 	char given;
@@ -74,6 +82,50 @@ typedef struct program_become_s {
 	u32 alarm; // alarm's seconds
 	int terminal_in, terminal_out;
 } program_become;
+
+typedef struct program_child_s {
+	u32 type;
+	u32 data_length; // (without these two)
+	int pid;
+	int status; // (waitpid's, if it has ended)
+	bool ended;
+} program_child;
+
+typedef struct program_pipe_s {
+	u32 type;
+	u32 data_length; // (without these two)
+	u64 pipe; // which one
+	bool open[2]; // the reader, and the writer
+	u16 length;
+	char data[];
+} program_pipe;
+
+typedef struct program_share_s {
+	u32 type;
+	u32 data_length; // (without these two)
+	u64 fds; // which of the child's file descriptors are for it
+	int child;
+	int pad;
+} program_share;
+
+typedef struct program_child_cap_s {
+	u32 type;
+	u32 data_length; // (without these two)
+	int child;
+	enum { CHILD_CONNECTION, CHILD_SIGNALS, CHILD_PROCESS, CHILD_CAPS } which;
+	bool killed; // SIGKILL was sent
+} program_child_cap;
+
+typedef struct program_child_asked_s {
+	u32 type;
+	u32 data_length; // (without these two)
+	int child;
+	int pad;
+	program_io io;
+} program_child_asked;
+
+// Give the new one one of those, and maybe a cap. Returns its answer's status, or -EIO if it's gone
+typedef int (*program_give)(void *message, size_t size, cap_id *cap);
 
 // Is there someone who can be told, and nothing that can't be given to another process ?
 bool __program_can_be_replaced(void);

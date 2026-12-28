@@ -16,7 +16,7 @@ typedef struct program_signal_s {
 	int signal;
 } program_signal;
 
-// (these are for libauth, whose posix_spawn starts programs)
+// (these are for what starts programs: see extra/children.h)
 // Do what this program does for a signal
 void __signal_arrived(int signal);
 // Something was received, which could be a signal that another thread was meant to get. (True: it was)

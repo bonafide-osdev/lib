@@ -18,6 +18,8 @@ struct pipe {
 	pthread_cond_t changed;
 	bool open[2]; /* the reader, and the writer */
 	size_t at, length; /* what's in it */
+	struct pipe *next; /* (these two are for exec, and only until all of them have come) */
+	u64 id;
 	char data[SIZE];
 };
 
@@ -98,4 +100,40 @@ int pipe_events(struct pipe *p, bool writer)
 	const int events = writer ? ((gone || SIZE - p->length >= PIPE_BUF) ? PIPE_CAN_WRITE : 0) : (p->length > 0) ? PIPE_CAN_READ : 0;
 	pthread_mutex_unlock(&p->lock);
 	return events | (gone ? PIPE_OVER : 0);
+}
+
+/* ---- exec ---- */
+
+static struct pipe *taken;
+
+size_t pipe_look(struct pipe *p, size_t from, void *to, size_t max)
+{
+	pthread_mutex_lock(&p->lock);
+	const size_t left = (from < p->length) ? p->length - from : 0, at = (p->at + from) % SIZE;
+	size_t count = (max < left) ? max : left;
+	count = (count < SIZE - at) ? count : SIZE - at; /* (the rest is for the next time) */
+	memcpy(to, p->data + at, count);
+	pthread_mutex_unlock(&p->lock);
+	return count;
+}
+
+struct pipe *pipe_find(u64 id)
+{
+	struct pipe *p = taken;
+	while (p != NULL && p->id != id)
+		p = p->next;
+	return p;
+}
+
+struct pipe *pipe_taken(u64 id, bool reader, bool writer)
+{
+	struct pipe *p = pipe_find(id);
+	if (p != NULL || (p = pipe_new()) == NULL)
+		return p;
+	p->open[0] = reader;
+	p->open[1] = writer;
+	p->id = id;
+	p->next = taken;
+	taken = p;
+	return p;
 }

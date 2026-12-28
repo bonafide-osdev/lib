@@ -2,6 +2,7 @@
 #define _EXTRA_CHILD_FILES_H
 
 #include "sys/types.h"
+#include "sys/cap.h"
 
 // The files that a program gives one that it starts (libauth's posix_spawn does). They're still this
 // program's: the child asks us to read and write them (see extra/program_io.h), so they're both at
@@ -38,13 +39,21 @@ void __child_files_free(child_files *c);
 
 // (for libc itself) What this program was given, by who started it
 void __files_given(const char *types);
-// (and for exec: see extra/program_io.h) Can they all be another process's ? A pipe or a socket is only this one's
+// (and for exec: see extra/program_io.h) Can they all be another process's, with those of what this one started ? A socket
+// is only this one's
 struct program_file_s;
+struct program_pipe_s;
 bool __files_can_move(void);
 // Give each one (until give returns something other than 0, which this returns too)
-int __files_move(int (*give)(struct program_file_s *f, size_t size));
+int __files_move(int (*give)(void *message, size_t size, cap_id *cap));
 // Close those that aren't for it (FD_CLOEXEC). close_given does it for those that whoever started this gave it
 void __files_leave(void (*close_given)(int fd));
 int __files_taken(const struct program_file_s *f, size_t size);
+int __files_pipe_taken(const struct program_pipe_s *p, size_t size);
+// The last one is a child's too
+void __files_shared(child_files *c, u64 fds);
+// (there are no more)
+void __files_all_taken(void);
+child_files *__child_files_new(void); // (none are open. NULL: there's no memory)
 
 #endif
