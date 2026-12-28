@@ -9,6 +9,7 @@
 
 #include "sys/os.h"
 #include "extra/child_files.h"
+#include "extra/children.h"
 #include "extra/file_hooks.h"
 #include "extra/program_io.h"
 #include "extra/signals.h"
@@ -161,11 +162,11 @@ bool __program_can_be_replaced(void)
 	return connection.id != CAP_ALL && __files_can_move();
 }
 
-static int give_file(program_file *f, size_t size)
+static int give(void *message, size_t size, cap_id *cap)
 {
 	program_file answer;
 	cap_id from = next;
-	if (!ipc_reply(next, f, size, NULL, 0) || ipc_recv(&from, &answer, sizeof(answer), NULL, 0, true) != sizeof(answer))
+	if (!ipc_reply(next, message, size, cap, cap != NULL ? 1 : 0) || ipc_recv(&from, &answer, sizeof(answer), NULL, 0, true) != sizeof(answer))
 		return -EIO;
 	return answer.status;
 }
@@ -189,13 +190,23 @@ static bool try_lock(void)
 	return false;
 }
 
+/* Say what there is. If it can't have it all, this one has to go on as it was */
+static bool give_all(void)
+{
+	return __children_move(give) == 0 && __files_move(give) == 0 && try_lock();
+}
+
 void __program_replace(cap_id to, cap_id process)
 {
 	program_become b = { .type = PROGRAM_BECOME, .data_length = sizeof(b) - 2 * sizeof(u32),
 		.terminal_in = terminal_in, .terminal_out = terminal_out };
 	next = to;
-	if (__files_move(give_file) != 0 || !try_lock())
+	if (!__children_hold())
 		return;
+	if (!give_all()) {
+		__children_release();
+		return;
+	}
 	/* (from here there's no way back. If whoever started us is gone, the new one finds that out) */
 	b.alarm = alarm(0);
 	__signals_hold(&b.blocked, &b.ignored);
@@ -205,26 +216,59 @@ void __program_replace(cap_id to, cap_id process)
 	connection.id = CAP_ALL;
 	ipc_reply(next, &b, sizeof(b), caps, caps[1].id != CAP_ALL ? 2 : 1);
 	b.type = PROGRAM_PENDING;
-	b.set = __signals_left(); /* (no more can come, now that it has that cap) */
+	b.set = __signals_left(); /* (no more can come, now that it has that cap. What we started could still be sent them) */
+	__children_leave(give);
 	ipc_reply(next, &b, sizeof(b), NULL, 0);
 	process_exit();
 }
 
 /* ---- and in the new one ---- */
 
+union taken {
+	program_file file;
+	program_become become;
+	program_child child;
+	program_pipe pipe;
+	program_share share;
+	program_child_cap cap;
+	program_child_asked asked;
+	char space[sizeof(program_child_asked) + FILE_PATH_MAX + PROGRAM_IO_MAX];
+};
+
+/* Returns the answer's status, or 1 if it isn't one of these */
+static int take(const union taken *got, size_t size, cap_id cap)
+{
+	child_files *files;
+	if (size > offsetof(program_file, path) && got->file.type == PROGRAM_FILE)
+		return __files_taken(&got->file, size);
+	if (size == sizeof(got->child) && got->child.type == PROGRAM_CHILD)
+		return __child_taken(&got->child);
+	if (size >= sizeof(got->pipe) && got->pipe.type == PROGRAM_PIPE)
+		return __files_pipe_taken(&got->pipe, size);
+	if (size == sizeof(got->share) && got->share.type == PROGRAM_SHARE) {
+		if (!__children_files(got->share.child, &files) || files == NULL)
+			return -EINVAL;
+		__files_shared(files, got->share.fds);
+		return 0;
+	}
+	if (size == sizeof(got->cap) && got->cap.type == PROGRAM_CHILD_CAP)
+		return __child_cap_taken(&got->cap, cap);
+	if (size >= sizeof(got->asked) && got->asked.type == PROGRAM_CHILD_ASKED)
+		return __child_asked(&got->asked, size, cap);
+	return 1;
+}
+
 void __program_take_over(cap_id old)
 {
-	union {
-		program_file file;
-		program_become become;
-		char space[sizeof(program_file) + FILE_PATH_MAX];
-	} got;
+	union taken got;
+	cap_id signals = { 0 };
 	__child_files_use(NULL); /* (all that it has comes from the other one) */
 	while (1) {
 		cap_id from = old, caps[2] = { { 0 }, { 0 } };
 		const size_t size = ipc_recv(&from, &got, sizeof(got), caps, 2, true);
-		if (size > offsetof(program_file, path) && got.file.type == PROGRAM_FILE) {
-			got.file.status = __files_taken(&got.file, size);
+		const int status = take(&got, size, caps[0]);
+		if (status <= 0) {
+			got.file.status = status;
 			got.file.data_length = sizeof(got.file) - 2 * sizeof(u32);
 			ipc_reply(old, &got, sizeof(got.file), NULL, 0);
 		} else if (size == sizeof(got.become) && got.become.type == PROGRAM_BECOME && caps[0].id != 0) {
@@ -232,8 +276,7 @@ void __program_take_over(cap_id old)
 			terminal_in = got.become.terminal_in;
 			terminal_out = got.become.terminal_out;
 			__signals_take(got.become.blocked, got.become.ignored);
-			if (caps[1].id != 0)
-				__signals_from(caps[1]);
+			signals = caps[1];
 			alarm(got.become.alarm);
 		} else if (size == sizeof(got.become) && got.become.type == PROGRAM_PENDING) {
 			break;
@@ -242,6 +285,10 @@ void __program_take_over(cap_id old)
 		}
 	}
 	cap_destroy(old);
+	__files_all_taken();
+	__children_taken();
+	if (signals.id != 0) /* (what was started is sent some of them too, so it had to be here first) */
+		__signals_from(signals);
 	for (int i = 1; i < 32; i++) {
 		if (got.become.set & (1u << i))
 			__signal_arrived(i);

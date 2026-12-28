@@ -31,5 +31,10 @@ void pipe_close(struct pipe *p, bool writer);
 int pipe_read(struct pipe *p, void *to, size_t max, bool wait);
 int pipe_write(struct pipe *p, const void *from, size_t count, bool wait);
 int pipe_events(struct pipe *p, bool writer); /* (see __libc_pipe_events) */
+/* Copy some of what's in it, from this far in. Returns how much */
+size_t pipe_look(struct pipe *p, size_t from, void *to, size_t max);
+/* (for exec) One that another process had, which knew it as id. (NULL: there's no memory, or for pipe_find, no such one) */
+struct pipe *pipe_taken(u64 id, bool reader, bool writer);
+struct pipe *pipe_find(u64 id);
 
 #endif
