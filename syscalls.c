@@ -187,6 +187,10 @@ bool process_thread_create(cap_id cap, pointer start, pointer stack){
 	syscall( 25 , cap.id , start , stack , 0 , bool );
 }
 
+bool process_allow(cap_id cap, u32 rights){
+	syscall( 43 , cap.id , rights , 0 , 0 , bool );
+}
+
 // right so that covers most things, what else ?
 
 // hrm ioports
