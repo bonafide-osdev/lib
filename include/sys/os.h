@@ -63,6 +63,12 @@ cap_id create_process(bool force_local , char *machine_type , size_t size);
 bool process_map(cap_id cap, pointer start, pointer local, size_t size);
 bool process_map_read_only(cap_id cap, pointer start, pointer local, size_t size);
 bool process_thread_create(cap_id cap, pointer start, pointer stack);
+// Let a process that hasn't started yet do some of these. This one has to be able to do them itself: loader can, and
+// allows what the boot loader's list says (see loader.c). Nothing else is allowed any
+bool process_allow(cap_id cap, u32 rights);
+#define RIGHT_HARDWARE 1 // palloc, the I/O ports, wait_irq and irq_message
+#define RIGHT_MODULES 2 // get_module_name and map_module
+#define RIGHT_MACHINES 4 // net_connect
 // End a process, whatever it's doing, or this one: that's all of its threads
 bool process_destroy(cap_id cap);
 void process_exit(void) __attribute__((noreturn));
