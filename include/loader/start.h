@@ -20,6 +20,7 @@ typedef struct loader_start_s {
 	              // signals with (see extra/signals.h), and its process
 	bool process; // or only send the last of those
 	char name[256]; // ("crash", or a path for VFS: "/dir/program.bin". It's ended by a 0)
+	bool replaces; // (with connect) it takes the place of the one that asks, whose pid this has: see PROGRAM_REPLACES
 	u32 pid; // (the answer has it)
 	u32 count; // how many arguments it has (0: only its name)
 	u32 variables; // and how many in its environment
@@ -76,6 +77,7 @@ typedef struct program_details_s {
 	const char *files;
 	const char *directory; // (NULL: the one that this program's in)
 	bool apart; // it has a console of its own, and p only gets its process and its pid
+	bool replaces; // it's to take this one's place (exec does that)
 } program_details;
 bool program_run_with(const program_details *d, program *p);
 #define PROGRAM_CRASHED -1000 // it ended without saying

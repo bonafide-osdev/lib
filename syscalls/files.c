@@ -23,7 +23,7 @@
 
 /* What a file descriptor is for. More than one can be for the same (dup), here or in what this program started */
 struct open {
-	enum { TERMINAL, REGULAR, STREAM, PIPE, NOWHERE, GIVEN } kind;
+	enum { TERMINAL, REGULAR, STREAM, PIPE, NOWHERE, GIVEN } kind; /* (exec's program can have another libc: only add to these) */
 	int refs;
 	int flags; /* (open's) */
 	int fd; /* (TERMINAL: 0, 1 or 2. GIVEN: what whoever started us knows it as) */
@@ -373,12 +373,18 @@ static void delete_hidden(void)
 	}
 }
 
+static void delete_at_exit(void)
+{
+	static bool registered;
+	if (!__atomic_exchange_n(&registered, true, __ATOMIC_RELAXED))
+		atexit(delete_hidden);
+}
+
 /* A file that this program has open can be deleted, and it still has what's in it until it's closed. File systems only
  * know files by name, so it gets one that nobody looks for. (false: it isn't open, or it can't have one) */
 static bool hide(const char *path)
 {
 	static u32 number;
-	static bool registered;
 	char hidden[FILE_PATH_MAX];
 	const char *slash = strrchr(path, '/');
 	if (hooks == NULL || slash == NULL || !is_open(path))
@@ -388,8 +394,7 @@ static bool hide(const char *path)
 	if (length >= (int)sizeof(hidden) || hooks->write(path, 0, hidden, length + 1, FILE_RENAME, NULL) < 0)
 		return false;
 	follow(path, hidden, true);
-	if (!__atomic_exchange_n(&registered, true, __ATOMIC_RELAXED))
-		atexit(delete_hidden);
+	delete_at_exit();
 	return true;
 }
 
@@ -1046,4 +1051,116 @@ void __child_files_free(child_files *c)
 	for (int i = 0; i < FILES_MAX; i++)
 		__child_files_close(c, i);
 	free(c);
+}
+
+/* ---- What another process gets, when it takes this one's place ---- */
+
+bool __files_can_move(void)
+{
+	bool can = true;
+	pthread_mutex_lock(&files_lock);
+	for (int fd = 0; fd < FILES_MAX; fd++) {
+		const struct open *o = files[fd].open;
+		if (o != NULL && !files[fd].cloexec && (o->kind == STREAM || o->kind == PIPE))
+			can = false;
+	}
+	pthread_mutex_unlock(&files_lock);
+	return can;
+}
+
+/* Which file descriptors are for it, and stay open ? */
+static u64 kept_for(const struct open *o)
+{
+	u64 fds = 0;
+	pthread_mutex_lock(&files_lock);
+	for (int fd = 0; fd < FILES_MAX; fd++) {
+		if (files[fd].open == o && !files[fd].cloexec)
+			fds |= (u64)1 << fd;
+	}
+	pthread_mutex_unlock(&files_lock);
+	return fds;
+}
+
+static int move_file(struct open *o, u64 fds, int (*give)(program_file *f, size_t size))
+{
+	union {
+		program_file f;
+		char space[sizeof(program_file) + FILE_PATH_MAX];
+	} m = { .f = { .type = PROGRAM_FILE, .fds = fds, .kind = o->kind, .flags = o->flags, .number = o->fd, .given = o->type } };
+	pthread_mutex_lock(&o->lock);
+	const char *path = (o->path != NULL) ? o->path : "";
+	const size_t length = strlen(path) + 1; /* (it's never more than FILE_PATH_MAX) */
+	m.f.at = o->at;
+	m.f.gone = o->gone;
+	memcpy(m.space + offsetof(program_file, path), path, length);
+	pthread_mutex_unlock(&o->lock);
+	const size_t size = offsetof(program_file, path) + length;
+	m.f.data_length = size - 2 * sizeof(u32);
+	return give(&m.f, size);
+}
+
+int __files_move(int (*give)(program_file *f, size_t size))
+{
+	int got = 0;
+	for (int fd = 0; fd < FILES_MAX && got == 0; fd++) {
+		struct open *o = find(fd);
+		if (o == NULL)
+			continue;
+		const u64 fds = kept_for(o);
+		if (fds != 0 && __builtin_ctzll(fds) == fd) /* (once for each) */
+			got = move_file(o, fds, give);
+		unuse(o);
+	}
+	return got;
+}
+
+/* (this process is about to end, so nothing else has to be closed) */
+void __files_leave(void (*close_given)(int fd))
+{
+	for (int fd = 0; fd < FILES_MAX; fd++) {
+		const struct open *o = files[fd].open;
+		if (o == NULL || kept_for(o) != 0)
+			continue;
+		bool kept = false; /* (it can have been opened twice) */
+		for (int other = 0; other < FILES_MAX && o->gone; other++) {
+			const struct slot *s = &files[other];
+			kept |= s->open != NULL && !s->cloexec && s->open->gone && strcmp(s->open->path, o->path) == 0;
+		}
+		if (o->kind == GIVEN)
+			close_given(o->fd);
+		else if (o->gone && !kept)
+			hooks->write(o->path, 0, "", 0, FILE_DELETE, NULL);
+	}
+}
+
+/* (0, or -ENOMEM) */
+int __files_taken(const program_file *f, size_t size)
+{
+	struct open *o;
+	int nothing;
+	if (size <= offsetof(program_file, path) || ((const char *)f)[size - 1] != '\0')
+		return -EINVAL;
+	if (f->kind == TERMINAL) {
+		o = use(&terminals[(f->number >= 0 && f->number < 3) ? f->number : 1]);
+	} else {
+		o = new_open(f->kind, f->flags);
+		if (o == NULL)
+			return -ENOMEM;
+		o->fd = f->number;
+		o->type = f->given;
+		o->at = f->at;
+		o->gone = f->gone;
+		if (f->kind == REGULAR && (o->path = strdup(f->path)) == NULL) {
+			free(o);
+			return -ENOMEM;
+		}
+		if (o->gone)
+			delete_at_exit();
+	}
+	for (int fd = 0; fd < FILES_MAX; fd++) {
+		if (f->fds & ((u64)1 << fd))
+			put(&files[fd], use(o), false, &nothing);
+	}
+	unuse(o);
+	return 0;
 }

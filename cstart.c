@@ -11,7 +11,7 @@
 #include "extra/file_hooks.h"
 #include "extra/program_io.h"
 #include "extra/signals.h"
-#include "sys/cap.h"
+#include "sys/os.h"
 #include "threads.h"
 
 void __BFOS_start(pointer *block) __attribute__((noreturn));	// called by start.s
@@ -77,6 +77,7 @@ void __BFOS_start(pointer *block)
 		while (*block++ != 0) ;
 		cap_id connection = { CAP_ALL }, signals = { CAP_ALL };
 		const char *files = NULL;
+		bool replaces = false;
 		for (; block[0] != 0; block += 2) {
 			if (block[0] == PROGRAM_CONNECTION)
 				connection.id = (u32)block[1];
@@ -88,11 +89,18 @@ void __BFOS_start(pointer *block)
 				chdir((const char *)block[1]);
 			else if (block[0] == PROGRAM_FILES)
 				files = (const char *)block[1];
+			else if (block[0] == PROGRAM_REPLACES)
+				replaces = (block[1] != 0);
 		}
-		if (connection.id != CAP_ALL)
-			__program_connected(connection, files);
-		if (signals.id != CAP_ALL)
-			__signals_from(signals);
+		if (replaces) {
+			cap_destroy(signals); // (nothing comes from it: it gets the other one's)
+			__program_take_over(connection);
+		} else {
+			if (connection.id != CAP_ALL)
+				__program_connected(connection, files);
+			if (signals.id != CAP_ALL)
+				__signals_from(signals);
+		}
 	}
 	// (before any that the constructors add, so it's the last to run)
 	atexit(call_destructors);

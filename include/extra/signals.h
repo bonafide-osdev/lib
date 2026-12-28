@@ -29,5 +29,12 @@ void __libc_set_kill(int (*kill)(int pid, int signal));
 void __signals_from(cap_id cap);
 void __set_pid(int pid);
 int signal_kill(int *error, int pid, int signal);
+// (for exec: see extra/program_io.h) Do nothing about any more of them, and say what's blocked and ignored
+void __signals_hold(u32 *blocked, u32 *ignored);
+// Stop waiting for them: returns the cap, for another process
+cap_id __signals_leave(void);
+// All that have come (once it has that cap)
+u32 __signals_left(void);
+void __signals_take(u32 blocked, u32 ignored);
 
 #endif
