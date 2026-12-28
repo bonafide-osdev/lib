@@ -38,5 +38,13 @@ void __child_files_free(child_files *c);
 
 // (for libc itself) What this program was given, by who started it
 void __files_given(const char *types);
+// (and for exec: see extra/program_io.h) Can they all be another process's ? A pipe or a socket is only this one's
+struct program_file_s;
+bool __files_can_move(void);
+// Give each one (until give returns something other than 0, which this returns too)
+int __files_move(int (*give)(struct program_file_s *f, size_t size));
+// Close those that aren't for it (FD_CLOEXEC). close_given does it for those that whoever started this gave it
+void __files_leave(void (*close_given)(int fd));
+int __files_taken(const struct program_file_s *f, size_t size);
 
 #endif

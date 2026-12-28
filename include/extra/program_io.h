@@ -14,6 +14,7 @@
 #define PROGRAM_ID 0x1002 // getpid's
 #define PROGRAM_DIRECTORY 0x1003 // the directory it's in (the address of its path)
 #define PROGRAM_FILES 0x1004 // what file descriptors it has (the same: see extra/child_files.h)
+#define PROGRAM_REPLACES 0x1005 // (1) it takes another program's place, which is what it's connected to for now: see below
 
 // That's where stdin, stdout and stderr go, and any other files that it was given. It sends one of
 // these, and waits for the answer, which is another. (PROGRAM_ENDED doesn't have one.) status is
@@ -25,6 +26,8 @@
 #define PROGRAM_ENDED 0x09B3 // status is what it returned from main, or gave exit. length: or the signal that ended it
 #define PROGRAM_SEEK 0x09B4 // data is a program_seek, and so is the answer's: at is where it is now
 #define PROGRAM_CLOSE 0x09B5 // it won't use that one again
+
+#define PROGRAM_REPLACED 0x09B6 // another process takes its place (exec). The cap with it is that one's process
 
 #define PROGRAM_LATER 0x1000 // (errno's are all less)
 
@@ -44,8 +47,42 @@ typedef struct program_seek_s {
 	int pad;
 } program_seek;
 
+// exec: a program has loader start another, which has its pid, and gives it all that it has: its files first,
+// one at a time (each is sent back, as an answer), and then its connection and its signals. The new one waits for those
+// before main. Whoever started the old one only has to use another cap for its process
+#define PROGRAM_FILE 0x09C1
+#define PROGRAM_BECOME 0x09C2 // with two caps: PROGRAM_CONNECTION's and PROGRAM_SIGNALS's
+#define PROGRAM_PENDING 0x09C3 // the last one. set is the signals that came meanwhile
+
+typedef struct program_file_s {
+	u32 type;
+	u32 data_length; // (without these two)
+	u64 fds; // which file descriptors are for it (a bit for each)
+	s64 at;
+	int kind, flags, number; // (all of these are files.c's)
+	int status; // (the answer's: 0, or -ENOMEM)
+	char given;
+	bool gone;
+	char path[]; // (ended by a 0)
+} program_file;
+
+typedef struct program_become_s {
+	u32 type;
+	u32 data_length; // (without these two)
+	u32 blocked, ignored; // signals
+	u32 set;
+	u32 alarm; // alarm's seconds
+	int terminal_in, terminal_out;
+} program_become;
+
+// Is there someone who can be told, and nothing that can't be given to another process ?
+bool __program_can_be_replaced(void);
+// Have the program that this is connected to take this one's place. If it returns, it couldn't, and nothing has changed
+void __program_replace(cap_id to, cap_id process);
+
 // (libc's own. cstart.c and the system calls use these)
 void __program_connected(cap_id cap, const char *files);
+void __program_take_over(cap_id from);
 void __program_ended(int status, int signal);
 // (wait: or else these can return -PROGRAM_LATER)
 int __program_read(int fd, void *to, size_t max, bool wait);

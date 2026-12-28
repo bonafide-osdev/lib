@@ -86,6 +86,7 @@ void __signal_arrived(int sig)
 /* ---- Those from whoever started us ---- */
 
 static int waiting; /* how many threads are waiting for one */
+static int listeners; /* how many there are, with those that are running handlers */
 
 static void got_signal(int sig)
 {
@@ -119,6 +120,7 @@ static void *wait_for_signals(void *unused)
 			got_signal(m.signal);
 		__atomic_add_fetch(&waiting, 1, __ATOMIC_ACQ_REL);
 	}
+	__atomic_sub_fetch(&listeners, 1, __ATOMIC_ACQ_REL);
 	return NULL;
 }
 
@@ -130,9 +132,12 @@ static bool start_waiting(void)
 	pthread_attr_setstacksize(&attr, STACK);
 	pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
 	__atomic_add_fetch(&waiting, 1, __ATOMIC_ACQ_REL);
+	__atomic_add_fetch(&listeners, 1, __ATOMIC_ACQ_REL);
 	const bool ok = pthread_create(&thread, &attr, wait_for_signals, NULL) == 0;
-	if (!ok)
+	if (!ok) {
 		__atomic_sub_fetch(&waiting, 1, __ATOMIC_ACQ_REL);
+		__atomic_sub_fetch(&listeners, 1, __ATOMIC_ACQ_REL);
+	}
 	return ok;
 }
 
@@ -150,6 +155,54 @@ bool __signal_message(cap_id from, const void *message, size_t size)
 	if (size == sizeof(*m) && m->type == PROGRAM_SIGNAL)
 		got_signal(m->signal);
 	return true; /* (if it's gone, that thread finds out too) */
+}
+
+/* ---- exec ---- */
+
+void __signals_hold(u32 *were_blocked, u32 *ignored)
+{
+	pthread_mutex_lock(&lock);
+	*were_blocked = blocked;
+	*ignored = 0;
+	for (int i = 1; i < NSIG; i++) {
+		if (actions[i].sa_handler == SIG_IGN)
+			*ignored |= BIT(i);
+	}
+	blocked = ~(sigset_t)0;
+	pthread_mutex_unlock(&lock);
+}
+
+cap_id __signals_leave(void)
+{
+	/* (a thread that's waiting for it gets nothing, and sees that it isn't because it's gone) */
+	return (cap_id){ __atomic_exchange_n(&signals_cap.id, CAP_ALL, __ATOMIC_ACQ_REL) };
+}
+
+#define LEFT_TRIES 100 /* (of 5 ms. It's only that long if a handler is) */
+
+u32 __signals_left(void)
+{
+	/* (one of those threads could have just got one) */
+	pthread_mutex_lock(&lock);
+	const int us = in_handler() ? 1 : 0;
+	pthread_mutex_unlock(&lock);
+	for (int i = 0; i < LEFT_TRIES && __atomic_load_n(&listeners, __ATOMIC_ACQUIRE) > us; i++)
+		thread_sleep(5);
+	pthread_mutex_lock(&lock);
+	const u32 left = pending;
+	pthread_mutex_unlock(&lock);
+	return left;
+}
+
+void __signals_take(u32 now_blocked, u32 ignored)
+{
+	pthread_mutex_lock(&lock);
+	blocked = now_blocked;
+	for (int i = 1; i < NSIG; i++) {
+		if (ignored & BIT(i))
+			actions[i].sa_handler = SIG_IGN;
+	}
+	pthread_mutex_unlock(&lock);
 }
 
 /* ---- What programs call ---- */

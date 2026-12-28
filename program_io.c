@@ -3,11 +3,15 @@
 
 #include <errno.h>
 #include <pthread.h>
+#include <stddef.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "sys/os.h"
 #include "extra/child_files.h"
+#include "extra/file_hooks.h"
 #include "extra/program_io.h"
+#include "extra/signals.h"
 #include "extra/stdio_hooks.h"
 
 static cap_id connection = { CAP_ALL };
@@ -18,7 +22,7 @@ static union {
 } m;
 
 /* Send what's in m, and get the answer. (With the lock) Returns the answer's length, or -EIO or another of errno's */
-static int talk(u32 type, int fd, size_t length, size_t data)
+static int talk_with(u32 type, int fd, size_t length, size_t data, cap_id *cap)
 {
 	m.io.type = type;
 	m.io.data_length = sizeof(program_io) - 2 * sizeof(u32) + data;
@@ -26,11 +30,16 @@ static int talk(u32 type, int fd, size_t length, size_t data)
 	m.io.status = fd;
 	cap_id from = connection;
 	size_t size = 0;
-	if (connection.id != CAP_ALL && ipc_reply(connection, &m, sizeof(program_io) + data, NULL, 0))
+	if (connection.id != CAP_ALL && ipc_reply(connection, &m, sizeof(program_io) + data, cap, cap != NULL ? 1 : 0))
 		size = ipc_recv(&from, &m, sizeof(m), NULL, 0, true);
 	if (size < sizeof(program_io) || m.io.type != type || m.io.length > PROGRAM_IO_MAX)
 		return -EIO;
 	return m.io.status < 0 ? m.io.status : (int)m.io.length;
+}
+
+static int talk(u32 type, int fd, size_t length, size_t data)
+{
+	return talk_with(type, fd, length, data, NULL);
 }
 
 /* (with the lock) Let other threads have a turn while this one waits. tries is how many times it's been */
@@ -141,4 +150,100 @@ void __program_ended(int status, int signal)
 	ipc_reply(connection, &ended, sizeof(ended), NULL, 0);
 	cap_destroy(connection);
 	connection.id = CAP_ALL;
+}
+
+/* ---- exec, in the old program ---- */
+
+static cap_id next = { CAP_ALL }; /* the new one */
+
+bool __program_can_be_replaced(void)
+{
+	return connection.id != CAP_ALL && __files_can_move();
+}
+
+static int give_file(program_file *f, size_t size)
+{
+	program_file answer;
+	cap_id from = next;
+	if (!ipc_reply(next, f, size, NULL, 0) || ipc_recv(&from, &answer, sizeof(answer), NULL, 0, true) != sizeof(answer))
+		return -EIO;
+	return answer.status;
+}
+
+/* (with the lock) */
+static void close_given(int fd)
+{
+	talk(PROGRAM_CLOSE, fd, 0, 0);
+}
+
+#define LOCK_TRIES 50 /* (of 10 ms) */
+
+/* (another thread can have it for as long as nobody types anything) */
+static bool try_lock(void)
+{
+	for (int i = 0; i < LOCK_TRIES; i++) {
+		if (pthread_mutex_trylock(&lock) == 0)
+			return true;
+		thread_sleep(10);
+	}
+	return false;
+}
+
+void __program_replace(cap_id to, cap_id process)
+{
+	program_become b = { .type = PROGRAM_BECOME, .data_length = sizeof(b) - 2 * sizeof(u32),
+		.terminal_in = terminal_in, .terminal_out = terminal_out };
+	next = to;
+	if (__files_move(give_file) != 0 || !try_lock())
+		return;
+	/* (from here there's no way back. If whoever started us is gone, the new one finds that out) */
+	b.alarm = alarm(0);
+	__signals_hold(&b.blocked, &b.ignored);
+	talk_with(PROGRAM_REPLACED, 0, 0, 0, &process);
+	__files_leave(close_given);
+	cap_id caps[2] = { connection, __signals_leave() };
+	connection.id = CAP_ALL;
+	ipc_reply(next, &b, sizeof(b), caps, caps[1].id != CAP_ALL ? 2 : 1);
+	b.type = PROGRAM_PENDING;
+	b.set = __signals_left(); /* (no more can come, now that it has that cap) */
+	ipc_reply(next, &b, sizeof(b), NULL, 0);
+	process_exit();
+}
+
+/* ---- and in the new one ---- */
+
+void __program_take_over(cap_id old)
+{
+	union {
+		program_file file;
+		program_become become;
+		char space[sizeof(program_file) + FILE_PATH_MAX];
+	} got;
+	__child_files_use(NULL); /* (all that it has comes from the other one) */
+	while (1) {
+		cap_id from = old, caps[2] = { { 0 }, { 0 } };
+		const size_t size = ipc_recv(&from, &got, sizeof(got), caps, 2, true);
+		if (size > offsetof(program_file, path) && got.file.type == PROGRAM_FILE) {
+			got.file.status = __files_taken(&got.file, size);
+			got.file.data_length = sizeof(got.file) - 2 * sizeof(u32);
+			ipc_reply(old, &got, sizeof(got.file), NULL, 0);
+		} else if (size == sizeof(got.become) && got.become.type == PROGRAM_BECOME && caps[0].id != 0) {
+			__program_connected(caps[0], NULL);
+			terminal_in = got.become.terminal_in;
+			terminal_out = got.become.terminal_out;
+			__signals_take(got.become.blocked, got.become.ignored);
+			if (caps[1].id != 0)
+				__signals_from(caps[1]);
+			alarm(got.become.alarm);
+		} else if (size == sizeof(got.become) && got.become.type == PROGRAM_PENDING) {
+			break;
+		} else {
+			process_exit(); /* (it couldn't, or it's been killed) */
+		}
+	}
+	cap_destroy(old);
+	for (int i = 1; i < 32; i++) {
+		if (got.become.set & (1u << i))
+			__signal_arrived(i);
+	}
 }
