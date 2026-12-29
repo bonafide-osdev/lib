@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Scott Parlane
+// SPDX-License-Identifier: LGPL-3.0-only
+
 #ifndef _EXTRA_FILE_HOOKS_H
 #define _EXTRA_FILE_HOOKS_H
 

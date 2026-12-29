@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Scott Parlane
+// SPDX-License-Identifier: LGPL-3.0-only
+
 /* What programs written for unix call, that BFOS has little to say about. What needs more than libc (such as
  * starting programs, and reading directories) is in libauth and libvfs */
 

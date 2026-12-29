@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Scott Parlane
+// SPDX-License-Identifier: LGPL-3.0-only
+
 /*
  * Shared libraries' constructors and destructors. (A program without any
  * shared libraries has none of these: they're in its own lists)
