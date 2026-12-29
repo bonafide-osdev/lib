@@ -128,15 +128,15 @@ static clock_t fs_times(int *error, struct tms *buf)
 	return fail(error, ENOSYS); /* (the kernel doesn't say) */
 }
 
-/* To where __libc_set_stdio says. Or to wherever the kernel's debug output goes, if that's the screen too. Or to the
- * debug port, which bochs and qemu print. In one instruction, so that
+/* To where __libc_set_stdio says. Or to wherever the kernel's debug output goes, if that's what someone's looking at:
+ * the screen, or the serial port. Or to the debug port, which bochs and qemu print. In one instruction, so that
  * two programs' lines are less likely to be mixed up */
 ssize_t terminal_write(int fd, const void *buf, size_t count)
 {
 	(void)fd;
 	if (hooks && hooks->write(buf, count))
 		return count;
-#ifdef OUT_SCREEN
+#if defined(OUT_SCREEN) || defined(OUT_SERIAL)
 	for (size_t i = 0; i < count; i++)
 		debug_char(((const char *)buf)[i]);
 #else
