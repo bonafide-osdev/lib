@@ -19,6 +19,9 @@ extern "C" {
 void *balloc(size_t size);
 bool bunalloc(pointer address,size_t size);
 void *palloc(pointer address, size_t size);
+// The same, for a screen's memory: what's written there can wait, and go together with what's next to it. It's a lot faster,
+// but it doesn't always get there in order
+void *palloc_combining(pointer address, size_t size);
 bool virt_copy(pointer src, pointer dest, size_t size);
 
 // Multiboot
