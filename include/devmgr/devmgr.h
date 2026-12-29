@@ -24,6 +24,7 @@
 #define DEVMGR_BUS_CONNECT 0xDBC0
 #define DEVMGR_DEVICE_CONNECT 0xDDC0
 #define DEVMGR_DEVICE_GONE 0xDD60
+#define DEVMGR_DEVICE_RESET 0xDDE5
 
 // What every packet that devmgr is sent (or sends) starts with. (devmgr_mesgs.d
 // in devmgr has all of these too, for D)
@@ -91,7 +92,8 @@ typedef struct devmgr_dbc_s {
 // What can be asked about a device
 typedef enum { devmgr_none, devmgr_io, devmgr_irq, devmgr_mem, devmgr_vendev, devmgr_cust, devmgr_class,
 	devmgr_off // (only devmgr asks this) its driver has ended, so it has to stop: once this is answered, it can't use
-	           // the system's memory, or its interrupt, until a driver asks where its ports or memory are
+	           // the system's memory, or its interrupt, until a driver asks where its ports or memory are.
+	           // (start isn't 0 if it could still finish something then, so it has to be reset first)
 } devmgr_info_type;
 
 // devmgr_irq's answer is 0 if it hasn't got one that can be waited for. A driver says which it can use (in extra):
@@ -223,8 +225,9 @@ typedef struct devmgr_ddl_s {
 // with a DEVMGR_ADD_DRIVER, or with this if it can't
 typedef enum {
 	devmgr_over_end = 1, // end it, if it hasn't
-	devmgr_over_forget, // it's ended, and its devices are off: so anything can use its memory
-	devmgr_over_again // the same, and then start it again
+	devmgr_over_forget, // it's ended, and its devices are off. (They could still write to its memory, so that's kept)
+	devmgr_over_again, // the same, and then start it again
+	devmgr_over_unused // its devices have been reset since the ones that have ended: so anything can use their memory
 } devmgr_over;
 typedef struct devmgr_ddo_s {
 	devmgr_packet header;
@@ -284,6 +287,9 @@ bool devmgr_driv_find_class(const char *bus, u32 sort, u32 mask);
 bool devmgr_dev_get_info(u32 dev, devmgr_info_type dit, u32 extra);
 // Ask for a cap to talk to the driver of the bus that it's on. It comes with a DEVMGR_DEVICE_CONNECT
 bool devmgr_dev_connect(u32 dev);
+// Say that it's been reset, so it won't finish anything that it was doing for a driver that has ended. Until then
+// nothing else gets that driver's memory. Each driver whose device uses memory has to say this when it starts
+bool devmgr_dev_was_reset(u32 dev);
 // There's a device that isn't on a bus, so nothing else could find it (Did is our id
 // for it). This waits for devmgr's id for it, and returns that (0: it didn't work).
 // (A message about something else is lost: so do this before asking for anything)
