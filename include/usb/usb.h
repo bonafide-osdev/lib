@@ -1,7 +1,7 @@
 //              ---- usb.h ----
 // this source code (making up part of the USB interface)
-// is copyright 2008 ScottNZ LTD, ALL RIGHTS RESERVED
-// this code is covered by the BGL (BFOS Global License)
+// is copyright 2026 Scott Parlane
+// SPDX-License-Identifier: LGPL-3.0-only
 
 // What a USB device's driver and the USB controller's say to each other. Each of a device's interfaces is a device to
 // devmgr, so a keyboard with a mouse in it can have a driver for each. libusb has functions for all of this.

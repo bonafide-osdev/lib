@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Scott Parlane
+// SPDX-License-Identifier: LGPL-3.0-only
+
 // this is the header file for libdraw, which draws into memory
 // all the functions should be prefixed draw_
 

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Scott Parlane
+// SPDX-License-Identifier: LGPL-3.0-only
+
 /* What this program has started: see extra/children.h. A thread for each does what it asks (reading and writing the
  * files that this program gave it) until it ends */
 

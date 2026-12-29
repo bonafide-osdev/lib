@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Scott Parlane
+// SPDX-License-Identifier: LGPL-3.0-only
+
 /* Symbolic links. VFS follows them, so this is only for what's about the links themselves (and files.c has lstat) */
 
 #include <errno.h>

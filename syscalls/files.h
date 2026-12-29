@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Scott Parlane
+// SPDX-License-Identifier: LGPL-3.0-only
+
 /* The system calls that are for files (see libc-syscalls.h) */
 
 #ifndef files_h

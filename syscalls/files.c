@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Scott Parlane
+// SPDX-License-Identifier: LGPL-3.0-only
+
 /* Files (and what else has a file descriptor), for newlib. Nothing else knows that one is open: this remembers what it's
  * called, and where in it the program is up to. (So if it's deleted, it's gone) */
 

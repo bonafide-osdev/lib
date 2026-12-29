@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Scott Parlane
+// SPDX-License-Identifier: LGPL-3.0-only
+
 /* Pipes. They're in this program's memory: what it starts asks it to read and write them (see
  * extra/child_files.h) */
 

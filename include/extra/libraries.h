@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Scott Parlane
+// SPDX-License-Identifier: LGPL-3.0-only
+
 // The shared libraries that a program has: loader fills this in before it starts, for how it
 // starts (cstart.c) to call their constructors. It's in libc.so.
 
