@@ -39,6 +39,10 @@ void *palloc(pointer address, size_t size){
 	syscall( 2 , address , size , 0 , 0 , void * );
 }
 
+void *palloc_combining(pointer address, size_t size){
+	syscall( 2 , address , size , true , 0 , void * );
+}
+
 
 // Maps physical mem at src to dest
 bool virt_copy(pointer src, pointer dest, size_t size){
