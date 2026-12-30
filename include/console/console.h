@@ -12,7 +12,9 @@ typedef struct console_s {
 #define CONSOLE_MODE 0xC81
 #define CONSOLE_IDENT_OUTPUT 0xC10
 #define CONSOLE_IDENT_INPUT 0xC11
+#define CONSOLE_IDENT_POINTER 0xC12
 #define CONSOLE_KEYPRESS 0xC69
+#define CONSOLE_POINTER 0xC6A
 #define CONSOLE_CREATE_US 0xCC5
 #define CONSOLE_OUTPUT_US 0xC05
 #define CONSOLE_GET_INPUT_US 0xC615
@@ -53,8 +55,8 @@ typedef struct console_append_s {
 	char data[]; // (there's no 0 at the end: data_length is how much there is)
 } console_append_mesg;
 
-// (CONSOLE_IDENT_OUTPUT, CONSOLE_IDENT_INPUT) a driver tells the console about a
-// screen, or a keyboard. The console sends it back with its id
+// (CONSOLE_IDENT_OUTPUT, CONSOLE_IDENT_INPUT, CONSOLE_IDENT_POINTER) a driver tells the
+// console about a screen, a keyboard, or a mouse. The console sends it back with its id
 typedef struct console_ident_s {
 	console_packet header;
 	u32 conid; // from the console
@@ -85,15 +87,30 @@ enum {
 	CONSOLE_KEY_INSERT,
 };
 
-// (CONSOLE_KEYPRESS) a key was pressed on a keyboard
+// A key that's held is pressed again and again, until it's let go
+enum { CONSOLE_KEY_PRESSED = 0, CONSOLE_KEY_AGAIN, CONSOLE_KEY_RELEASED };
+
+// (CONSOLE_KEYPRESS) a key was pressed on a keyboard, or let go. That's any of them: shift
+// and the locks too
 typedef struct console_keypress_s {
 	console_packet header;
 	u32 id; // from the console
 	u32 keymasks; // CONSOLE_KP_*
-	u8 scancode;
-	u8 value; // its char, or a CONSOLE_KEY_*
-	u8 pad[2];
+	u8 scancode; // (0 if its keyboard doesn't have those)
+	u8 value; // its char, or a CONSOLE_KEY_*. 0: it doesn't have one, or it was let go
+	u8 key; // which one it is, whatever's printed on it: USB's number for it (see con/keys.h)
+	u8 state; // CONSOLE_KEY_PRESSED, ...
 } console_keypress;
+
+// (CONSOLE_POINTER) a mouse was moved, or its buttons or wheel were used
+typedef struct console_pointer_s {
+	console_packet header;
+	u32 id; // from the console
+	u32 buttons; // all that are pressed now. (a bit for each: left, right, middle, and then any others)
+	s32 x, y; // how far it's moved since the last one: to the right, and down
+	s32 wheel, sideways; // how far its wheel was turned: away from the user, and to the right
+} console_pointer;
+#define CONSOLE_WHEEL_NOTCH 120 // (what one notch is. Some wheels can do less than one)
 
 // Programs in user-space (US) have consoles of their own. libcon's con/con.h is for
 // these
