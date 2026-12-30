@@ -31,6 +31,8 @@
 #define SESSION_FILL 0x6E47
 #define SESSION_SHOW 0x6E48
 #define SESSION_CLOSE 0x6E49
+#define SESSION_COPY 0x6E4A
+#define SESSION_PASTE 0x6E4B
 
 // (SESSION_HELLO) the first thing that a program says, and the session's answer
 typedef struct session_hello_s {
@@ -86,8 +88,31 @@ typedef struct session_about_s {
 	u32 window;
 } session_about;
 
+// The session keeps the last text that was copied in any of its windows. Only a program that has the keyboard can change it,
+// or see it. (So one that's in the background can't watch what's copied)
+#define SESSION_TEXT 4096 // the most of it in one packet
+#define SESSION_COPY_MAX 65536 // and altogether
+
+// (SESSION_COPY) some of the text that's to be kept instead: they're in order, and it's copied once they've all come.
+// (SESSION_PASTED) and some of what is kept, from a session
+typedef struct session_text_s {
+	graphics_packet header;
+	u32 number; // (SESSION_PASTED) which copy this is of: it's another number once something else has been copied
+	u32 total; // how much text there is
+	u32 at; // where this is in it
+	char text[]; // (there's no 0 at the end)
+} session_text;
+
+// (SESSION_PASTE) what's the text from here on ? The answer's a SESSION_PASTED (as well as the GRAPHICS_TAKEN). It has
+// nothing in it if there's no more, or if this program can't see it now
+typedef struct session_paste_s {
+	graphics_packet header;
+	u32 at;
+} session_paste;
+
 // ---- From a session ----
 #define SESSION_EVENT 0x6E50
+#define SESSION_PASTED 0x6E51
 
 // (SESSION_EVENT) something happened to a window
 typedef struct session_event_s {

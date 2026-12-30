@@ -201,6 +201,7 @@ typedef struct console_destroy_s {
 #define CONSOLE_VIEW_US 0xC1E3
 #define CONSOLE_VIEW_KEY_US 0xC1E4
 #define CONSOLE_VIEW_BACK_US 0xC1E5
+#define CONSOLE_VIEW_TYPE_US 0xC1E6
 
 // (CONSOLE_VIEW_US) a program wants to know what's in one of its places, once that isn't what it was last told. (So it asks
 // again after each answer, once it's shown that, and always gets the latest)
@@ -231,6 +232,15 @@ typedef struct console_view_back_s {
 	s32 rows; // how much further back (or forward, if it's less than 0. As far as there is, if that's too many)
 	u32 pad;
 } console_view_back;
+
+// (CONSOLE_VIEW_TYPE_US) type all of this, as if each was a key. The program gets them as fast as it asks, after whatever
+// else is waiting. (There's no answer. Ctrl-C forgets the rest of it)
+typedef struct console_view_type_s {
+	console_packet header;
+	u64 place;
+	char text[]; // (there's no 0 at the end. CONSOLE_MAX_OUTPUT at most)
+} console_view_type;
+#define CONSOLE_TYPE_WAITING 131072 // the most of it that can wait
 
 // (CONSOLE_VIEW_KEY_US) a key was pressed there. (There's no answer)
 typedef struct console_view_key_s {

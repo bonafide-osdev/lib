@@ -68,6 +68,13 @@ typedef struct ge_event_s {
 // Wait for the next thing to happen. false: the session has gone, and all of the windows with it
 bool ge_wait(ge_event *event);
 
+// Copy some text, for any of the user's windows. (Only while one of ours has the keyboard, and SESSION_COPY_MAX at most.)
+// false: it's too long
+bool ge_copy(const char *text, size_t length);
+// What was copied last, with a 0 at the end. (free it.) It's from any program, so it could have anything in it. NULL: nothing
+// has been, or it can't be seen now
+char *ge_paste(void);
+
 // Have ge_wait listen to every other cap too, and give what they say to this. (A size of 0: the other end has gone.) No
 // other thread can wait for a message then, as ge_wait could get it. false: no memory
 bool ge_others(void (*other)(cap_id from, const void *message, size_t size));

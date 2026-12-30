@@ -48,6 +48,7 @@ widget *widget_grow(widget *w, bool wide, bool high); // It gets some of the roo
 widget *widget_space(void); // Nothing, that grows. (It moves the rest to the other end)
 
 // ---- What there is ----
+// (Ctrl-C copies what's in one that has the keyboard, and Ctrl-V puts what was copied in a line that's typed in)
 widget *widget_label(const char *text);
 void widget_label_set(widget *label, const char *text);
 
