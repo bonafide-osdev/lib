@@ -11,6 +11,7 @@
 #define AUTH_SERVICE_CAP 0xA5C
 #define AUTH_BECOME_USER 0xAB0
 #define AUTH_GET_MOUNT 0xAB5
+#define AUTH_OFFER_SERVICE 0xAA7
 
 typedef struct user_s {
 	u64 uid;
@@ -47,6 +48,14 @@ typedef struct auth_service_cap_s {
 #define AUTH_RIGHT_NETWORK 1 // say what the network cards' addresses are
 #define AUTH_RIGHT_DRIVERS 2 // restart drivers
 
+// (AUTH_OFFER_SERVICE) a user's program is a service, only for that user's other programs. The data is
+// its name. There can't be one with that name already (the system's, or theirs), and it's only until
+// the program ends. auth's answer is one of these. Then it's sent an AUTH_SERVICE_CAP for each client
+typedef struct auth_offered_s {
+	auth_packet header;
+	u32 ok;
+} auth_offered;
+
 // (AUTH_AUTH_USER) is this really that user ? auth sends it back, with the answer.
 // (AUTH_BECOME_USER) the same, and if it is, the program that asked is that user's
 // from then on
@@ -82,6 +91,9 @@ bool auth_user_compare(user_t u1, user_t u2); // are they the same user?
 // A new cap to talk to a program with ("devmgr", ...). It's 0 if there isn't one.
 // (Another thread that's waiting for any message could get the answer to this)
 cap_id auth_get_service(const char *name);
+// Be a service with this name, for programs of the same user. false: there's one already, or it can't be
+// (nobody's logged in to this program)
+bool auth_offer_service(const char *name);
 // This program is that user's from now on: services are told so when it gets caps for
 // them. false: that isn't their password
 bool auth_become_user(const char *name, const char *pass);
