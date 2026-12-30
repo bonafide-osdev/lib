@@ -2,6 +2,7 @@
 #define _CONSOLE_H
 
 #include "sys/types.h"
+#include "sys/cap.h"
 
 typedef struct console_s {
 	u64 id;
@@ -13,6 +14,8 @@ typedef struct console_s {
 #define CONSOLE_IDENT_OUTPUT 0xC10
 #define CONSOLE_IDENT_INPUT 0xC11
 #define CONSOLE_IDENT_POINTER 0xC12
+#define CONSOLE_SCREEN_SIZE 0xC13
+#define CONSOLE_SCREEN_LEND 0xC1E
 #define CONSOLE_KEYPRESS 0xC69
 #define CONSOLE_POINTER 0xC6A
 #define CONSOLE_CREATE_US 0xCC5
@@ -40,8 +43,9 @@ typedef struct console_draw_instruct_s {
 	char data[]; // console_text's (there's no 0 at the end)
 } console_draw_instruct;
 
-// A screen is either only drawn on, or printed to (and it can be drawn on too)
-typedef enum { console_nnone, console_draw, console_append } console_mode;
+// A screen is either only drawn on, or printed to (and it can be drawn on too). Or it shows what the graphics engine has
+// drawn (see graphics/engine.h)
+typedef enum { console_nnone, console_draw, console_append, console_windows } console_mode;
 
 // (CONSOLE_MODE) the console says which. This clears the screen
 typedef struct console_mode_switch_s {
@@ -62,6 +66,20 @@ typedef struct console_ident_s {
 	u32 conid; // from the console
 	u32 drivid; // the driver's id for it
 } console_ident;
+
+// (CONSOLE_SCREEN_SIZE) a screen's driver can show pixels too, and has this many
+typedef struct console_screen_size_s {
+	console_packet header;
+	u32 id; // from the console
+	u32 width;
+	u32 height;
+} console_screen_size;
+
+// (CONSOLE_SCREEN_LEND) the console tells that driver that the graphics engine can draw on it, while it's in that mode
+typedef struct console_screen_lend_s {
+	console_packet header;
+	cap_id cap; // to talk to the engine with
+} console_screen_lend;
 
 // What else was pressed at the time
 #define CONSOLE_KP_SHIFT 0x01
