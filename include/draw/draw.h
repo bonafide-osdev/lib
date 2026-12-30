@@ -27,6 +27,9 @@ typedef struct draw_picture_s {
 void draw_fill(const draw_picture *on, int x, int y, int width, int height, draw_colour colour);
 // A rectangle of another picture. (Or the same one, even if some of it's in both)
 void draw_copy(const draw_picture *on, int x, int y, const draw_picture *from, int from_x, int from_y, int width, int height);
+// The same, but some of it can be seen through: the top 8 bits of each pixel are how solid it is (255 is all of it), and its
+// colours have already been made that much darker. (They can't be the same picture)
+void draw_blend(const draw_picture *on, int x, int y, const draw_picture *from, int from_x, int from_y, int width, int height);
 
 // A font. Every character is the same size
 typedef struct draw_font {
