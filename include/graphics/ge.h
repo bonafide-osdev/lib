@@ -45,7 +45,7 @@ void ge_show(ge_window *w);
 
 typedef struct ge_event_s {
 	enum {
-		GE_KEY, // key was pressed (or let go)
+		GE_KEY, // key was pressed (or let go, or is still held)
 		GE_MOVE, // the mouse is at x, y in it. (These can be outside of it, while a button's held)
 		GE_GONE, // the mouse isn't in it now
 		GE_BUTTON, // button was pressed (or let go), at x, y
@@ -53,17 +53,23 @@ typedef struct ge_event_s {
 		GE_SIZE, // someone wants it to be x by y: see ge_size
 		GE_CLOSE, // someone wants it closed
 		GE_KEYBOARD, // pressed: keys are for it now, or they aren't any more
+		GE_OTHER, // ge_others' function was given something
 	} type;
 	ge_window *window;
 	u8 key; // (see con/keys.h)
 	char character; // what that types, on a US keyboard (0: nothing, or it was let go)
 	u8 button; // (0: left, 1: right, 2: middle)
 	bool pressed;
+	bool again; // (GE_KEY: pressed is set too)
 	int x, y;
 	u32 modifiers; // SESSION_MODIFIER_*
 } ge_event;
 
 // Wait for the next thing to happen. false: the session has gone, and all of the windows with it
 bool ge_wait(ge_event *event);
+
+// Have ge_wait listen to every other cap too, and give what they say to this. (A size of 0: the other end has gone.) No
+// other thread can wait for a message then, as ge_wait could get it. false: no memory
+bool ge_others(void (*other)(cap_id from, const void *message, size_t size));
 
 #endif

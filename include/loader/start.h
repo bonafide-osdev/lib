@@ -12,6 +12,8 @@
 
 #define LOADER_START 0x10AD
 
+#define PROGRAM_PATH_MAX 256 // the longest path of one (with the 0)
+
 // (LOADER_START) start a program. loader sends it back, with the answer
 typedef struct loader_start_s {
 	u32 type;
@@ -22,7 +24,7 @@ typedef struct loader_start_s {
 	bool connect; // send three caps with the answer: one to talk to it (see extra/program_io.h), one to send it
 	              // signals with (see extra/signals.h), and its process
 	bool process; // or only send the last of those
-	char name[256]; // ("crash", or a path for VFS: "/dir/program.bin". It's ended by a 0)
+	char name[PROGRAM_PATH_MAX]; // ("crash", or a path for VFS: "/dir/program.bin". It's ended by a 0)
 	bool replaces; // (with connect) it takes the place of the one that asks, whose pid this has: see PROGRAM_REPLACES
 	u32 pid; // (the answer has it)
 	u32 count; // how many arguments it has (0: only its name)
@@ -83,6 +85,9 @@ typedef struct program_details_s {
 	bool replaces; // it's to take this one's place (exec does that)
 } program_details;
 bool program_run_with(const program_details *d, program *p);
+// Where's the file of a program that's only a name ? It's looked for where PATH says (or in the usual places, if there isn't one),
+// with or without a .bin at the end
+bool program_find(const char *name, char path[PROGRAM_PATH_MAX]);
 #define PROGRAM_CRASHED -1000 // it ended without saying
 #define PROGRAM_STOPPED -1001 // it was Ctrl-C
 #define PROGRAM_SIGNALLED(SIGNAL) (-1100 - (SIGNAL)) // it was another signal

@@ -139,6 +139,7 @@ typedef struct console_create_s {
 	console_packet header;
 	u32 width;
 	u32 height;
+	u64 place; // where someone wants to see it (see CONSOLE_VIEW_US. 0: nowhere)
 	char name[]; // for listing. (there's no 0 at the end)
 } console_create;
 
@@ -191,5 +192,41 @@ typedef struct console_destroy_s {
 } console_destroy;
 
 #define CONSOLE_MAX_OUTPUT 2048 // the most data that one can have
+
+// A program can also show its user's consoles somewhere else, such as in a window. It makes a place for one, and the next
+// that's created for that place is shown there. libcon asks for the one that's in this environment variable (in hex), so
+// it's for a program that was started with that
+#define CONSOLE_PLACE "CONSOLE_PLACE"
+
+#define CONSOLE_VIEW_US 0xC1E3
+#define CONSOLE_VIEW_KEY_US 0xC1E4
+
+// (CONSOLE_VIEW_US) a program wants to know what's in one of its places, once that isn't what it was last told. (So it asks
+// again after each answer, once it's shown that, and always gets the latest)
+typedef struct console_view_s {
+	console_packet header;
+	u64 place; // 0: it wants a new one. (That's answered now)
+} console_view;
+
+// (CONSOLE_VIEW_US) the answer
+typedef struct console_view_answer_s {
+	console_packet header;
+	u64 place; // (0: it couldn't be made)
+	u32 width, height; // the console's. (0: there isn't one there now)
+	u32 cursor_x, cursor_y; // (cursor_x is width if the row's full)
+	u32 row, rows; // which are in this. If that isn't all of them, the rest are in the next answers
+	char name[64]; // (ended by a 0)
+	char text[]; // rows * width
+} console_view_answer;
+#define CONSOLE_VIEW_TEXT 8192 // the most text in one
+
+// (CONSOLE_VIEW_KEY_US) a key was pressed there. (There's no answer)
+typedef struct console_view_key_s {
+	console_packet header;
+	u64 place;
+	u32 keymasks; // CONSOLE_KP_*
+	u8 value; // its char, or a CONSOLE_KEY_*
+	u8 pad[3];
+} console_view_key;
 
 #endif
