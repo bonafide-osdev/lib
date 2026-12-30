@@ -200,6 +200,7 @@ typedef struct console_destroy_s {
 
 #define CONSOLE_VIEW_US 0xC1E3
 #define CONSOLE_VIEW_KEY_US 0xC1E4
+#define CONSOLE_VIEW_BACK_US 0xC1E5
 
 // (CONSOLE_VIEW_US) a program wants to know what's in one of its places, once that isn't what it was last told. (So it asks
 // again after each answer, once it's shown that, and always gets the latest)
@@ -214,11 +215,22 @@ typedef struct console_view_answer_s {
 	u64 place; // (0: it couldn't be made)
 	u32 width, height; // the console's. (0: there isn't one there now)
 	u32 cursor_x, cursor_y; // (cursor_x is width if the row's full)
+	u32 back; // how many rows back from the latest this is (see CONSOLE_VIEW_BACK_US)
+	u32 most; // and how many it could be
 	u32 row, rows; // which are in this. If that isn't all of them, the rest are in the next answers
 	char name[64]; // (ended by a 0)
 	char text[]; // rows * width
 } console_view_answer;
 #define CONSOLE_VIEW_TEXT 8192 // the most text in one
+
+// (CONSOLE_VIEW_BACK_US) show what was there before. It's the same rows until this says otherwise or a key's typed, even if
+// more is printed. (There's no answer to this, but there will be one to CONSOLE_VIEW_US)
+typedef struct console_view_back_s {
+	console_packet header;
+	u64 place;
+	s32 rows; // how much further back (or forward, if it's less than 0. As far as there is, if that's too many)
+	u32 pad;
+} console_view_back;
 
 // (CONSOLE_VIEW_KEY_US) a key was pressed there. (There's no answer)
 typedef struct console_view_key_s {
