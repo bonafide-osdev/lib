@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Scott Parlane
 // SPDX-License-Identifier: LGPL-3.0-only
 
-// What the graphics engine (GE), the console and a screen's driver say to each other.
+// What the graphics engine (GE), the console, a screen's driver and a session say to each other.
 // The console has the screens, keyboards and mice, and lends them to GE when someone wants their windows. GE shares some
 // memory with the screen's driver, draws in that, and says which parts to show. So GE doesn't need any right to use hardware
 
@@ -12,7 +12,8 @@
 #include "sys/cap.h"
 #include "console/console.h"
 
-#define GRAPHICS_SERVICE "graphics-engine" // (for auth_get_service. Only the system can use it for now)
+// (for auth_get_service.) If the system uses this, it's the console. If it's a user, it's one of their sessions
+#define GRAPHICS_SERVICE "graphics-engine"
 
 // What every one of these starts with
 typedef struct graphics_packet_s {
@@ -93,5 +94,23 @@ typedef struct graphics_show_s {
 	u32 count;
 	graphics_rect rect[GRAPHICS_RECTS];
 } graphics_show_packet;
+
+// ---- Between GE and a session ----
+// A session is some programs' windows, which are shown on any screen that its user is looking at. What they say to each
+// other is xw-multiplexer's protocol (GE has it, in xwm.h): it's one long stream of bytes each way, in as many of these
+// packets as it takes
+#define GRAPHICS_DATA 0x6E30
+#define GRAPHICS_TAKEN 0x6E31
+
+#define GRAPHICS_DATA_MAX 4096 // the most that one can have
+#define GRAPHICS_DATA_WAITING 3 // how many can be sent before the other end says that it's taken one
+
+// (GRAPHICS_DATA) the next bytes
+typedef struct graphics_data_s {
+	graphics_packet header;
+	u8 data[]; // (data_length is how much there is)
+} graphics_data;
+
+// (GRAPHICS_TAKEN) one of those has been dealt with. This is only a graphics_packet
 
 #endif
