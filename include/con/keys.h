@@ -11,6 +11,8 @@
 
 enum {
 	KEY_A = 0x04, // (up to z)
+	KEY_C = KEY_A + 2,
+	KEY_V = KEY_A + 21,
 	KEY_1 = 0x1E, // (up to 9, and then 0)
 	KEY_ENTER = 0x28,
 	KEY_ESCAPE,
