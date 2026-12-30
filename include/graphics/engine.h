@@ -27,6 +27,7 @@ typedef struct graphics_packet_s {
 #define GRAPHICS_LEAVE 0x6E12
 #define GRAPHICS_KEY 0x6E13
 #define GRAPHICS_POINTER 0x6E14
+#define GRAPHICS_SEAT 0x6E15
 
 // (GRAPHICS_SCREEN) there's a screen, and a cap to talk to its driver with is sent with this. If GE knew one with this id,
 // its driver has been started again
@@ -52,7 +53,7 @@ typedef struct graphics_leave_s {
 } graphics_leave;
 
 // (GRAPHICS_KEY, GRAPHICS_POINTER) a key or a mouse was used. A seat is a keyboard and mouse that someone uses together:
-// each has a pointer, and a window that its keys are for. (For now they're all seat 1)
+// each has a pointer, and a window that its keys are for. Every one is in seat 1 until someone asks for another
 typedef struct graphics_key_s {
 	graphics_packet header;
 	u32 screen;
@@ -65,6 +66,18 @@ typedef struct graphics_pointer_s {
 	u32 seat;
 	console_pointer pointer;
 } graphics_pointer;
+
+// (GRAPHICS_SEAT) there's another seat, or there isn't
+typedef struct graphics_seat_s {
+	graphics_packet header;
+	u32 screen;
+	u32 seat;
+	enum {
+		GRAPHICS_SEAT_WAITING, // it has a keyboard. The next mouse that's clicked is its too (until then they're all others')
+		GRAPHICS_SEAT_READY, // and that's happened
+		GRAPHICS_SEAT_GONE, // what it had is seat 1's again
+	} state;
+} graphics_seat;
 
 // ---- Between GE and a screen's driver ----
 #define GRAPHICS_STRIP 0x6E20

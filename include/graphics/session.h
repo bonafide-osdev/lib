@@ -100,7 +100,8 @@ typedef struct session_event_s {
 	u32 modifiers; // SESSION_MODIFIER_*: which are held now
 } session_event;
 
-#define SESSION_EVENT_KEY 1 // number: which key (see con/keys.h). pressed: or it was let go
+#define SESSION_EVENT_KEY 1 // number: which key (see con/keys.h). pressed: or it was let go, or SESSION_KEY_AGAIN
+#define SESSION_KEY_AGAIN 2 // it's still held (this comes again and again, for the last one that was pressed)
 #define SESSION_EVENT_MOVE 2 // the mouse is at x, y in it now
 #define SESSION_EVENT_GONE 3 // the mouse isn't in it now
 #define SESSION_EVENT_BUTTON 4 // number: which button (0: left, 1: right, 2: middle, and then any others). pressed
