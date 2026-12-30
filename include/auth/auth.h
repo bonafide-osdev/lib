@@ -97,9 +97,11 @@ bool auth_offer_service(const char *name);
 // This program is that user's from now on: services are told so when it gets caps for
 // them. false: that isn't their password
 bool auth_become_user(const char *name, const char *pass);
+// Is this really that user ? Returns who they are (0: that isn't their password). This program stays whose it is
+u32 auth_check_user(const char *name, const char *pass);
 // Get one of a user's mount points. false: there isn't one with this index
 bool auth_get_mount(u32 user, u32 index, auth_get_mount_t *mount);
-// auth can say that someone has a cap for us (AUTH_SERVICE_CAP) while those three wait
+// auth can say that someone has a cap for us (AUTH_SERVICE_CAP) while any of those wait
 // for its answer. This gets the next of them. false: there are no more
 bool auth_kept_client(auth_service_cap *client);
 
