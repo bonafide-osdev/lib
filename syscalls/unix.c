@@ -21,6 +21,7 @@
 #include "extra/child_files.h"
 #include "extra/file_hooks.h"
 #include "sys/os.h"
+#include "files.h"
 
 #define PAGE 4096
 
@@ -79,58 +80,74 @@ int getrusage(int who, struct rusage *usage)
 	return 0;
 }
 
-/* ---- Users and permissions: a file has neither ---- */
+/* ---- Users and permissions. A user's group has the same number as they do ---- */
 
-uid_t getuid(void) { return 1; }
-uid_t geteuid(void) { return 1; }
-gid_t getgid(void) { return 1; }
-gid_t getegid(void) { return 1; }
+uid_t getuid(void) { return __libc_who(); }
+uid_t geteuid(void) { return getuid(); }
+gid_t getgid(void) { return getuid(); }
+gid_t getegid(void) { return getuid(); }
 
 /* (nothing runs as anyone but whoever started it) */
 int issetugid(void) { return 0; }
 
+static mode_t mask_now = 022;
+
 mode_t umask(mode_t mask)
 {
-	static mode_t now = 022;
-	return __atomic_exchange_n(&now, mask & 0777, __ATOMIC_RELAXED);
+	return __atomic_exchange_n(&mask_now, mask & 0777, __ATOMIC_RELAXED);
 }
 
-/* Nothing changes, but it isn't wrong to ask: compilers do, for the programs that they make */
+u32 __libc_new_mode(u32 mode)
+{
+	return mode & 07777 & ~__atomic_load_n(&mask_now, __ATOMIC_RELAXED);
+}
+
 int chmod(const char *path, mode_t mode)
 {
-	struct stat s;
-	(void)mode;
-	return stat(path, &s);
+	const int got = __libc_set_mode(path, mode);
+	return got < 0 ? fail(-got) : 0;
 }
 
+/* (it's called where it really is now) */
 int fchmod(int fd, mode_t mode)
 {
+	char path[FILE_PATH_MAX];
 	struct stat s;
-	(void)mode;
-	return fstat(fd, &s);
+	if (fstat(fd, &s) < 0)
+		return -1;
+	return file_path(fd, path) ? chmod(path, mode) : 0;
 }
 
-static int own(uid_t user, gid_t group)
+/* Only the system can give someone else a file. (A group isn't kept: it's always its owner's) */
+static int own(const char *path, bool follow, const struct stat *s, uid_t user, gid_t group)
 {
-	return ((user == getuid() || user == (uid_t)-1) && (group == getgid() || group == (gid_t)-1)) ? 0 : fail(EPERM);
+	if ((user == s->st_uid || user == (uid_t)-1) && (group == s->st_gid || group == (gid_t)-1))
+		return 0;
+	if (getuid() != 0)
+		return fail(EPERM);
+	const int got = (user == (uid_t)-1) ? 0 : __libc_set_owner(path, follow, user);
+	return got < 0 ? fail(-got) : 0;
 }
 
 int chown(const char *path, uid_t user, gid_t group)
 {
 	struct stat s;
-	return (stat(path, &s) < 0) ? -1 : own(user, group);
+	return (stat(path, &s) < 0) ? -1 : own(path, true, &s, user, group);
 }
 
 int lchown(const char *path, uid_t user, gid_t group)
 {
 	struct stat s;
-	return (lstat(path, &s) < 0) ? -1 : own(user, group);
+	return (lstat(path, &s) < 0) ? -1 : own(path, false, &s, user, group);
 }
 
 int fchown(int fd, uid_t user, gid_t group)
 {
+	char path[FILE_PATH_MAX];
 	struct stat s;
-	return (fstat(fd, &s) < 0) ? -1 : own(user, group);
+	if (fstat(fd, &s) < 0)
+		return -1;
+	return file_path(fd, path) ? own(path, true, &s, user, group) : 0;
 }
 
 int getgroups(int max, gid_t groups[])

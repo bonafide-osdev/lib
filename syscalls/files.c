@@ -97,13 +97,34 @@ int __libc_make_link(const char *path, const char *to)
 	return (hooks != NULL) ? hooks->write(path, 0, to, strlen(to), FILE_CREATE | FILE_NEW | FILE_LINK, NULL) : -ENOENT;
 }
 
-int __libc_set_time(const char *path, bool follow, time_t when)
+u32 __libc_who(void)
+{
+	return (hooks != NULL) ? hooks->who() : 0;
+}
+
+/* Change something about a file. what is FILE_TIME, or another that says what offset is */
+static int set_about(const char *path, bool follow, u32 what, u64 offset)
 {
 	char full[FILE_PATH_MAX], real[FILE_PATH_MAX];
 	int got = __libc_full_path(path, full);
 	if (got == 0)
 		got = __libc_real_path(full, follow, real, NULL);
-	return got < 0 ? got : hooks->write(real, when, "", 0, FILE_TIME, NULL);
+	return got < 0 ? got : hooks->write(real, offset, "", 0, what, NULL);
+}
+
+int __libc_set_time(const char *path, bool follow, time_t when)
+{
+	return set_about(path, follow, FILE_TIME, when);
+}
+
+int __libc_set_mode(const char *path, u32 mode)
+{
+	return set_about(path, true, FILE_MODE, mode & 07777);
+}
+
+int __libc_set_owner(const char *path, bool follow, u32 owner)
+{
+	return set_about(path, follow, FILE_OWNER, owner);
 }
 
 /* ---- What's open ---- */
@@ -224,6 +245,20 @@ void __files_given(const char *types)
 	}
 }
 
+bool file_path(int fd, char path[FILE_PATH_MAX])
+{
+	struct open *o = find(fd);
+	const bool has = o != NULL && o->kind == REGULAR;
+	if (has) {
+		pthread_mutex_lock(&o->lock);
+		strcpy(path, o->path);
+		pthread_mutex_unlock(&o->lock);
+	}
+	if (o != NULL)
+		unuse(o);
+	return has;
+}
+
 /* ---- Paths ---- */
 
 /* How big is it ? (-1: there isn't one, or it's too big for off_t) */
@@ -231,7 +266,7 @@ static off_t get_size(int *error, const char *path)
 {
 	char nothing;
 	u64 size;
-	int got = (hooks != NULL) ? hooks->read(path, 0, &nothing, 0, &size) : -ENOENT;
+	int got = (hooks != NULL) ? hooks->read(path, 0, &nothing, 0, 0, &size) : -ENOENT;
 	if (got < 0)
 		return fail(error, -got);
 	if (size > LONG_MAX)
@@ -239,10 +274,10 @@ static off_t get_size(int *error, const char *path)
 	return size;
 }
 
-/* Do something to a file without writing anything in it */
-static int change(int *error, const char *path, u32 how)
+/* Do something to a file without writing anything in it. (mode is for a new one) */
+static int change(int *error, const char *path, u32 how, u32 mode)
 {
-	int got = (hooks != NULL) ? hooks->write(path, 0, "", 0, how, NULL) : -ENOENT;
+	int got = (hooks != NULL) ? hooks->write(path, mode, "", 0, how, NULL) : -ENOENT;
 	return got < 0 ? fail(error, -got) : 0;
 }
 
@@ -258,17 +293,20 @@ static int find_file(int *error, char path[FILE_PATH_MAX])
 }
 
 /* Make it, empty it, or see that it's there, as flags says */
-static int prepare(int *error, char path[FILE_PATH_MAX], int flags)
+static int prepare(int *error, char path[FILE_PATH_MAX], int flags, int mode)
 {
 	const bool excl = (flags & O_CREAT) && (flags & O_EXCL);
 	if ((flags & O_ACCMODE) == O_RDONLY && !(flags & O_TRUNC) && !excl) {
-		if (find_file(error, path) == 0)
-			return 0;
+		if (find_file(error, path) == 0) {
+			char first; /* (only trying says if we can) */
+			const int got = hooks->read(path, 0, &first, 1, 0, NULL);
+			return got == -EACCES ? fail(error, EACCES) : 0;
+		}
 		if (!(flags & O_CREAT) || *error != ENOENT)
 			return -1;
 	}
 	if (change(error, path, ((flags & O_CREAT) ? FILE_CREATE : 0) | (excl ? FILE_NEW : 0)
-			| ((flags & O_TRUNC) ? FILE_TRUNCATE : 0)) < 0)
+			| ((flags & O_TRUNC) ? FILE_TRUNCATE : 0), __libc_new_mode(mode)) < 0)
 		return -1;
 	return find_file(error, path);
 }
@@ -279,7 +317,7 @@ static bool is_nowhere(const char *path)
 	return strcmp(path, "/dev/null") == 0;
 }
 
-static struct open *open_path(int *error, const char *name, int flags)
+static struct open *open_path(int *error, const char *name, int flags, int mode)
 {
 	char path[FILE_PATH_MAX];
 	const int bad = __libc_full_path(name, path);
@@ -288,7 +326,7 @@ static struct open *open_path(int *error, const char *name, int flags)
 		return NULL;
 	}
 	const bool nowhere = is_nowhere(path);
-	if (!nowhere && prepare(error, path, flags) < 0)
+	if (!nowhere && prepare(error, path, flags, mode) < 0)
 		return NULL;
 	struct open *o = new_open(nowhere ? NOWHERE : REGULAR, flags & (O_ACCMODE | O_APPEND));
 	if (o != NULL && !nowhere && (o->path = strdup(path)) == NULL) {
@@ -300,9 +338,9 @@ static struct open *open_path(int *error, const char *name, int flags)
 	return o;
 }
 
-int file_open(int *error, const char *name, int flags)
+int file_open(int *error, const char *name, int flags, int mode)
 {
-	struct open *o = open_path(error, name, flags);
+	struct open *o = open_path(error, name, flags, mode);
 	if (o == NULL)
 		return -1;
 	const int fd = add(o, 0, flags & O_CLOEXEC);
@@ -409,7 +447,7 @@ int file_unlink(int *error, const char *name)
 	if (bad != 0)
 		return fail(error, -bad);
 	find_for_open(path);
-	return hide(path) ? 0 : change(error, path, FILE_DELETE);
+	return hide(path) ? 0 : change(error, path, FILE_DELETE, 0);
 }
 
 /* (newlib's own one is only unlink, but it's for empty directories too) */
@@ -420,7 +458,7 @@ int _remove_r(struct _reent *r, const char *name)
 	if (got < 0 && error == EISDIR) {
 		char path[FILE_PATH_MAX];
 		const int bad = __libc_full_path(name, path);
-		got = bad != 0 ? fail(&error, -bad) : change(&error, path, FILE_DELETE | FILE_DIRECTORY);
+		got = bad != 0 ? fail(&error, -bad) : change(&error, path, FILE_DELETE | FILE_DIRECTORY, 0);
 	}
 	if (got < 0)
 		r->_errno = error;
@@ -461,14 +499,14 @@ static int write_whole(const char *path, const char *from, size_t count, u32 how
 		if (got < 0 || (got == 0 && count > done))
 			return got < 0 ? got : -EIO;
 		done += got;
-		how = 0;
+		how &= FILE_OPEN;
 	} while (done < count);
 	return 0;
 }
 
 /* Make a file this long. File systems can only take out all of what's in one, so what's kept is written again. (If the
  * power goes at the wrong time, some of it could be lost) */
-static int set_size(const char *path, off_t length)
+static int set_size(const char *path, off_t length, u32 open)
 {
 	int error = 0;
 	const off_t size = get_size(&error, path);
@@ -477,18 +515,18 @@ static int set_size(const char *path, off_t length)
 	if (length == size)
 		return 0;
 	if (length > size) { /* (what's between is 0 too) */
-		const int got = hooks->write(path, length - 1, "", 1, 0, NULL);
+		const int got = hooks->write(path, length - 1, "", 1, open, NULL);
 		return got < 0 ? got : 0;
 	}
 	char *kept = malloc(length + 1);
 	int got = (kept != NULL) ? 0 : -ENOMEM;
 	for (off_t at = 0; got >= 0 && at < length; at += got) {
-		got = hooks->read(path, at, kept + at, length - at, NULL);
+		got = hooks->read(path, at, kept + at, length - at, open, NULL);
 		if (got == 0)
 			got = -EIO;
 	}
 	if (got >= 0)
-		got = write_whole(path, kept, length, FILE_TRUNCATE);
+		got = write_whole(path, kept, length, FILE_TRUNCATE | open);
 	free(kept);
 	return got;
 }
@@ -498,7 +536,7 @@ int truncate(const char *name, off_t length)
 	char path[FILE_PATH_MAX];
 	int got = __libc_full_path(name, path);
 	if (got == 0)
-		got = set_size(path, length);
+		got = set_size(path, length, 0);
 	errno = got < 0 ? -got : errno;
 	return got < 0 ? -1 : 0;
 }
@@ -512,7 +550,7 @@ int ftruncate(int fd, off_t length)
 			got = -EINVAL; /* (whoever started us can't be asked to, if it's theirs) */
 		} else {
 			pthread_mutex_lock(&o->lock);
-			got = set_size(o->path, length);
+			got = set_size(o->path, length, FILE_OPEN);
 			pthread_mutex_unlock(&o->lock);
 		}
 		unuse(o);
@@ -542,7 +580,6 @@ static void describe(struct stat *pstat, mode_t mode, off_t size)
 	pstat->st_nlink = 1;
 	pstat->st_size = size;
 	pstat->st_blksize = BLOCK;
-	/* (nothing knows whose it is, so it's ours: see chown) */
 	pstat->st_uid = getuid();
 	pstat->st_gid = getgid();
 }
@@ -561,12 +598,18 @@ static int stat_path(int *error, const char *path, bool links, struct stat *psta
 		return fail(error, -got);
 	if (size > LONG_MAX)
 		return fail(error, EOVERFLOW);
-	/* (nothing says who can do what: it can be read, and it could be a program. Writing it might not work) */
+	/* (if nothing says who can do what, it's ours, it can be read, and it could be a program. Writing it might not work) */
 	describe(pstat, got == FILE_IS_DIRECTORY ? S_IFDIR | 0755 : got == FILE_IS_LINK ? S_IFLNK | 0777 : S_IFREG | 0755,
 		got == FILE_IS_DIRECTORY ? 0 : size);
 	pstat->st_ino = number_of(real);
-	if (got != FILE_IS_DIRECTORY)
-		pstat->st_mtime = pstat->st_ctime = pstat->st_atime = hooks->changed(real);
+	file_about about;
+	if (!hooks->about(real, &about))
+		return 0;
+	pstat->st_mtime = pstat->st_ctime = pstat->st_atime = about.changed;
+	if (about.owner != 0) {
+		pstat->st_uid = pstat->st_gid = about.owner;
+		pstat->st_mode = (pstat->st_mode & S_IFMT) | (about.mode & 07777);
+	}
 	return 0;
 }
 
@@ -608,7 +651,7 @@ static int read_file(struct open *o, void *to, size_t count)
 	u64 size = 0;
 	int got;
 	do {
-		got = (hooks != NULL) ? hooks->read(o->path, o->at, (char *)to + done, count - done, &size) : -EIO;
+		got = (hooks != NULL) ? hooks->read(o->path, o->at, (char *)to + done, count - done, FILE_OPEN, &size) : -EIO;
 		if (got > 0) {
 			o->at += got;
 			done += got;
@@ -620,7 +663,7 @@ static int read_file(struct open *o, void *to, size_t count)
 
 static int write_file(struct open *o, const void *from, size_t count)
 {
-	const u32 how = (o->flags & O_APPEND) ? FILE_APPEND : 0;
+	const u32 how = FILE_OPEN | ((o->flags & O_APPEND) ? FILE_APPEND : 0);
 	u64 size = 0;
 	size_t done = 0;
 	int got = -EFBIG;
@@ -979,7 +1022,7 @@ int __child_files_open(child_files *c, int fd, const char *path, int flags)
 	int error, nothing;
 	if (fd < 0 || fd >= FILES_MAX)
 		return -EBADF;
-	struct open *o = open_path(&error, path, flags);
+	struct open *o = open_path(&error, path, flags, 0666);
 	if (o == NULL)
 		return -error;
 	put(&c->files[fd], o, flags & O_CLOEXEC, &nothing);

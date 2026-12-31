@@ -65,8 +65,7 @@ static int fs_link(int *error, const char *old, const char *new)
 
 static int fs_open(int *error, const char *name, int flags, int mode)
 {
-	(void)mode;
-	return file_open(error, name, flags);
+	return file_open(error, name, flags, mode);
 }
 
 static const stdio_hooks *hooks = NULL, *first_hooks = NULL;

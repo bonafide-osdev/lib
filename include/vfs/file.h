@@ -32,9 +32,23 @@
 #define VFS_FILE_LINK 0x100 // with CREATE and NEW: make a symbolic link. The data is where it goes (without a 0)
 #define VFS_FILE_TIME 0x200 // (by itself) offset is when it was changed (see vfs_file_entry), instead of now. It can be a
                             // directory, or a link itself
+#define VFS_FILE_MODE 0x400 // (by itself) offset is who can use it from now on (VFS_MODE_*). Only its owner can say
+#define VFS_FILE_OWNER 0x2000 // (by itself) offset is whose it is from now on. Only the system can say
 // (VFS_FILE_READ, VFS_FILE_LIST, VFS_FILE_PATH) and what to do if it's a link itself: say what's in it, or
 // about it, instead of going where it goes
 #define VFS_FILE_NO_FOLLOW 0x80
+
+#define VFS_FILE_OPEN 0x800 // (VFS_FILE_READ, VFS_FILE_WRITE) the program has had it open since it was allowed to. So if it's the
+                            // user's own, it still is (they could have changed its mode anyway)
+#define VFS_FILE_ITSELF 0x1000 // (VFS_FILE_LIST) if it's a directory, say what it is, and not what's in it. (There's no name)
+
+// Who can use a file, as in unix: 0400 is for its owner to read it, 0200 to write to it, and 0100 to run it (or for a
+// directory, to use what's in it). 0040 and so on are for its group, and 0004 and so on for everyone else.
+// Not all file systems have these. What's part of the system can use everything, and so can anyone if it's the
+// system's own (its owner is 0): then only mount points say who can. But what's in a directory like that can only be
+// deleted or renamed by its own owner, unless it's the system's too. A user's group has the same number as they do
+#define VFS_MODE_ALL 07777
+#define VFS_MODE_KNOWN 0x10000 // (there is one. Without this it isn't known, or in a request it's the usual one)
 
 // (VFS_FILE_READ, VFS_FILE_WRITE) read or write some of a file. A program asks VFS, which asks
 // the FS driver. (VFS_FILE_LIST) or the same for what's in a directory: offset is which to start
@@ -65,8 +79,9 @@ typedef struct vfs_file_ask_s {
 	u32 count; // how many bytes
 	u32 disk; // (for the FS driver: VFS's id for it)
 	u32 flags;
-	u32 user; // whose mount points, if the program isn't a user's itself (0: all file systems)
-	u32 pad;
+	u32 user; // whose mount points, if the program isn't a user's itself (0: all file systems). (For the FS
+	          // driver: who's asking, which VFS has made sure of. 0: the system)
+	u32 mode; // (VFS_FILE_CREATE) VFS_MODE_KNOWN, and who can use it if it's made
 	char path[VFS_PATH_MAX];
 	char data[]; // (VFS_FILE_WRITE)
 } vfs_file_ask;
@@ -87,6 +102,7 @@ typedef enum {
 	vfs_file_many_links, // they go to each other, or there are more than anyone needs
 	vfs_file_no_links, // (VFS_FILE_LINK) the file system can't have them
 	vfs_file_long_path, // it is once its links have been followed
+	vfs_file_not_allowed, // whoever's asking can't do that with it
 } vfs_file_status;
 
 #define VFS_ENTRY_FILE 0
@@ -98,6 +114,8 @@ typedef struct vfs_file_entry_s {
 	u64 size;
 	u32 directory; // is it one ? (VFS_ENTRY_*)
 	u32 time; // when it was last changed, in seconds from the start of 1970 (0: nobody knows)
+	u32 owner; // which user (0: the system)
+	u32 mode; // VFS_MODE_KNOWN, and who can use it (0: the file system doesn't have those)
 	char name[VFS_PATH_MAX];
 } vfs_file_entry;
 
@@ -120,7 +138,7 @@ typedef struct vfs_file_answer_s {
 	u32 status; // vfs_file_status
 	u32 count; // how many bytes there are here (less than what was asked for: that's the end),
 	           // or were written
-	u32 pad;
+	u32 user; // (from VFS) whose program it is (0: the system's)
 	char data[]; // (not for VFS_FILE_WRITE, unless a driver says that there's a link)
 } vfs_file_answer;
 
@@ -143,6 +161,8 @@ int vfs_list(const char *path, u32 first, vfs_file_entry *entries, size_t max);
 int vfs_mounts(u32 first, vfs_mount *mounts, size_t max);
 // Find out where something really is (see VFS_FILE_PATH). follow: if it's a link itself, where that goes.
 // size can be NULL. Returns VFS_ENTRY_*, or -ENOENT or another of errno's
+// Whose program is this ? (0: the system's, or there's no VFS)
+u32 vfs_who(void);
 int vfs_real_path(const char *path, bool follow, char to[VFS_PATH_MAX], u64 *size);
 // Wait until everything that's been written is safe, even if the power goes. false: it might not be.
 // (It happens by itself about a second after it's written, or 5 if the disk is busy. sync and fsync do this too)
