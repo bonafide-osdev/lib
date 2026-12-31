@@ -21,13 +21,15 @@ typedef struct graphics_packet_s {
 	u32 data_length; // how much there is after this header
 } graphics_packet;
 
-// ---- From the console to GE. (There are no answers) ----
+// ---- From the console to GE. (There are no answers, but GE says when it locks a screen) ----
 #define GRAPHICS_SCREEN 0x6E10
 #define GRAPHICS_ENTER 0x6E11
 #define GRAPHICS_LEAVE 0x6E12
 #define GRAPHICS_KEY 0x6E13
 #define GRAPHICS_POINTER 0x6E14
 #define GRAPHICS_SEAT 0x6E15
+#define GRAPHICS_LOCK 0x6E16
+#define GRAPHICS_LOCKED 0x6E17
 
 // (GRAPHICS_SCREEN) there's a screen, and a cap to talk to its driver with is sent with this. If GE knew one with this id,
 // its driver has been started again
@@ -44,6 +46,7 @@ typedef struct graphics_enter_s {
 	u32 screen;
 	u32 user; // (as auth has them)
 	char name[32]; // (ended by a 0)
+	u32 locked; // it was, so they have to give their password first
 } graphics_enter;
 
 // (GRAPHICS_LEAVE) the console has the screen again. Nothing says when any keys and buttons that are held are let go
@@ -78,6 +81,20 @@ typedef struct graphics_seat_s {
 		GRAPHICS_SEAT_GONE, // what it had is seat 1's again
 	} state;
 } graphics_seat;
+
+// (GRAPHICS_LOCK) lock what this user has, at every screen
+typedef struct graphics_lock_s {
+	graphics_packet header;
+	u32 user;
+} graphics_lock;
+
+// (GRAPHICS_LOCKED) GE says that a screen is locked for the user that the console said is looking at it (nobody used it for too
+// long, or they asked), or that they've given their password. The console can't let anyone have the rest of what's theirs until then
+typedef struct graphics_locked_s {
+	graphics_packet header;
+	u32 screen;
+	u32 locked;
+} graphics_locked;
 
 // ---- Between GE and a screen's driver ----
 #define GRAPHICS_STRIP 0x6E20
