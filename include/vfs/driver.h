@@ -24,6 +24,8 @@ typedef struct fs_disk_s {
 	u64 blocks; // how many there are
 	u32 block_size;
 	bool writable;
+	u32 user; // who the request that's being done is for (0: the system)
+	u32 flags; // and its VFS_FILE_* flags
 	bool changed; // has something been written since the last time that it was tidied ?
 	void *fs; // what the file system keeps about it
 } fs_disk;
@@ -46,7 +48,7 @@ typedef struct fs_driver_s {
 	// Read some of a file. *count is how much there's room for, and then how much there was
 	vfs_file_status (*read)(fs_disk *disk, const char *path, u64 offset, void *to, u32 *count, u64 *size);
 	// Some of what's in a directory (skipping first of them), or just the file if it's one. Returns
-	// how many, or -1: there isn't one
+	// how many, or -1: there isn't one, or -2: whoever's asking can't see it
 	int (*list)(fs_disk *disk, const char *path, size_t first, vfs_file_entry *to, size_t max);
 	// Do what's asked. *size is how big the file is then. (NULL: we can only read)
 	vfs_file_status (*write)(fs_disk *disk, const vfs_file_ask *ask, u64 *size);
@@ -54,6 +56,7 @@ typedef struct fs_driver_s {
 	// been left until later. (NULL: there never is)
 	bool (*tidy)(fs_disk *disk);
 	bool links; // can it make symbolic links ?
+	bool owners; // does it know whose files are, and does its list know VFS_FILE_ITSELF ?
 } fs_driver;
 
 // There's a symbolic link in a path (see vfs/file.h). end is how much of the path is for it and what's before

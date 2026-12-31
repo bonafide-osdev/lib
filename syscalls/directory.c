@@ -115,6 +115,13 @@ char *getcwd(char *to, size_t size)
 int access(const char *path, int mode)
 {
 	struct stat s;
-	(void)mode; /* (nothing says what can be written, until it's tried) */
-	return stat(path, &s);
+	if (stat(path, &s) < 0)
+		return -1;
+	const uid_t user = getuid();
+	const int shift = (s.st_uid == user) ? 6 : (s.st_gid == getgid()) ? 3 : 0;
+	if (user != 0 && ((s.st_mode >> shift) & mode & 7) != (mode_t)(mode & 7)) {
+		errno = EACCES;
+		return -1;
+	}
+	return 0; /* (it could still be on something that's read-only) */
 }
