@@ -3,7 +3,8 @@
 
 // What a program and its user's session say to each other. A session has all of a user's windows, and a copy of what's in
 // each, whether or not any screen shows it. (Programs should use libge for this: see graphics/ge.h.)
-// There are no caps or memory in any of these, so either could be on another machine
+// There are no caps or memory in any of these, so either could be on another machine. (But for SESSION_DRAW_SHARED, which
+// isn't needed: it's only faster)
 
 #ifndef _GRAPHICS_SESSION_H
 #define _GRAPHICS_SESSION_H
@@ -33,6 +34,7 @@
 #define SESSION_CLOSE 0x6E49
 #define SESSION_COPY 0x6E4A
 #define SESSION_PASTE 0x6E4B
+#define SESSION_DRAW_SHARED 0x6E4C
 
 // (SESSION_HELLO) the first thing that a program says, and the session's answer
 typedef struct session_hello_s {
@@ -80,6 +82,16 @@ typedef struct session_draw_s {
 	u16 x, y, width, height;
 	u32 pixels[]; // (SESSION_FILL has one)
 } session_draw;
+
+// (SESSION_DRAW_SHARED) a SESSION_DRAW whose pixels are in one of the slots of memory that both have. (See GRAPHICS_SHARE,
+// which is how to get that, in graphics/engine.h)
+#define SESSION_PIXELS_SHARED (GRAPHICS_SLOT_SIZE / 4) // the most that it can have
+typedef struct session_draw_shared_s {
+	graphics_packet header;
+	u32 window;
+	u16 x, y, width, height;
+	u32 slot;
+} session_draw_shared;
 
 // (SESSION_SHOW) all that was drawn since the last one is shown now
 // (SESSION_CLOSE) the window's gone
