@@ -47,9 +47,22 @@ typedef struct loader_more_s {
 	char text[];
 } loader_more;
 
+// (LOADER_RESTART) end one of the system's services that can be started again, and start it. (Those that can are, whenever they end.)
+// loader sends it back, with the answer. Only for users with AUTH_RIGHT_DRIVERS
+#define LOADER_RESTART 0x10AF
+typedef struct loader_restart_s {
+	u32 type;
+	u32 data_length; // (without these two)
+	u32 answer;
+	char name[24]; // ("graphics-engine". It's ended by a 0)
+} loader_restart;
+enum { loader_restart_none, loader_restart_ok, loader_restart_not_allowed };
+
 // (libauth) Start a program: user's (from auth), or 0 for the same user as this one. true: it
 // has started, though it could still go wrong
 bool program_start(const char *name, u32 user);
+// Restart a service, if it's one that can be (loader_restart_*)
+u32 program_restart(const char *name);
 // The same, but it doesn't wait for the answer, which comes from program_loader()
 bool program_ask(const char *name, u32 user);
 cap_id program_loader(void);
