@@ -203,6 +203,7 @@ typedef struct console_destroy_s {
 #define CONSOLE_VIEW_KEY_US 0xC1E4
 #define CONSOLE_VIEW_BACK_US 0xC1E5
 #define CONSOLE_VIEW_TYPE_US 0xC1E6
+#define CONSOLE_VIEW_SIZE_US 0xC1E7
 
 // (CONSOLE_VIEW_US) a program wants to know what's in one of its places, once that isn't what it was last told. (So it asks
 // again after each answer, once it's shown that, and always gets the latest)
@@ -242,6 +243,15 @@ typedef struct console_view_type_s {
 	char text[]; // (there's no 0 at the end. CONSOLE_MAX_OUTPUT at most)
 } console_view_type;
 #define CONSOLE_TYPE_WAITING 131072 // the most of it that can wait
+
+// (CONSOLE_VIEW_SIZE_US) make the console that's there another size. What's been printed is put in lines of that width, and what's been
+// drawn at a place stays there, if there's still room. (There's no answer to this, but there will be one to CONSOLE_VIEW_US)
+typedef struct console_view_size_s {
+	console_packet header;
+	u64 place;
+	u32 width, height; // (CONSOLE_SIZE_MAX at most)
+} console_view_size;
+#define CONSOLE_SIZE_MAX 400 // (for any console, in either direction)
 
 // (CONSOLE_VIEW_KEY_US) a key was pressed there. (There's no answer)
 typedef struct console_view_key_s {
