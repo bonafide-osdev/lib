@@ -42,6 +42,9 @@
                             // user's own, it still is (they could have changed its mode anyway)
 #define VFS_FILE_ITSELF 0x1000 // (VFS_FILE_LIST) if it's a directory, say what it is, and not what's in it. (There's no name)
 
+#define VFS_FILE_SHARES 0x4000 // (VFS_FILE_READ, or VFS_FILE_WRITE by itself) the data is an array of vfs_share: which other users
+                               // can use it. Writing changes all of them, and only its owner can
+
 // Who can use a file, as in unix: 0400 is for its owner to read it, 0200 to write to it, and 0100 to run it (or for a
 // directory, to use what's in it). 0040 and so on are for its group, and 0004 and so on for everyone else.
 // Not all file systems have these. What's part of the system can use everything, and so can anyone if it's the
@@ -49,6 +52,20 @@
 // deleted or renamed by its own owner, unless it's the system's too. A user's group has the same number as they do
 #define VFS_MODE_ALL 07777
 #define VFS_MODE_KNOWN 0x10000 // (there is one. Without this it isn't known, or in a request it's the usual one)
+#define VFS_MODE_NOT 20 // (in a request) how far up umask is: what's taken out of the mode, unless its directory says who can
+                        // use what's made in it
+
+// (VFS_FILE_SHARES) What another user can do, whatever its mode says about everyone else. As on Linux, the
+// mode's part for the group is the most that any of them can, so chmod can take that away from them all
+#define VFS_SHARE_READ 4
+#define VFS_SHARE_WRITE 2
+#define VFS_SHARE_USE 1 // run it, or for a directory, use what's in it
+#define VFS_SHARE_NEW 0x100 // (a directory) and what's made in it from now on is shared with them too
+#define VFS_SHARES_MAX 32
+typedef struct vfs_share_s {
+	u32 user;
+	u32 may; // VFS_SHARE_*
+} vfs_share;
 
 // (VFS_FILE_READ, VFS_FILE_WRITE) read or write some of a file. A program asks VFS, which asks
 // the FS driver. (VFS_FILE_LIST) or the same for what's in a directory: offset is which to start
@@ -103,6 +120,7 @@ typedef enum {
 	vfs_file_no_links, // (VFS_FILE_LINK) the file system can't have them
 	vfs_file_long_path, // it is once its links have been followed
 	vfs_file_not_allowed, // whoever's asking can't do that with it
+	vfs_file_no_owners, // (VFS_FILE_SHARES) the file system doesn't have those
 } vfs_file_status;
 
 #define VFS_ENTRY_FILE 0
@@ -161,6 +179,10 @@ int vfs_list(const char *path, u32 first, vfs_file_entry *entries, size_t max);
 int vfs_mounts(u32 first, vfs_mount *mounts, size_t max);
 // Find out where something really is (see VFS_FILE_PATH). follow: if it's a link itself, where that goes.
 // size can be NULL. Returns VFS_ENTRY_*, or -ENOENT or another of errno's
+// Which other users can use a file ? Returns how many there are (it could be more than max), or -1 (see errno)
+int vfs_get_shares(const char *path, vfs_share *to, size_t max);
+// Change that, to only these. false: see errno
+bool vfs_set_shares(const char *path, const vfs_share *shares, size_t count);
 // Whose program is this ? (0: the system's, or there's no VFS)
 u32 vfs_who(void);
 int vfs_real_path(const char *path, bool follow, char to[VFS_PATH_MAX], u64 *size);

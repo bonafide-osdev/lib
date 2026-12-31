@@ -69,7 +69,8 @@ int __libc_make_link(const char *path, const char *to);
 int __libc_set_mode(const char *path, u32 mode); // (the same)
 int __libc_set_owner(const char *path, bool follow, u32 owner);
 u32 __libc_who(void);
-u32 __libc_new_mode(u32 mode); // (without what umask says)
+u32 __libc_new_mode(u32 mode); // (with what umask says, FILE_UMASK further up)
+#define FILE_UMASK 20
 int __libc_set_time(const char *path, bool follow, time_t when); // (its errors are errno's, with a -)
 
 // What _exit calls first. (vfork's child isn't a process, so it only looks as if it ends)

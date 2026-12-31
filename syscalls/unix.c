@@ -99,7 +99,7 @@ mode_t umask(mode_t mask)
 
 u32 __libc_new_mode(u32 mode)
 {
-	return mode & 07777 & ~__atomic_load_n(&mask_now, __ATOMIC_RELAXED);
+	return (mode & 07777) | __atomic_load_n(&mask_now, __ATOMIC_RELAXED) << FILE_UMASK;
 }
 
 int chmod(const char *path, mode_t mode)
