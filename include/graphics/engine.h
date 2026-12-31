@@ -126,4 +126,44 @@ typedef struct graphics_data_s {
 
 // (GRAPHICS_TAKEN) one of those has been dealt with. This is only a graphics_packet
 
+// ---- Shared memory ----
+// Whoever sends pixels (a session to GE, or a program to its session) can ask to put them in memory that both have, which is a
+// lot faster than having them in messages. It's in a few slots, so that there can be something in each packet that hasn't been
+// taken yet: they're used in turn. Everything works without this, and there might not be any (NPM can't move a program that
+// shares memory). Whoever gets the pixels makes it, as they mightn't trust the other to say which memory it is
+#define GRAPHICS_SHARE 0x6E32
+#define GRAPHICS_SHARED 0x6E33
+#define GRAPHICS_DATA_SHARED 0x6E34
+
+#define GRAPHICS_SLOT_SIZE 0x20000
+#define GRAPHICS_SLOTS 3 // (GRAPHICS_DATA_WAITING, and SESSION_WAITING)
+
+// (GRAPHICS_SHARE) can we ? This is only a graphics_packet. It can be asked once, and the answer isn't a GRAPHICS_TAKEN
+// (GRAPHICS_SHARED) the answer
+typedef struct graphics_shared_s {
+	graphics_packet header;
+	cap_id cap; // (0: no)
+} graphics_shared;
+
+// (GRAPHICS_DATA_SHARED) what a GRAPHICS_DATA says, but it's in a slot. That's used again after the GRAPHICS_TAKEN for this
+typedef struct graphics_data_shared_s {
+	graphics_packet header;
+	u32 slot;
+	u32 length;
+} graphics_data_shared;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// Someone asked: make it, and answer. cap is ours, to destroy when they're gone. Returns where it is (NULL: no). They can
+// change what's there at any time, so anything that has to be checked has to be copied first
+const u8 *graphics_share(cap_id with, cap_id *cap);
+// And where it is from the answer (NULL: no)
+u8 *graphics_shared_memory(const graphics_shared *answer);
+
+#ifdef __cplusplus
+}
+#endif
+
 #endif
