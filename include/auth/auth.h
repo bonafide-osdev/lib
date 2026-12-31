@@ -12,6 +12,7 @@
 #define AUTH_BECOME_USER 0xAB0
 #define AUTH_GET_MOUNT 0xAB5
 #define AUTH_OFFER_SERVICE 0xAA7
+#define AUTH_USER_NAME 0xAA9
 
 typedef struct user_s {
 	u64 uid;
@@ -66,6 +67,13 @@ typedef struct user_auth_s {
 	bool success;
 } user_auth_t;
 
+// (AUTH_USER_NAME) what's a user called ? Or if uid is 0, who's called this ? auth sends it back with both of them (uid is 0:
+// there's nobody)
+typedef struct auth_user_name_s {
+	u32 uid;
+	char name[32]; // (it's ended by a 0)
+} auth_user_name_t;
+
 // (AUTH_GET_MOUNT) one of a user's mount points: what they can use, and what they call it. auth
 // sends it back, with the rest of it. (Only for VFS)
 typedef struct auth_get_mount_s {
@@ -99,6 +107,10 @@ bool auth_offer_service(const char *name);
 bool auth_become_user(const char *name, const char *pass);
 // Is this really that user ? Returns who they are (0: that isn't their password). This program stays whose it is
 u32 auth_check_user(const char *name, const char *pass);
+// Which user has this name ? (0: nobody)
+u32 auth_find_user(const char *name);
+// And what's this one called ? false: there isn't one
+bool auth_get_user_name(u32 user, char name[32]);
 // Get one of a user's mount points. false: there isn't one with this index
 bool auth_get_mount(u32 user, u32 index, auth_get_mount_t *mount);
 // auth can say that someone has a cap for us (AUTH_SERVICE_CAP) while any of those wait
