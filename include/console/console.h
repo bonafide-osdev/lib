@@ -22,6 +22,7 @@ typedef struct console_s {
 #define CONSOLE_OUTPUT_US 0xC05
 #define CONSOLE_GET_INPUT_US 0xC615
 #define CONSOLE_DESTROY_US 0xCDE
+#define CONSOLE_LOCK_US 0xC10C // (a console_packet) lock every screen that this program's user is looking at. There's no answer
 
 // What every packet between the console and its drivers starts with
 typedef struct console_p_s {

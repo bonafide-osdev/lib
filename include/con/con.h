@@ -16,6 +16,8 @@ typedef struct con_s {
 // Get a cap for the console. (con_create does it. The program has to have become a
 // user before it: see auth/auth.h)
 bool con_get_console_cap(void);
+// Lock every screen that this program's user is looking at (after that)
+bool con_lock(void);
 
 // A new console, that the program's user can go to. NULL: there can't be one.
 // (Another thread that's waiting for any message could get the answer to this)

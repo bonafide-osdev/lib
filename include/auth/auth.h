@@ -13,6 +13,7 @@
 #define AUTH_GET_MOUNT 0xAB5
 #define AUTH_OFFER_SERVICE 0xAA7
 #define AUTH_USER_NAME 0xAA9
+#define AUTH_LOCK_TIME 0xAB7
 
 typedef struct user_s {
 	u64 uid;
@@ -85,6 +86,16 @@ typedef struct auth_get_mount_s {
 	char path[128]; // and the directory on it that they get
 } auth_get_mount_t;
 
+// (AUTH_LOCK_TIME) how long can a screen that a user's looking at be left alone before it's locked ? A user's program can only ask
+// about its own user, and change it (that's forgotten when the computer stops). auth sends it back with how it is now
+typedef struct auth_lock_time_s {
+	u32 user; // (0: whose program it is. In the answer: there isn't one)
+	u32 seconds; // (0: it's never locked)
+	u32 set; // is that to be changed ?
+} auth_lock_time_t;
+
+#define AUTH_LOCK_LEAST 5 // (seconds) any less than this and it couldn't be used
+
 #define AUTH_MOUNT_READ 1
 #define AUTH_MOUNT_WRITE 2
 
@@ -111,6 +122,13 @@ u32 auth_check_user(const char *name, const char *pass);
 u32 auth_find_user(const char *name);
 // And what's this one called ? false: there isn't one
 bool auth_get_user_name(u32 user, char name[32]);
+// How long until a screen that they've left is locked ? (*seconds is 0: never.) false: auth didn't say
+bool auth_get_lock_time(u32 user, u32 *seconds);
+// Change it for this program's user, until the computer stops
+bool auth_set_lock_time(u32 seconds);
+// Keep that in their home, and use what's there (for programs that a user has started, once they can use files)
+bool auth_save_lock_time(u32 seconds);
+void auth_restore_lock_time(void);
 // Get one of a user's mount points. false: there isn't one with this index
 bool auth_get_mount(u32 user, u32 index, auth_get_mount_t *mount);
 // auth can say that someone has a cap for us (AUTH_SERVICE_CAP) while any of those wait
