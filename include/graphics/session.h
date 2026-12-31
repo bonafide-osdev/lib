@@ -35,6 +35,7 @@
 #define SESSION_COPY 0x6E4A
 #define SESSION_PASTE 0x6E4B
 #define SESSION_DRAW_SHARED 0x6E4C
+#define SESSION_FULL 0x6E4D
 
 // (SESSION_HELLO) the first thing that a program says, and the session's answer
 typedef struct session_hello_s {
@@ -74,6 +75,13 @@ typedef struct session_limits_s {
 	u32 window;
 	u32 least_width, least_height, most_width, most_height;
 } session_limits;
+
+// (SESSION_FULL) it's to have all of the screen, or not any more. (SESSION_EVENT_SIZE says how large that is)
+typedef struct session_full_s {
+	graphics_packet header;
+	u32 window;
+	u32 full;
+} session_full;
 
 // (SESSION_DRAW, SESSION_FILL) what's in a rectangle of it: each pixel (a draw_colour, a row at a time), or all of them
 typedef struct session_draw_s {
@@ -143,7 +151,8 @@ typedef struct session_event_s {
 #define SESSION_EVENT_GONE 3 // the mouse isn't in it now
 #define SESSION_EVENT_BUTTON 4 // number: which button (0: left, 1: right, 2: middle, and then any others). pressed
 #define SESSION_EVENT_WHEEL 5 // x: how far to the right, y: how far down. (CONSOLE_WHEEL_NOTCH is one notch)
-#define SESSION_EVENT_SIZE 6 // someone wants it to be x by y. (The program does that with SESSION_SIZE, or doesn't)
+#define SESSION_EVENT_SIZE 6 // someone wants it to be x by y. (The program does that with SESSION_SIZE, or doesn't.)
+                             // pressed: it has all of the screen
 #define SESSION_EVENT_CLOSE 7 // someone wants it to be closed. (And that's with SESSION_CLOSE)
 #define SESSION_EVENT_KEYBOARD 8 // pressed: keys are for it now, or they aren't any more
 

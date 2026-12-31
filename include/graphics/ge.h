@@ -38,6 +38,9 @@ void ge_title(ge_window *w, const char *title);
 bool ge_size(ge_window *w, u32 width, u32 height);
 // Which sizes it can have (0: any)
 void ge_limits(ge_window *w, u32 least_width, u32 least_height, u32 most_width, u32 most_height);
+// Have all of the screen (or not any more): a GE_SIZE says how large that is, if there's a screen to have. Someone can do this to any
+// window too, with alt and F11
+void ge_full(ge_window *w, bool full);
 // This part of its picture has changed
 void ge_changed(ge_window *w, int x, int y, int width, int height);
 // All that has is to be seen now
@@ -50,7 +53,7 @@ typedef struct ge_event_s {
 		GE_GONE, // the mouse isn't in it now
 		GE_BUTTON, // button was pressed (or let go), at x, y
 		GE_WHEEL, // it was turned by x to the right and y down. (CONSOLE_WHEEL_NOTCH is one notch)
-		GE_SIZE, // someone wants it to be x by y: see ge_size
+		GE_SIZE, // someone wants it to be x by y: see ge_size. (pressed: that's all of the screen)
 		GE_CLOSE, // someone wants it closed
 		GE_KEYBOARD, // pressed: keys are for it now, or they aren't any more
 		GE_OTHER, // ge_others' function was given something
