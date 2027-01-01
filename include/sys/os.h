@@ -118,6 +118,11 @@ struct irq_msg {
 };
 bool irq_message(u8 irq, struct irq_msg *message);
 
+// Random numbers that are fit for keys. false: there can't be any yet. (The kernel makes them from when devices interrupt,
+// so something has to be using a disk, the network or a keyboard. Or it's the processor's own, if that has them, and then
+// they're always ready)
+bool random_bytes(void *to, size_t size);
+
 // Time (in 100ths of a second)
 bool get_time(u64 *time);
 

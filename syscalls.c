@@ -217,6 +217,20 @@ bool irq_message(u8 irq, struct irq_msg *message){
 	syscall( 42 , irq , message , 0 , 0 , bool );
 }
 
+// random numbers, which are 256 bytes at a time at most
+static bool random_some(void *to, size_t size){
+	syscall( 44 , to , size , 0 , 0 , bool );
+}
+
+bool random_bytes(void *to, size_t size){
+	for(size_t at = 0; at < size; at += 256){
+		if(!random_some((char *)to + at, (size - at < 256) ? size - at : 256)){
+			return false;
+		}
+	}
+	return true;
+}
+
 // get the current time, in 100ths of a second since the start of the year 0
 bool get_time(u64 *time){
 	syscall( 29 , time , 0 , 0 , 0 , bool );
