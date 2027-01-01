@@ -239,26 +239,9 @@ static u64 read_counter(void)
 	return ((u64)high << 32) | low;
 }
 
-/* The processor's own, if it has them (since 2012 or so) */
-static bool read_random(u32 *to)
-{
-	static int has = -1;
-	if (has < 0) {
-		u32 a = 1, b, c, d;
-		__asm__ volatile("cpuid" : "+a"(a), "=b"(b), "=c"(c), "=d"(d));
-		has = (c >> 30) & 1;
-	}
-	for (int i = 0; has && i < 10; i++) {
-		unsigned char ok;
-		__asm__ volatile("rdrand %0; setc %1" : "=r"(*to), "=qm"(ok));
-		if (ok)
-			return true;
-	}
-	return false;
-}
-
-/* If the processor has none, it's how long it takes to let other programs run, which varies a little. It'd be hard to
- * guess, but nobody's measured how hard: don't make keys that matter with it */
+/* If the kernel can't make any yet, it's how long it takes to let other programs run, which varies a little. It'd be hard to
+ * guess, but nobody's measured how hard: don't make keys that matter with it (random_bytes
+ * says if it can't do better) */
 static u32 collect_random(void)
 {
 	static u64 state = 0x9E3779B97F4A7C15ULL;
@@ -274,10 +257,10 @@ int getentropy(void *to, size_t size)
 {
 	if (size > 256)
 		return fail(EIO);
+	if (random_bytes(to, size))
+		return 0;
 	for (size_t at = 0; at < size; at += sizeof(u32)) {
-		u32 random;
-		if (!read_random(&random))
-			random = collect_random();
+		const u32 random = collect_random();
 		memcpy((char *)to + at, &random, (size - at < sizeof(random)) ? size - at : sizeof(random));
 	}
 	return 0;
