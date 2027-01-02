@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Scott Parlane
+// SPDX-FileCopyrightText: 2026-2027 Scott Parlane
 // SPDX-License-Identifier: LGPL-3.0-only
 
 // What the graphics engine (GE), the console, a screen's driver and a session say to each other.
@@ -21,7 +21,7 @@ typedef struct graphics_packet_s {
 	u32 data_length; // how much there is after this header
 } graphics_packet;
 
-// ---- From the console to GE. (There are no answers, but GE says when it locks a screen) ----
+// ---- From the console to GE. (There are no answers, but GE says when it locks a screen, or someone logs in) ----
 #define GRAPHICS_SCREEN 0x6E10
 #define GRAPHICS_ENTER 0x6E11
 #define GRAPHICS_LEAVE 0x6E12
@@ -30,6 +30,8 @@ typedef struct graphics_packet_s {
 #define GRAPHICS_SEAT 0x6E15
 #define GRAPHICS_LOCK 0x6E16
 #define GRAPHICS_LOCKED 0x6E17
+#define GRAPHICS_LOGIN 0x6E18
+#define GRAPHICS_JOINED 0x6E19
 
 // (GRAPHICS_SCREEN) there's a screen, and a cap to talk to its driver with is sent with this. If GE knew one with this id,
 // its driver has been started again
@@ -40,7 +42,8 @@ typedef struct graphics_screen_s {
 	u32 height;
 } graphics_screen;
 
-// (GRAPHICS_ENTER) this user's windows are what the screen shows now, and keys and the mouse are for them
+// (GRAPHICS_ENTER) this user's windows are what the screen shows now, and keys and the mouse are for them. If the user is 0, nobody
+// has logged in: GE asks for a name and a password (see GRAPHICS_LOGIN), and the name here is the last one's that did
 typedef struct graphics_enter_s {
 	graphics_packet header;
 	u32 screen;
@@ -95,6 +98,23 @@ typedef struct graphics_locked_s {
 	u32 screen;
 	u32 locked;
 } graphics_locked;
+
+// (GRAPHICS_LOGIN) GE says that someone has logged in at a screen that nobody was, and is seeing their windows
+typedef struct graphics_login_s {
+	graphics_packet header;
+	u32 screen;
+	u32 user;
+	char name[32]; // (ended by a 0)
+} graphics_login;
+
+// (GRAPHICS_JOINED) what there is to use this screen with: nothing does anything until someone has said that it's for the screen
+typedef struct graphics_joined_s {
+	graphics_packet header;
+	u32 screen;
+	u32 what; // GRAPHICS_HAS_*
+} graphics_joined;
+#define GRAPHICS_HAS_KEYBOARD 1
+#define GRAPHICS_HAS_MOUSE 2
 
 // ---- Between GE and a screen's driver ----
 #define GRAPHICS_STRIP 0x6E20
