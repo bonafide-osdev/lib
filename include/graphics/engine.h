@@ -99,7 +99,8 @@ typedef struct graphics_locked_s {
 	u32 locked;
 } graphics_locked;
 
-// (GRAPHICS_LOGIN) GE says that someone has logged in at a screen that nobody was, and is seeing their windows
+// (GRAPHICS_LOGIN) GE says that someone has logged in at a screen that nobody was, and is seeing their windows. If the user is 0,
+// whoever was has logged out instead, and GE asks who's next
 typedef struct graphics_login_s {
 	graphics_packet header;
 	u32 screen;

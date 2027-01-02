@@ -66,6 +66,7 @@ typedef struct user_auth_s {
 	char secret[64];
 	u32 uid; // auth says who this is (they start from 1)
 	bool success;
+	u32 wait; // if it isn't, how many seconds is it until auth looks at another for this name ? (After a few wrong ones it says no until then)
 } user_auth_t;
 
 // (AUTH_USER_NAME) what's a user called ? Or if uid is 0, who's called this ? auth sends it back with both of them (uid is 0:
@@ -118,6 +119,8 @@ bool auth_offer_service(const char *name);
 bool auth_become_user(const char *name, const char *pass);
 // Is this really that user ? Returns who they are (0: that isn't their password). This program stays whose it is
 u32 auth_check_user(const char *name, const char *pass);
+// And if it isn't, how many seconds is it until that can be asked again ? (Until then it's always no)
+u32 auth_try_user(const char *name, const char *pass, u32 *wait);
 // Which user has this name ? (0: nobody)
 u32 auth_find_user(const char *name);
 // And what's this one called ? false: there isn't one
